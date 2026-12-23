@@ -20,7 +20,7 @@
                     <TextBlock Text="Code, asked once on each computer" Style="{StaticResource Note}" Margin="0,16,0,0" />
                     <TextBlock x:Name="CodeText" Style="{StaticResource TitleTextBlockStyle}" CharacterSpacing="100" />
                     <TextBlock Style="{StaticResource Note}" Margin="0,16,0,0"
-                               Text="Open the address in a browser, or type it into Raw Photos Sync, which copies new photos into its own folder. Keep this app open while copying." />
+                               Text="Open the address in a browser, or start Raw Photos Sync on the computer: it finds this phone by itself and copies new photos into its own folder. Keep this app open while copying." />
                     <Button x:Name="Forget" Content="Disconnect all computers" Margin="0,16,0,0" Click="Forget_Click" />
                 </StackPanel>
 

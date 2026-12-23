@@ -1,0 +1,39 @@
+#!/bin/bash
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+# If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# On a GitHub runner, with the app built into ../out: an old version under another name updates
+# itself and copies the photos of a stand-in phone. Leaves pictures of the window in ../shots.
+set -euo pipefail
+[ -n "${CI:-}" ] || { echo "this changes your own Raw Photos Sync settings; it is for CI"; exit 1; }
+cd "$(dirname "$0")"
+version=$(cat ../VERSION)
+work=$(mktemp -d); shots=$PWD/../shots; mkdir -p "$work/phone" "$work/photos" "$shots"
+settings="$HOME/Library/Application Support/Raw Photos Sync"; mkdir -p "$settings"
+fail() { echo "FAILED: $1"; screencapture -x "$shots/failed.png" || true; ls -la "$work/photos"; exit 1; }
+wait_for() { for _ in $(seq 60); do if eval "$2"; then return 0; fi; sleep 1; done; fail "$1"; }
+
+for i in 1 2 3; do head -c 5000000 /dev/urandom > "$work/phone/WP_${i}_Raw.dng"; done
+dotnet run --project ../../core/test -- serve "$work/phone" 8096 & python3 release.py "$version" ../out/RawPhotosSync-Mac.zip &
+trap 'kill $(jobs -p) || true' EXIT
+VERSION=0.0.1 RELEASES=http://127.0.0.1:9000/releases OUT="$work" ../mac/build.sh
+ditto -x -k "$work/RawPhotosSync-Mac.zip" "$work/photos"
+app="$work/photos/My photos.app"; mv "$work/photos/Raw Photos Sync.app" "$app"
+wait_for "the stand-in phone" "curl -s http://127.0.0.1:8096/ -o /dev/null"
+token=$(curl -si -d 123456 http://127.0.0.1:8096/api/pair | tr -d '\r' | sed -n 's/.*raws=\([^;]*\).*/\1/p')
+printf '{"address":"127.0.0.1:8096","token":"%s"}' "$token" > "$settings/settings.json"
+
+open "$app"
+wait_for "the update" '[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist" 2>/dev/null)" = "$version" ]'
+wait_for "the photos" '[ "$(ls "$work"/photos/*.dng 2>/dev/null | wc -l)" -eq 3 ]'
+wait_for "removing the old version" '[ ! -e "$app.old" ]'
+for i in 1 2 3; do cmp "$work/phone/WP_${i}_Raw.dng" "$work/photos/WP_${i}_Raw.dng"; done
+codesign --verify --deep --strict "$app"
+sleep 2; screencapture -x "$shots/mac-done.png"
+[ "$(pgrep -f 'My photos.app/Contents/MacOS/sync-core' | wc -l)" -eq 1 ] || fail "one core should be running"
+osascript -e 'quit app id "io.github.younes-mirzaie.rawphotossync"'
+wait_for "the core to end with the window" '! pgrep -f "My photos.app/Contents/MacOS/sync-core" >/dev/null'
+
+rm "$settings/settings.json"
+open "$app"; sleep 15; screencapture -x "$shots/mac-not-found.png"
+echo OK
