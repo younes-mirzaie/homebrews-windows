@@ -61,7 +61,7 @@ try {
     WaitFor 'removing the old version' { !(Test-Path "$app.old") } | Out-Null
     "updated after $([int]$clock.Elapsed.TotalSeconds) s"
     WaitFor 'not finding the phone' { Find Button 'Look again' } | Out-Null
-    if (@(Get-ChildItem "$env:TEMP\.net\My photos").Count -ne 1) { throw 'the old version left its unpacked files' }
+    WaitFor "removing the old version's unpacked files" { @(Get-ChildItem "$env:TEMP\.net\My photos").Count -eq 1 } | Out-Null
     Shot 'windows-not-found'
     Answer '127.0.0.1' 'Look again'
     WaitFor 'the code' { Find Button 'Connect' } | Out-Null
