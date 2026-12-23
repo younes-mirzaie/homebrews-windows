@@ -20,7 +20,13 @@ function Shot($name) {
 }
 function WaitFor($what, [scriptblock]$test, $seconds = 90) {
     for ($i = 0; $i -lt $seconds; $i++) { $r = & $test; if ($r) { return $r }; Start-Sleep 1 }
-    Shot 'failed'; Get-ChildItem "$work\photos" | Out-Host; throw "timed out: $what"
+    Shot 'failed'; Get-ChildItem "$work\photos" | Out-Host
+    Get-Process 'My photos*', 'sync-core*' -ErrorAction SilentlyContinue | Out-Host
+    $ui::RootElement.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $ui::ControlTypeProperty, ([Windows.Automation.ControlType]::Text))) |
+        ForEach-Object { $_.Current.Name } | Select-Object -First 40 | Out-Host
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $began; Level = 1, 2 } -ErrorAction SilentlyContinue |
+        ForEach-Object Message | Out-Host
+    throw "timed out: $what"
 }
 $ui = [Windows.Automation.AutomationElement]
 function Find($type, $name) {
@@ -29,13 +35,13 @@ function Find($type, $name) {
     $window.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $ui::ControlTypeProperty, ([Windows.Automation.ControlType]::$type))) |
         Where-Object { $_.Current.Name -like $name -and !$_.Current.IsOffscreen } | Select-Object -First 1
 }
-function Type($text, $button) {
+function Answer($text, $button) {
     $box = WaitFor 'the text box' { Find Edit '*' }
     $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
     (WaitFor $button { Find Button $button }).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-$jobs = @()
+$jobs = @(); $began = Get-Date
 try {
     1..3 | ForEach-Object { $b = New-Object byte[] 5000000; (New-Object Random $_).NextBytes($b); [IO.File]::WriteAllBytes("$work\phone\WP_${_}_Raw.dng", $b) }
     dotnet build ..\..\core\test\Tests.csproj -v q -o "$work\server"; if ($LASTEXITCODE) { throw 'the stand-in phone did not build' }
@@ -56,12 +62,12 @@ try {
     "updated after $([int]$clock.Elapsed.TotalSeconds) s"
     WaitFor 'not finding the phone' { Find Button 'Look again' } | Out-Null
     Shot 'windows-not-found'
-    Type '127.0.0.1' 'Look again'
+    Answer '127.0.0.1' 'Look again'
     WaitFor 'the code' { Find Button 'Connect' } | Out-Null
-    Type '111111' 'Connect'
+    Answer '111111' 'Connect'
     WaitFor 'the wrong code message' { Find Text "That code isn't right*" } | Out-Null
     Shot 'windows-code'
-    Type '123456' 'Connect'
+    Answer '123456' 'Connect'
     WaitFor 'the photos' { Find Button 'Sync again' } | Out-Null
     Shot 'windows-done'
     1..3 | ForEach-Object { if ((Get-FileHash "$work\phone\WP_${_}_Raw.dng").Hash -ne (Get-FileHash "$work\photos\WP_${_}_Raw.dng").Hash) { throw "photo $_ differs" } }
