@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "8.0.x\n10.0.x" }
       - uses: actions/setup-go@v5
-        with: { go-version-file: raw-photos/sync/core/go.mod, cache: false }
+        with: { go-version: stable, cache: false }
       - run: go test .
         working-directory: raw-photos/sync/core
       - run: raw-photos/sync/windows/build.ps1
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
       - uses: actions/setup-go@v5
-        with: { go-version-file: raw-photos/sync/core/go.mod, cache: false }
+        with: { go-version: stable, cache: false }
       - run: go test .
         working-directory: raw-photos/sync/core
       - run: raw-photos/sync/mac/build.sh
