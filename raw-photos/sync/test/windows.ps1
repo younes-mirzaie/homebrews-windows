@@ -20,7 +20,13 @@ function Shot($name) {
 }
 function WaitFor($what, [scriptblock]$test, $seconds = 90) {
     for ($i = 0; $i -lt $seconds; $i++) { $r = & $test; if ($r) { return $r }; Start-Sleep 1 }
-    Shot 'failed'; Get-ChildItem "$work\photos" | Out-Host; throw "timed out: $what"
+    Shot 'failed'; Get-ChildItem "$work\photos" | Out-Host
+    Get-Process 'My photos*', 'sync-core*' -ErrorAction SilentlyContinue | Out-Host
+    $ui::RootElement.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $ui::ControlTypeProperty, ([Windows.Automation.ControlType]::Text))) |
+        ForEach-Object { $_.Current.Name } | Select-Object -First 40 | Out-Host
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $began; Level = 1, 2 } -ErrorAction SilentlyContinue |
+        ForEach-Object Message | Out-Host
+    throw "timed out: $what"
 }
 $ui = [Windows.Automation.AutomationElement]
 function Find($type, $name) {
@@ -35,7 +41,7 @@ function Type($text, $button) {
     (WaitFor $button { Find Button $button }).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
-$jobs = @()
+$jobs = @(); $began = Get-Date
 try {
     1..3 | ForEach-Object { $b = New-Object byte[] 5000000; (New-Object Random $_).NextBytes($b); [IO.File]::WriteAllBytes("$work\phone\WP_${_}_Raw.dng", $b) }
     dotnet build ..\..\core\test\Tests.csproj -v q -o "$work\server"; if ($LASTEXITCODE) { throw 'the stand-in phone did not build' }
