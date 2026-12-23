@@ -93,6 +93,25 @@ namespace RawPhotos.Core
             return b;
         }
 
+        static string Hex(byte[] b, int n) { return BitConverter.ToString(b, 0, n).Replace("-", "").ToLowerInvariant(); }
+
+        /// <summary>Lets the sync app tell its own phone from any other before it sends its token:
+        /// only a phone that knows the token can answer. Who is a short mark of the token's hash;
+        /// empty when no such computer is paired here.</summary>
+        internal string Prove(string who, string nonce)
+        {
+            if (who.Length != 16 || nonce.Length < 16 || nonce.Length > 64) return "";
+            string[] all;
+            lock (_lock) all = _tokens.ToArray();
+            foreach (var t in all)
+            {
+                var key = Convert.FromBase64String(t);
+                using (var sha = SHA256.Create()) if (Hex(sha.ComputeHash(key), 8) != who) continue;
+                using (var mac = new HMACSHA256(key)) return Hex(mac.ComputeHash(Encoding.UTF8.GetBytes(nonce)), 32);
+            }
+            return "";
+        }
+
         static string Hash(string token)
         {
             using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(token)));
@@ -179,6 +198,9 @@ namespace RawPhotos.Core
                 a.Extra = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'\r\n";
                 return a.Bytes(200, "text/html; charset=utf-8", _page);
             }
+            if (r.Path == "/api/hello")
+                return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(
+                    "{\"app\":\"Raw Photos\",\"proof\":" + Quote(_pairing.Prove(r.Query("who"), r.Query("nonce"))) + "}"));
             if (r.Path == "/favicon.ico") return a.Text(404, "");
             if (!_pairing.Knows(r.Cookie("raws"))) return a.Text(401, "Enter the code from the phone first.");
             if (r.Path == "/api/list") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(ListJson()));
@@ -240,9 +262,17 @@ namespace RawPhotos.Core
         sealed class Request
         {
             public string Method, Path, Body = "";
+            string _query = "";
             readonly Dictionary<string, string> _headers = new Dictionary<string, string>();
 
             public string Header(string name) { string v; return _headers.TryGetValue(name, out v) ? v : ""; }
+
+            /// <summary>A value from the address, for plain letters and digits only.</summary>
+            public string Query(string name)
+            {
+                foreach (var part in _query.Split('&')) if (part.StartsWith(name + "=")) return part.Substring(name.Length + 1);
+                return "";
+            }
 
             public string Cookie(string name)
             {
@@ -274,6 +304,7 @@ namespace RawPhotos.Core
                 var r = new Request { Method = top[0] };
                 int q = top[1].IndexOf('?');
                 r.Path = q < 0 ? top[1] : top[1].Substring(0, q);
+                if (q >= 0) r._query = top[1].Substring(q + 1);
                 for (int i = 1; i < lines.Length; i++)
                 {
                     int c = lines[i].IndexOf(':');
