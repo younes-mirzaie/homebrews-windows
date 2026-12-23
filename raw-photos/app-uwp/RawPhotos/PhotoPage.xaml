@@ -1,0 +1,40 @@
+<Page
+    x:Class="RawPhotos.PhotoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark"
+    Background="Black">
+    <!-- photos on black in both themes; swipe for the next one, pinch or double-tap to zoom -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <FlipView x:Name="Flip" Background="Black" SelectionChanged="Flip_SelectionChanged">
+            <FlipView.ItemTemplate>
+                <DataTemplate>
+                    <ScrollViewer ZoomMode="Enabled" MinZoomFactor="1" MaxZoomFactor="8"
+                                  HorizontalScrollMode="Auto" VerticalScrollMode="Auto"
+                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                  DataContextChanged="Photo_DataContextChanged" Unloaded="Photo_Unloaded"
+                                  SizeChanged="Photo_SizeChanged" DoubleTapped="Photo_DoubleTapped">
+                        <Grid>
+                            <Image Stretch="Uniform" />
+                            <TextBlock Text="This raw photo can't be shown, but it can still be copied to your computer." Margin="24" MaxWidth="320" Visibility="Collapsed"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Style="{StaticResource Note}" />
+                        </Grid>
+                    </ScrollViewer>
+                </DataTemplate>
+            </FlipView.ItemTemplate>
+        </FlipView>
+        <Grid Grid.Row="1" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}" Padding="12,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="NameText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="AboutText" Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+        </Grid>
+    </Grid>
+</Page>
