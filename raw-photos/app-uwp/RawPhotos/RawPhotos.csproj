@@ -59,6 +59,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="DeletePhotos.cs" />
     <Compile Include="Photos.cs" />
     <Compile Include="WebHost.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

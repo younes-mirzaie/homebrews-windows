@@ -1,6 +1,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 using System;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -24,13 +25,17 @@ namespace RawPhotos
             public CancellationTokenSource Stop = new CancellationTokenSource();
         }
 
+        ObservableCollection<PhotoInfo> _all;
+        bool _deleting;
+
         public PhotoPage() { InitializeComponent(); }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             string id = (string)e.Parameter;
             var all = await App.Photos.RefreshAsync();
-            Flip.ItemsSource = all;
+            _all = new ObservableCollection<PhotoInfo>(all);
+            Flip.ItemsSource = _all;
             Flip.SelectedIndex = Math.Max(0, all.FindIndex(p => p.Id == id));
         }
 
@@ -40,6 +45,24 @@ namespace RawPhotos
             if (p == null) return;
             NameText.Text = p.Name;
             AboutText.Text = p.Date.ToLocalTime().ToString("g") + "  " + (p.Size / 1e6).ToString("0.0") + " MB";
+        }
+
+        async void Delete_Click(object sender, RoutedEventArgs e)
+        {
+            var p = Flip.SelectedItem as PhotoInfo;
+            if (p == null || _deleting) return;
+            _deleting = true;
+            try
+            {
+                if (!await DeletePhotos.AskAsync(1)) return;
+                if (!await App.Photos.DeleteAsync(p.Id)) { await DeletePhotos.FailedAsync(1); return; }
+                int at = _all.IndexOf(p);
+                if (_all.Count == 1) { Frame.GoBack(); return; }
+                // on to the next photo, or the one before when it was the last
+                Flip.SelectedIndex = at + 1 < _all.Count ? at + 1 : at - 1;
+                _all.RemoveAt(at);
+            }
+            finally { _deleting = false; }
         }
 
         void Photo_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)

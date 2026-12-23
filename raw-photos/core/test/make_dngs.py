@@ -33,6 +33,26 @@ def sensor(bits, black, pattern):
     return np.round(out * (white - black) + black).astype(np.uint16), white
 
 
+def lens(v, h, corner):
+    """How much light the made-up lens lets through; a little different for each sensor color."""
+    return 1 / (1 + (1.5 + corner / 4) * ((v - .5) ** 2 + (h - .5) ** 2))
+
+
+def shaded(a, black):
+    y, x = np.mgrid[0:H, 0:W]
+    return np.round((a - black) * lens((y + .5) / H, (x + .5) / W, (y % 2) * 2 + x % 2) + black).astype(np.uint16)
+
+
+def gain_maps():
+    b = struct.pack('>I', 4)
+    for c in range(4):
+        v, h = np.mgrid[0:25, 0:33]
+        g = (1 / lens(v / 24, h / 32, c)).astype('>f4').tobytes()
+        d = struct.pack('>10I4dI', c // 2, c % 2, H, W, 0, 1, 2, 2, 25, 33, 1 / 24, 1 / 32, 0, 0, 1) + g
+        b += struct.pack('>4I', 9, 0x01030000, 0, len(d)) + d
+    return b
+
+
 def pack(a, bits):
     if bits == 16:
         return a.astype('<u2').tobytes()
@@ -40,8 +60,10 @@ def pack(a, bits):
     return b''.join(np.packbits(r.reshape(-1)).tobytes() for r in b)
 
 
-def dng(path, bits=16, black=0, pattern=(0, 1, 1, 2), how='strips', orientation=1, preview=0, area=None):
+def dng(path, bits=16, black=0, pattern=(0, 1, 1, 2), how='strips', orientation=1, preview=0, area=None, shade=False):
     a, white = sensor(bits, black, pattern)
+    if shade:
+        a = shaded(a, black)
     blob, entries = io.BytesIO(), []
     blob.write(b'\0' * 8)
 
@@ -52,6 +74,8 @@ def dng(path, bits=16, black=0, pattern=(0, 1, 1, 2), how='strips', orientation=
          (33421, 3, [2, 2]), (33422, 1, list(pattern)), (50714, 4, [black]), (50717, 4, [white])]
     if area:
         S.append((50829, 4, list(area)))
+    if shade:
+        S.append((51009, 7, list(gain_maps())))
     if how == 'strips':
         rows = 64
         d = [pack(a[i:i + rows], bits) for i in range(0, H, rows)]
@@ -87,7 +111,7 @@ def write_ifd(blob, tags, add):
         if k in (5, 10):
             d = b''.join(struct.pack('<ii', round(x * 10000), 10000) for x in v)
         else:
-            d = struct.pack('<%d%s' % (len(v), {1: 'B', 2: 'B', 3: 'H', 4: 'I'}[k]), *v)
+            d = struct.pack('<%d%s' % (len(v), {1: 'B', 2: 'B', 7: 'B', 3: 'H', 4: 'I'}[k]), *v)
         rows.append(struct.pack('<HHI', t, k, len(v)) + (d.ljust(4, b'\0') if len(d) <= 4 else struct.pack('<I', add(d))))
     return add(struct.pack('<H', len(rows)) + b''.join(rows) + b'\0' * 4)
 
@@ -129,12 +153,19 @@ def check(name, out, tool, **k):
     info = subprocess.run(tool + ['develop', path, '600', path + '.ppm'], capture_output=True, text=True, check=True).stdout.strip()
     ours = np.asarray(Image.open(path + '.ppm')).astype(float)
     # the colors LibRaw gets, without its own brightening; ours is compared after undoing the gain
+    if k.get('shade'):   # LibRaw leaves lens shading alone: compare with the scene without it
+        path += '.flat.dng'
+        dng(path, **dict(k, shade=False))
     with rawpy.imread(path) as r:
         lib = r.postprocess(half_size=True, use_camera_wb=True, no_auto_bright=True, gamma=(1, 1), output_bps=16) / 65535
     lin = np.where(ours <= 10.31, ours / 255 / 12.92, ((ours / 255 + .055) / 1.055) ** 2.4)
     if k.get('orientation') == 6: lib, lin = np.rot90(lib), np.rot90(lin)
     hh, ww = min(lib.shape[0], lin.shape[0]), min(lib.shape[1], lin.shape[1])
     worst = 0
+    if k.get('shade'):   # the gray bar must be even from the middle to the edge
+        gray = slice(ww * 9 // 12 - 9, ww * 9 // 12 + 9)
+        ratio = lin[:, gray, 1].mean(1)[20:hh - 20] / lib[:, gray, 1].mean(1)[20:hh - 20]
+        assert np.ptp(ratio) / ratio.mean() < 0.02, 'lens shading left over'
     band = lib[hh // 2:hh * 5 // 8, :ww]; mine = lin[hh // 2:hh * 5 // 8, :ww]
     gain = np.median(mine[:, ww * 9 // 12]) / np.median(band[:, ww * 9 // 12])
     for i in range(6):
@@ -155,6 +186,7 @@ if __name__ == '__main__':
     check('14bit', out, tool, bits=14, black=512)
     check('ljpeg', out, tool, bits=10, black=64, how='ljpeg', pattern=(2, 1, 1, 0), preview=640)
     check('ljpeg-rows', out, tool, bits=14, black=512, how='ljpeg2')
+    check('shading', out, tool, bits=14, black=512, shade=True, pattern=(2, 1, 1, 0))
     check('area', out, tool, bits=12, black=256, area=(3, 5, 893, 1195), pattern=(1, 2, 0, 1))
-    subprocess.run(tool + ['checks'], env=dict(os.environ, DNG=os.path.join(out, 'ljpeg.dng')), check=True)
+    subprocess.run(tool + ['checks'], env=dict(os.environ, DNG=os.path.join(out, 'shading.dng')), check=True)
     print('all good')

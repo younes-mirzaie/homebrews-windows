@@ -139,7 +139,99 @@ namespace RawPhotos.Core
             return false;
         }
 
+        /// <summary>An uncompressed preview (Lumia phones store one instead of a JPEG) whose long
+        /// side is at least that many pixels, or null.</summary>
+        public Picture PlainPreview(int longSide)
+        {
+            if (_tiff == null) return null;
+            foreach (var d in _tiff.Directories)
+            {
+                int w = d.Int(256, 0), h = d.Int(257, 0);
+                var bits = d.Get(258); var at = d.Get(273); var len = d.Get(279);
+                if (d.Int(262, 0) != 2 || d.Int(259, 1) != 1 || d.Int(277, 1) != 3 || d.Int(284, 1) != 1 || at == null || len == null
+                    || at.Length != len.Length || bits == null || bits[0] != 8 || w < 1 || h < 1 || w > 8192 || h > 8192
+                    || Math.Max(w, h) < longSide) continue;
+                var px = new byte[w * h * 4];
+                int o = 0, color = 0;
+                for (int i = 0; i < at.Length && o < px.Length; i++)
+                    foreach (byte b in _tiff.Bytes((long)at[i], (int)Math.Min(len[i], w * h * 3)))
+                    {
+                        px[o + 2 - color] = b;
+                        if (++color < 3) continue;
+                        px[o + 3] = 255;
+                        color = 0;
+                        if ((o += 4) == px.Length) break;
+                    }
+                if (o == px.Length) return new Picture { Width = w, Height = h, Bgra = px };
+            }
+            return null;
+        }
+
         // ---- developing the sensor data ----
+
+        /// <summary>One lens shading map (DNG opcode GainMap): how much to brighten each part of the
+        /// picture, usually more toward the corners. Phones store one per corner of the 2x2 pattern.</summary>
+        sealed class GainMap
+        {
+            int _top, _left, _rowStep, _colStep, _rows, _cols;
+            double _stepV, _stepH, _startV, _startH;
+            float[] _gains;
+
+            public static List<GainMap> Read(double[] tag)
+            {
+                var maps = new List<GainMap>();
+                if (tag == null) return maps;
+                var b = new byte[tag.Length];
+                for (int i = 0; i < b.Length; i++) b[i] = (byte)tag[i];
+                // always big-endian, whatever the file is
+                for (int p = 4; p + 16 <= b.Length;)
+                {
+                    long id = Be32(b, p), length = Be32(b, p + 12);
+                    int q = p + 16;
+                    if (length > b.Length - q) break;
+                    p = q + (int)length;
+                    if (id != 9 || length < 76) continue;
+                    long rows = Be32(b, q + 32), cols = Be32(b, q + 36), planes = Be32(b, q + 72);
+                    if (Be32(b, q + 16) != 0 || planes != 1 || rows < 1 || cols < 1 || rows * cols > (length - 76) / 4) continue;
+                    var m = new GainMap
+                    {
+                        _top = (int)Be32(b, q), _left = (int)Be32(b, q + 4),
+                        _rowStep = Math.Max(1, (int)Be32(b, q + 24)), _colStep = Math.Max(1, (int)Be32(b, q + 28)),
+                        _rows = (int)rows, _cols = (int)cols,
+                        _stepV = Be64(b, q + 40), _stepH = Be64(b, q + 48), _startV = Be64(b, q + 56), _startH = Be64(b, q + 64),
+                        _gains = new float[rows * cols]
+                    };
+                    bool good = m._stepV > 0 && m._stepH > 0 || rows * cols == 1;
+                    for (int i = 0; i < m._gains.Length; i++)
+                    {
+                        m._gains[i] = BitConverter.ToSingle(BitConverter.GetBytes((int)Be32(b, q + 76 + i * 4)), 0);
+                        good &= m._gains[i] > 0 && m._gains[i] < 100;
+                    }
+                    if (good) maps.Add(m);
+                }
+                return maps;
+            }
+
+            static double Be64(byte[] b, int o) { return BitConverter.Int64BitsToDouble(Be32(b, o) << 32 | Be32(b, o + 4)); }
+
+            /// <summary>Whether it is for the sensor pixels at this corner of the 2x2 pattern.</summary>
+            public bool Covers(int row, int col)
+            {
+                return ((row - _top) % _rowStep) == 0 && ((col - _left) % _colStep) == 0;
+            }
+
+            /// <summary>The gain at a place given as a share of the picture's height and width.</summary>
+            public float At(double v, double h)
+            {
+                double y = _rows == 1 ? 0 : Math.Min(_rows - 1, Math.Max(0, (v - _startV) / _stepV));
+                double x = _cols == 1 ? 0 : Math.Min(_cols - 1, Math.Max(0, (h - _startH) / _stepH));
+                int r = Math.Min((int)y, Math.Max(0, _rows - 2)), c = Math.Min((int)x, Math.Max(0, _cols - 2));
+                int right = _cols > 1 ? 1 : 0, down = _rows > 1 ? _cols : 0, i = r * _cols + c;
+                double fy = y - r, fx = x - c;
+                return (float)((_gains[i] * (1 - fx) + _gains[i + right] * fx) * (1 - fy)
+                             + (_gains[i + down] * (1 - fx) + _gains[i + down + right] * fx) * fy);
+            }
+        }
 
         TiffDirectory SensorDirectory()
         {
@@ -222,27 +314,53 @@ namespace RawPhotos.Core
             var scale = new float[4];
             for (int i = 0; i < 4; i++)
                 scale[i] = gain[channel[i]] / (float)Math.Max(1, white - low[i]);
+            // brighten what the lens darkened
+            var maps = GainMap.Read(d.Get(51009));
+            var shading = new float[4][];
+            for (int i = 0; i < 4; i++)
+            {
+                shading[i] = new float[ow];
+                for (int x = 0; x < ow; x++) shading[i][x] = 1;
+            }
+            float[] s0 = shading[0], s1 = shading[1], s2 = shading[2], s3 = shading[3];
             for (int y = 0, o = 0; y < oh; y++)
+            {
+                if (maps.Count > 0)
+                    for (int i = 0; i < 4; i++)
+                        for (int x = 0; x < ow; x++)
+                        {
+                            float g = 1;
+                            foreach (var map in maps)
+                                if (map.Covers(y0 - ay + (i >> 1), x0 - ax + (i & 1)))
+                                    g *= map.At((y0 - ay + (y + 0.5) * 2 * n) / ah, (x0 - ax + (x + 0.5) * 2 * n) / aw);
+                            shading[i][x] = g;
+                        }
                 for (int x = 0; x < ow; x++, o += 3)
                 {
+                    float c0 = 0, c1 = 0, c2 = 0, c3 = 0;
                     sum[0] = sum[1] = sum[2] = 0;
                     for (int j = 0; j < n; j++)
                     {
                         int at = (y0 + (y * n + j) * 2) * width + x0 + x * n * 2;
                         for (int i = 0; i < n; i++, at += 2)
                         {
-                            sum[channel[0]] += (cfa[at] - low[0]) * scale[0];
-                            sum[channel[1]] += (cfa[at + 1] - low[1]) * scale[1];
-                            sum[channel[2]] += (cfa[at + width] - low[2]) * scale[2];
-                            sum[channel[3]] += (cfa[at + width + 1] - low[3]) * scale[3];
+                            c0 += cfa[at] - low[0];
+                            c1 += cfa[at + 1] - low[1];
+                            c2 += cfa[at + width] - low[2];
+                            c3 += cfa[at + width + 1] - low[3];
                         }
                     }
+                    sum[channel[0]] += c0 * scale[0] * s0[x];
+                    sum[channel[1]] += c1 * scale[1] * s1[x];
+                    sum[channel[2]] += c2 * scale[2] * s2[x];
+                    sum[channel[3]] += c3 * scale[3] * s3[x];
                     // clip after white balance so blown highlights stay white
                     float r = Clip(sum[0] / count[0]), g = Clip(sum[1] / count[1]), b = Clip(sum[2] / count[2]);
                     rgb[o] = m[0] * r + m[1] * g + m[2] * b;
                     rgb[o + 1] = m[3] * r + m[4] * g + m[5] * b;
                     rgb[o + 2] = m[6] * r + m[7] * g + m[8] * b;
                 }
+            }
             return Finish(rgb, ow, oh);
         }
 

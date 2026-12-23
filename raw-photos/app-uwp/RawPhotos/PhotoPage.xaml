@@ -27,14 +27,15 @@
                 </DataTemplate>
             </FlipView.ItemTemplate>
         </FlipView>
-        <Grid Grid.Row="1" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}" Padding="12,8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock x:Name="NameText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="AboutText" Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}"
-                       Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-        </Grid>
+        <CommandBar Grid.Row="1">
+            <CommandBar.Content>
+                <StackPanel Margin="12,7,0,0">
+                    <TextBlock x:Name="NameText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="AboutText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
+                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                </StackPanel>
+            </CommandBar.Content>
+            <AppBarButton Icon="Delete" Label="Delete" Click="Delete_Click" />
+        </CommandBar>
     </Grid>
 </Page>

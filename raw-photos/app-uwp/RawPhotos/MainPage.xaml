@@ -9,11 +9,11 @@
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="RAW PHOTOS" Style="{StaticResource PageTitle}" />
+        <TextBlock x:Name="TitleText" Text="RAW PHOTOS" Style="{StaticResource PageTitle}" />
 
         <!-- 12 px gutters: each photo carries 4 px on its right and bottom -->
         <GridView x:Name="Photos" Grid.Row="1" Padding="12,0,8,12" SelectionMode="None" IsItemClickEnabled="True"
-                  ItemClick="Photos_ItemClick" ContainerContentChanging="Photos_ContainerContentChanging" SizeChanged="Photos_SizeChanged">
+                  ItemClick="Photos_ItemClick" SelectionChanged="Photos_SelectionChanged" ContainerContentChanging="Photos_ContainerContentChanging" SizeChanged="Photos_SizeChanged">
             <GridView.ItemContainerStyle>
                 <Style TargetType="GridViewItem">
                     <Setter Property="Margin" Value="0,0,4,4" />
@@ -50,7 +50,14 @@
 
     <Page.BottomAppBar>
         <CommandBar>
-            <AppBarButton Label="Web access" Click="Web_Click">
+            <AppBarButton x:Name="DeleteButton" Icon="Delete" Label="Delete" Visibility="Collapsed" Click="Delete_Click" />
+            <AppBarButton x:Name="CancelButton" Icon="Cancel" Label="Cancel" Visibility="Collapsed" Click="Cancel_Click" />
+            <AppBarButton x:Name="SelectButton" Label="Select" Click="Select_Click">
+                <AppBarButton.Icon>
+                    <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE762;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton x:Name="WebButton" Label="Web access" Click="Web_Click">
                 <AppBarButton.Icon>
                     <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE774;" />
                 </AppBarButton.Icon>

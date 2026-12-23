@@ -20,7 +20,7 @@ namespace RawPhotos
     public sealed partial class MainPage : Page
     {
         readonly ObservableCollection<PhotoInfo> _shown = new ObservableCollection<PhotoInfo>();
-        bool _loading, _again, _cleaned;
+        bool _loading, _again, _cleaned, _deleting;
 
         public MainPage()
         {
@@ -116,6 +116,59 @@ namespace RawPhotos
         }
 
         void Photos_ItemClick(object sender, ItemClickEventArgs e) { Frame.Navigate(typeof(PhotoPage), ((PhotoInfo)e.ClickedItem).Id); }
+
+        // ---- choosing several to delete ----
+
+        void Select_Click(object sender, RoutedEventArgs e) { Selecting(true); }
+
+        void Cancel_Click(object sender, RoutedEventArgs e) { Selecting(false); }
+
+        void Selecting(bool on)
+        {
+            if (on == (Photos.SelectionMode == ListViewSelectionMode.Multiple)) return;
+            Photos.SelectionMode = on ? ListViewSelectionMode.Multiple : ListViewSelectionMode.None;
+            Photos.IsItemClickEnabled = !on;
+            DeleteButton.Visibility = CancelButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            SelectButton.Visibility = WebButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            var back = SystemNavigationManager.GetForCurrentView();
+            if (on) back.BackRequested += Back; else back.BackRequested -= Back;
+            ShowCount();
+        }
+
+        void Back(object sender, BackRequestedEventArgs e)
+        {
+            e.Handled = true;
+            Selecting(false);
+        }
+
+        void Photos_SelectionChanged(object sender, SelectionChangedEventArgs e) { ShowCount(); }
+
+        void ShowCount()
+        {
+            bool on = Photos.SelectionMode == ListViewSelectionMode.Multiple;
+            int n = on ? Photos.SelectedItems.Count : 0;
+            TitleText.Text = on ? n + " SELECTED" : "RAW PHOTOS";
+            DeleteButton.IsEnabled = n > 0 && !_deleting;
+        }
+
+        async void Delete_Click(object sender, RoutedEventArgs e)
+        {
+            var chosen = Photos.SelectedItems.Cast<PhotoInfo>().ToList();
+            if (chosen.Count == 0 || _deleting) return;
+            _deleting = true;
+            ShowCount();
+            try
+            {
+                if (!await DeletePhotos.AskAsync(chosen.Count)) return;
+                int failed = 0;
+                foreach (var p in chosen)
+                    if (await App.Photos.DeleteAsync(p.Id)) _shown.Remove(p); else failed++;
+                Selecting(false);
+                Empty.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (failed > 0) await DeletePhotos.FailedAsync(failed);
+            }
+            finally { _deleting = false; ShowCount(); }
+        }
 
         void Web_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(WebPage)); }
     }

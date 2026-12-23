@@ -76,6 +76,18 @@ static class Program
         var l = new List<PhotoInfo> { new PhotoInfo { Id = "bbbbbbbb", Name = "a.dng" }, new PhotoInfo { Id = "aaaaaaaa", Name = "A.dng" } };
         PhotoInfo.MakeNamesUnique(l);
         if (l[1].Name != "A.dng" || l[0].Name != "a_bbbbbb.dng") { Console.WriteLine("names: " + l[0].Name); return 1; }
+        // a preview stored as plain RGB: 4x2, little-endian, two strips of one row
+        var rgb = Enumerable.Range(1, 24).Select(i => (byte)i).ToArray();
+        var tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
+        Action<int, int> number = (v, bytes) => { for (int i = 0; i < bytes; i++) tiff.Add((byte)(v >> 8 * i)); };
+        number(7, 2);
+        Action<int, int, int> tag = (t, n, v) => { number(t, 2); number(4, 2); number(n, 4); number(v, 4); };
+        tag(256, 1, 4); tag(257, 1, 2); tag(258, 1, 8); tag(262, 1, 2); tag(277, 1, 3); tag(273, 2, 98); tag(279, 2, 106);
+        number(0, 4);
+        number(114, 4); number(126, 4); number(12, 4); number(12, 4);
+        tiff.AddRange(rgb);
+        var plain = new RawFile(new MemoryStream(tiff.ToArray())).PlainPreview(4);
+        if (plain == null || plain.Bgra[2] != 1 || plain.Bgra[0] != 3 || plain.Bgra[28] != 24 || plain.Bgra[30] != 22) { Console.WriteLine("plain preview"); return 1; }
         // damaged files must fail, not hang or crash
         var good = File.ReadAllBytes(Environment.GetEnvironmentVariable("DNG"));
         var random = new Random(1);
@@ -84,7 +96,7 @@ static class Program
             var b = (byte[])good.Clone();
             for (int k = 0; k < 20; k++) b[k % 2 == 0 ? b.Length - 1 - random.Next(1200) : random.Next(b.Length)] = (byte)random.Next(256);
             if (i % 4 == 0) Array.Resize(ref b, random.Next(b.Length));
-            try { var r = new RawFile(new MemoryStream(b)); r.Preview(300); if (r.CanDevelop) r.Develop(200); }
+            try { var r = new RawFile(new MemoryStream(b)); r.Preview(300); r.PlainPreview(300); if (r.CanDevelop) r.Develop(200); }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is NotSupportedException) { }
         }
         Console.WriteLine("checks pass");

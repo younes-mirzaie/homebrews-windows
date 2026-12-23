@@ -4,13 +4,15 @@ Shows the raw photos on a Windows 10 Mobile phone (made for the Lumia 950), and 
 computer over Wi-Fi.
 
 - **On the phone**: every raw in the Pictures library in a grid, newest first. No JPEGs. Tap one to
-  see it full screen, swipe for the next, pinch or double-tap to zoom.
+  see it full screen, swipe for the next, pinch or double-tap to zoom. Delete one from there, or
+  several with Select in the grid; it asks first.
 - **In a browser**: turn on Web access in the app and open the address it shows (port 8096) on the
   same Wi-Fi. The browser asks once for the code on the phone, then shows the grid with downloads.
 - **Synced to a folder**: [Raw Photos Sync](sync), a small program for Windows and Mac, copies new
   raws into the folder it is in.
 
-Nothing here changes or deletes photos on the phone. The web side is plain http, so use it on a
+Photos are deleted only in the app on the phone, and only the raw: a JPEG the camera saved with it
+stays. Browsers and Raw Photos Sync can only read. The web side is plain http, so use it on a
 network you trust. It answers while the app is open; Windows may pause it once the phone is locked.
 
 ## Raw formats

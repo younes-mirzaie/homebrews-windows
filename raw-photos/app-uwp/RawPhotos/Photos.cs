@@ -76,7 +76,27 @@ namespace RawPhotos
             lock (_lock) { StorageFile f; return _files.TryGetValue(id, out f) ? f : null; }
         }
 
-        // ---- for the web server, on its own threads ----
+        /// <summary>Deletes a raw from the phone for good. False when it is still there.</summary>
+        public async Task<bool> DeleteAsync(string id)
+        {
+            var file = FileOf(id);
+            if (file == null) return true;
+            try { await file.DeleteAsync(); }
+            catch (FileNotFoundException) { }   // already gone
+            catch (Exception e)
+            {
+                System.Diagnostics.Debug.WriteLine(file.Name + ": " + e);
+                return false;
+            }
+            lock (_lock)
+            {
+                _photos = _photos.Where(p => p.Id != id).ToList();
+                _files = _files.Where(p => p.Key != id).ToDictionary(p => p.Key, p => p.Value);
+            }
+            return true;
+        }
+
+        // ---- for the web server, on its own threads; it can't delete ----
 
         public IList<PhotoInfo> List() { return RefreshAsync().GetAwaiter().GetResult(); }
 
@@ -105,7 +125,7 @@ namespace RawPhotos
         /// <summary>The thumbnail's JPEG in the cache, or null when the raw can't be shown.</summary>
         public async Task<StorageFile> ThumbnailAsync(string id, CancellationToken stop)
         {
-            var folder = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync("thumbs", CreationCollisionOption.OpenIfExists);
+            var folder = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync("thumbnails", CreationCollisionOption.OpenIfExists);
             var have = await folder.TryGetItemAsync(id + ".jpg") as StorageFile;
             if (have != null) return have;
             await _one.WaitAsync(stop);
@@ -154,6 +174,8 @@ namespace RawPhotos
                     // the camera's own preview when it is big enough, else the sensor data
                     if (jpeg != null && Math.Max(jpeg.Width, jpeg.Height) < side * 0.6 && raw.CanDevelop) jpeg = null;
                     if (jpeg != null) return (await DecodeAsync(jpeg.Data, side)).Upright(raw.Orientation);
+                    var plain = raw.PlainPreview(side * 6 / 10);
+                    if (plain != null) return plain.Upright(raw.Orientation);
                     if (raw.CanDevelop) return raw.Develop(side).Upright(raw.Orientation);
                 }
             }
@@ -199,7 +221,7 @@ namespace RawPhotos
         /// <summary>Drops cached thumbnails of photos that are gone.</summary>
         public async Task CleanCacheAsync()
         {
-            var folder = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync("thumbs", CreationCollisionOption.OpenIfExists);
+            var folder = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync("thumbnails", CreationCollisionOption.OpenIfExists);
             foreach (var f in await folder.GetFilesAsync())
                 if (f.FileType == ".jpg" && FileOf(f.DisplayName) == null) await f.DeleteAsync();
         }
