@@ -35,7 +35,7 @@ function Find($type, $name) {
     $window.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $ui::ControlTypeProperty, ([Windows.Automation.ControlType]::$type))) |
         Where-Object { $_.Current.Name -like $name -and !$_.Current.IsOffscreen } | Select-Object -First 1
 }
-function Type($text, $button) {
+function Answer($text, $button) {
     $box = WaitFor 'the text box' { Find Edit '*' }
     $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
     (WaitFor $button { Find Button $button }).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -62,12 +62,12 @@ try {
     "updated after $([int]$clock.Elapsed.TotalSeconds) s"
     WaitFor 'not finding the phone' { Find Button 'Look again' } | Out-Null
     Shot 'windows-not-found'
-    Type '127.0.0.1' 'Look again'
+    Answer '127.0.0.1' 'Look again'
     WaitFor 'the code' { Find Button 'Connect' } | Out-Null
-    Type '111111' 'Connect'
+    Answer '111111' 'Connect'
     WaitFor 'the wrong code message' { Find Text "That code isn't right*" } | Out-Null
     Shot 'windows-code'
-    Type '123456' 'Connect'
+    Answer '123456' 'Connect'
     WaitFor 'the photos' { Find Button 'Sync again' } | Out-Null
     Shot 'windows-done'
     1..3 | ForEach-Object { if ((Get-FileHash "$work\phone\WP_${_}_Raw.dng").Hash -ne (Get-FileHash "$work\photos\WP_${_}_Raw.dng").Hash) { throw "photo $_ differs" } }
