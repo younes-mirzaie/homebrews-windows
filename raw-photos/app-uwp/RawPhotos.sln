@@ -1,0 +1,20 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 15.0.26124.0
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RawPhotos", "RawPhotos\RawPhotos.csproj", "{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|ARM = Debug|ARM
+		Release|ARM = Release|ARM
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}.Debug|ARM.ActiveCfg = Debug|ARM
+		{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}.Debug|ARM.Build.0 = Debug|ARM
+		{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}.Debug|ARM.Deploy.0 = Debug|ARM
+		{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}.Release|ARM.ActiveCfg = Release|ARM
+		{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}.Release|ARM.Build.0 = Release|ARM
+		{B0D6B0F7-2B1C-4C39-9A51-6B7A0E5D9C14}.Release|ARM.Deploy.0 = Release|ARM
+	EndGlobalSection
+EndGlobal

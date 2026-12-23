@@ -9,6 +9,7 @@ CMD Injector. Everything runs on the phone itself. The Gecko browser port lives 
 | [app-loader](app-loader) | **Unesbrews**: on-phone installer and signed OTA catalog of homebrew apps |
 | [file-explorer](file-explorer) | **Root Explorer**: root file manager (whole filesystem as SYSTEM, copy/move/delete, attributes, text/hex/image viewer, web access over Wi-Fi) |
 | [retrobird](retrobird) | **Retrobird**: IMAP/SMTP mail client with modern TLS (NSS), multiple accounts, offline cache, HTML mail |
+| [raw-photos](raw-photos) | **Raw Photos**: raw photo viewer for Windows 10 Mobile, with downloads and folder sync to Windows and Mac |
 
 ## Building
 
