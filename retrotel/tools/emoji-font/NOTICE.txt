@@ -1,0 +1,6 @@
+RetroTelEmoji.ttf is built from:
+- Microsoft Fluent Emoji (Flat style), https://github.com/microsoft/fluentui-emoji
+  Copyright (c) Microsoft Corporation. MIT License, see LICENSE-FluentEmoji.txt.
+- Twemoji graphics, https://github.com/jdecked/twemoji, used for flags and emoji Fluent Emoji lacks.
+  Copyright (c) Twitter, Inc and other contributors. Licensed under CC BY 4.0, see LICENSE-Twemoji-CC-BY-4.0.txt.
+  The pictures were converted into font glyphs; no other changes.

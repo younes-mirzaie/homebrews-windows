@@ -63,6 +63,7 @@
     <Content Include="Properties\Default.rd.xml" />
     <Content Include="Assets\*.png" />
     <Content Include="Assets\Fonts\RetroTelEmoji.ttf" />
+    <Content Include="Assets\Fonts\*.txt" />
   </ItemGroup>
 
   <!-- the shared core, linked from the Windows Phone 8.1 app (not copied) -->
