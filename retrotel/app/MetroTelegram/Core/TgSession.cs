@@ -146,9 +146,34 @@ namespace MetroTelegram
                 Debug.WriteLine("[TgSession] logOut: " + ex.Message);
             }
             Disconnect();
+            MediaService.ForgetConnections();
+            MessagesService.ForgetAccount();
             Storage?.Clear();
             lock (UsersCache) { UsersCache.Clear(); }
             lock (AccessHashCache) { AccessHashCache.Clear(); }
+        }
+
+        /// <summary>Moves to another signed-in account, or to an empty slot to sign in a new one.</summary>
+        public static void SwitchAccount(int slot)
+        {
+            Disconnect();
+            MediaService.ForgetConnections();
+            MessagesService.ForgetAccount();
+            lock (UsersCache) { UsersCache.Clear(); }
+            lock (AccessHashCache) { AccessHashCache.Clear(); }
+            AuthKeyStorage.ActiveSlot = slot;
+            Storage = new AuthKeyStorage(slot);
+            Storage.Load();
+            TgApi.SelfId = Storage.CurrentUserId;
+        }
+
+        /// <summary>After a sign out: moves to another account still signed in here. False if there is none.</summary>
+        public static bool SwitchToAnyAccount()
+        {
+            var left = AuthKeyStorage.SignedInAccounts();
+            if (left.Count == 0) { if (Storage != null && Storage.Slot != 0) SwitchAccount(0); return false; }
+            SwitchAccount(left[0].Slot);
+            return true;
         }
 
         public static void Disconnect()

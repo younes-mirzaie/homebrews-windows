@@ -139,6 +139,13 @@ namespace MetroTelegram.TL
             return null;
         }
 
+        /// <summary>Forgets the file-server connections, which are signed in as the previous account.</summary>
+        public static void ForgetConnections()
+        {
+            lock (_dcEngines) { _dcEngines.Clear(); }
+            lock (_rawImageCache) { _rawImageCache.Clear(); }
+        }
+
         private async Task<TelegramRpcEngine> GetOrCreateDcEngineAsync(int dcId)
         {
             await _dcLock.WaitAsync();

@@ -15,7 +15,11 @@
                 <TextBlock Text="Account" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,8" />
                 <TextBlock x:Name="NameText" Style="{StaticResource BodyTextBlockStyle}" />
                 <TextBlock x:Name="PhoneText" Style="{StaticResource SecondaryText}" />
-                <Button x:Name="SignOutButton" Content="Sign out" Margin="0,12,0,0" Click="SignOut_Click" />
+                <StackPanel x:Name="OtherAccounts" Margin="0,12,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button x:Name="AddAccountButton" Content="Add account" Click="AddAccount_Click" Margin="0,0,8,0" />
+                    <Button x:Name="SignOutButton" Content="Sign out" Click="SignOut_Click" />
+                </StackPanel>
 
                 <TextBlock Text="Theme" Style="{StaticResource SectionHeader}" />
                 <RadioButton x:Name="ThemeSystem" Content="Use my Windows setting" GroupName="Theme" Checked="Theme_Checked" Tag="" />

@@ -8,7 +8,7 @@ namespace MetroTelegram.Crypto
     {
         private readonly bool _isInMemoryOnly;
 
-        // Legacy plain-text key from Amigram builds; migrated to KeyAuthKeySealed on first load.
+        // Legacy plain-text key from Amigram builds; migrated to K(KeyAuthKeySealed) on first load.
         private const string KeyAuthKey = "TG_AuthKey";
         private const string KeyAuthKeySealed = "TG_AuthKeySealed";
         private const string KeyAuthKeyId = "TG_AuthKeyId";
@@ -35,9 +35,53 @@ namespace MetroTelegram.Crypto
 
         public bool HasAuthKey => AuthKey != null && AuthKey.Length == 256;
 
-        public AuthKeyStorage(bool isInMemoryOnly = false)
+        /// <summary>Which signed-in account this is. Account 0 keeps the original setting names.</summary>
+        public int Slot { get; private set; }
+
+        string K(string name) { return Slot == 0 ? name : "A" + Slot + "_" + name; }
+
+        public AuthKeyStorage(bool isInMemoryOnly = false) : this(ActiveSlot, isInMemoryOnly) { }
+
+        public AuthKeyStorage(int slot, bool isInMemoryOnly = false)
         {
+            Slot = slot;
             _isInMemoryOnly = isInMemoryOnly;
+        }
+
+        // ---------------- several accounts on one device ----------------
+
+        private const string KeyActiveSlot = "TG_ActiveSlot";
+
+        /// <summary>The account the app uses now.</summary>
+        public static int ActiveSlot
+        {
+            get { var st = IsolatedStorageSettings.ApplicationSettings; return st.Contains(KeyActiveSlot) ? (int)st[KeyActiveSlot] : 0; }
+            set { var st = IsolatedStorageSettings.ApplicationSettings; st[KeyActiveSlot] = value; st.Save(); }
+        }
+
+        /// <summary>Every account signed in on this device (looks at the first ten slots).</summary>
+        public static System.Collections.Generic.List<AuthKeyStorage> SignedInAccounts()
+        {
+            var list = new System.Collections.Generic.List<AuthKeyStorage>();
+            for (int i = 0; i < 10; i++)
+            {
+                var a = new AuthKeyStorage(i);
+                if (a.ReadsAsSignedIn()) { a.Load(); list.Add(a); }
+            }
+            return list;
+        }
+
+        /// <summary>The first slot with no account in it.</summary>
+        public static int FreeSlot()
+        {
+            for (int i = 0; i < 10; i++) if (!new AuthKeyStorage(i).ReadsAsSignedIn()) return i;
+            return -1;
+        }
+
+        bool ReadsAsSignedIn()
+        {
+            var st = IsolatedStorageSettings.ApplicationSettings;
+            return st.Contains(K(KeyIsAuthorized)) && (bool)st[K(KeyIsAuthorized)] && st.Contains(K(KeyAuthKeySealed));
         }
 
         public void Load()
@@ -46,50 +90,50 @@ namespace MetroTelegram.Crypto
 
             var settings = IsolatedStorageSettings.ApplicationSettings;
 
-            CurrentDcId = settings.Contains(KeyCurrentDcId) ? (int)settings[KeyCurrentDcId] : 2;
+            CurrentDcId = settings.Contains(K(KeyCurrentDcId)) ? (int)settings[K(KeyCurrentDcId)] : 2;
 
-            if (settings.Contains(KeyAuthKey))
+            if (settings.Contains(K(KeyAuthKey)))
             {
                 // Migrate an unencrypted key: seal it and drop the plain copy.
-                settings[KeyAuthKeySealed] = SecureStore.Seal((byte[])settings[KeyAuthKey]);
-                settings.Remove(KeyAuthKey);
+                settings[K(KeyAuthKeySealed)] = SecureStore.Seal((byte[])settings[K(KeyAuthKey)]);
+                settings.Remove(K(KeyAuthKey));
                 settings.Save();
             }
 
-            if (settings.Contains(KeyAuthKeySealed))
+            if (settings.Contains(K(KeyAuthKeySealed)))
             {
-                AuthKey = SecureStore.Unseal((byte[])settings[KeyAuthKeySealed]);
+                AuthKey = SecureStore.Unseal((byte[])settings[K(KeyAuthKeySealed)]);
                 if (AuthKey != null && AuthKey.Length == 256)
                 {
-                    AuthKeyId = (long)settings[KeyAuthKeyId];
-                    ServerSalt = (ulong)settings[KeyServerSalt];
-                    TimeOffset = settings.Contains(KeyTimeOffset) ? (int)settings[KeyTimeOffset] : 0;
+                    AuthKeyId = (long)settings[K(KeyAuthKeyId)];
+                    ServerSalt = (ulong)settings[K(KeyServerSalt)];
+                    TimeOffset = settings.Contains(K(KeyTimeOffset)) ? (int)settings[K(KeyTimeOffset)] : 0;
                 }
                 else
                 {
                     // Unreadable key (e.g. restored backup): start over with a fresh sign-in.
                     AuthKey = null;
-                    settings.Remove(KeyAuthKeySealed);
-                    settings.Remove(KeyIsAuthorized);
+                    settings.Remove(K(KeyAuthKeySealed));
+                    settings.Remove(K(KeyIsAuthorized));
                     settings.Save();
                 }
             }
 
-            if (settings.Contains(KeySessionId))
+            if (settings.Contains(K(KeySessionId)))
             {
-                SessionId = (long)settings[KeySessionId];
+                SessionId = (long)settings[K(KeySessionId)];
             }
             else
             {
                 GenerateNewSessionId();
             }
 
-            if (settings.Contains(KeyIsAuthorized))
+            if (settings.Contains(K(KeyIsAuthorized)))
             {
-                IsAuthorized = (bool)settings[KeyIsAuthorized];
-                CurrentUserId = settings.Contains(KeyUserId) ? (long)settings[KeyUserId] : 0;
-                CurrentUserPhone = settings.Contains(KeyUserPhone) ? (string)settings[KeyUserPhone] : string.Empty;
-                CurrentUserName = settings.Contains(KeyUserName) ? (string)settings[KeyUserName] : string.Empty;
+                IsAuthorized = (bool)settings[K(KeyIsAuthorized)];
+                CurrentUserId = settings.Contains(K(KeyUserId)) ? (long)settings[K(KeyUserId)] : 0;
+                CurrentUserPhone = settings.Contains(K(KeyUserPhone)) ? (string)settings[K(KeyUserPhone)] : string.Empty;
+                CurrentUserName = settings.Contains(K(KeyUserName)) ? (string)settings[K(KeyUserName)] : string.Empty;
             }
         }
 
@@ -104,7 +148,7 @@ namespace MetroTelegram.Crypto
             if (!_isInMemoryOnly)
             {
                 var settings = IsolatedStorageSettings.ApplicationSettings;
-                settings[KeySessionId] = SessionId;
+                settings[K(KeySessionId)] = SessionId;
                 settings.Save();
             }
         }
@@ -136,12 +180,12 @@ namespace MetroTelegram.Crypto
             if (!_isInMemoryOnly)
             {
                 var settings = IsolatedStorageSettings.ApplicationSettings;
-                settings[KeyAuthKeySealed] = SecureStore.Seal(AuthKey);
-                settings.Remove(KeyAuthKey);
-                settings[KeyAuthKeyId] = AuthKeyId;
-                settings[KeyServerSalt] = ServerSalt;
-                settings[KeyTimeOffset] = TimeOffset;
-                settings[KeyCurrentDcId] = CurrentDcId;
+                settings[K(KeyAuthKeySealed)] = SecureStore.Seal(AuthKey);
+                settings.Remove(K(KeyAuthKey));
+                settings[K(KeyAuthKeyId)] = AuthKeyId;
+                settings[K(KeyServerSalt)] = ServerSalt;
+                settings[K(KeyTimeOffset)] = TimeOffset;
+                settings[K(KeyCurrentDcId)] = CurrentDcId;
                 settings.Save();
             }
         }
@@ -156,10 +200,10 @@ namespace MetroTelegram.Crypto
             if (!_isInMemoryOnly)
             {
                 var settings = IsolatedStorageSettings.ApplicationSettings;
-                settings[KeyUserId] = CurrentUserId;
-                settings[KeyUserPhone] = CurrentUserPhone;
-                settings[KeyUserName] = CurrentUserName;
-                settings[KeyIsAuthorized] = true;
+                settings[K(KeyUserId)] = CurrentUserId;
+                settings[K(KeyUserPhone)] = CurrentUserPhone;
+                settings[K(KeyUserName)] = CurrentUserName;
+                settings[K(KeyIsAuthorized)] = true;
                 settings.Save();
             }
         }
@@ -179,15 +223,15 @@ namespace MetroTelegram.Crypto
             if (!_isInMemoryOnly)
             {
                 var settings = IsolatedStorageSettings.ApplicationSettings;
-                settings.Remove(KeyAuthKey);
-                settings.Remove(KeyAuthKeySealed);
-                settings.Remove(KeyAuthKeyId);
-                settings.Remove(KeyServerSalt);
-                settings.Remove(KeyTimeOffset);
-                settings.Remove(KeyUserId);
-                settings.Remove(KeyUserPhone);
-                settings.Remove(KeyUserName);
-                settings.Remove(KeyIsAuthorized);
+                settings.Remove(K(KeyAuthKey));
+                settings.Remove(K(KeyAuthKeySealed));
+                settings.Remove(K(KeyAuthKeyId));
+                settings.Remove(K(KeyServerSalt));
+                settings.Remove(K(KeyTimeOffset));
+                settings.Remove(K(KeyUserId));
+                settings.Remove(K(KeyUserPhone));
+                settings.Remove(K(KeyUserName));
+                settings.Remove(K(KeyIsAuthorized));
                 settings.Save();
             }
         }

@@ -34,9 +34,13 @@ namespace RetroTel
             Loaded += (s, e) => PhoneBox.Focus(FocusState.Programmatic);
         }
 
+        /// <summary>While adding a second account: the account to go back to if the sign-in is cancelled.</summary>
+        public static int ReturnSlot = -1;
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            CancelAdd.Visibility = ReturnSlot >= 0 ? Visibility.Visible : Visibility.Collapsed;
             SystemNavigationManager.GetForCurrentView().BackRequested += OnBack;
         }
 
@@ -50,9 +54,21 @@ namespace RetroTel
         // Back from the code or password step returns to the phone number
         void OnBack(object sender, BackRequestedEventArgs e)
         {
-            if (e.Handled || _step == Step.Phone || _busy) return;
+            if (e.Handled || _busy) return;
+            if (_step == Step.Phone) { if (ReturnSlot >= 0) { e.Handled = true; CancelAdd_Click(null, null); } return; }
             e.Handled = true;
             ShowStep(Step.Phone);
+        }
+
+        void CancelAdd_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy || ReturnSlot < 0) return;
+            int back = ReturnSlot;
+            ReturnSlot = -1;
+            TgSession.Disconnect();
+            TgSession.Storage.Clear();   // the half-started sign-in
+            TgSession.SwitchAccount(back);
+            App.StartOver(typeof(MainPage));
         }
 
         void Box_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -230,8 +246,17 @@ namespace RetroTel
         {
             string name = ((user.FirstName ?? "") + " " + (user.LastName ?? "")).Trim();
             TgSession.Storage.SaveUserProfile(user.UserId, user.Phone, name);
+            ReturnSlot = -1;
             // the chats page opens its own connection with the signed-in key
             TgSession.Disconnect();
+            // the same account signed in twice: keep the older copy
+            foreach (var other in MetroTelegram.Crypto.AuthKeyStorage.SignedInAccounts())
+                if (other.Slot != TgSession.Storage.Slot && other.CurrentUserId == user.UserId)
+                {
+                    TgSession.Storage.Clear();
+                    TgSession.SwitchAccount(other.Slot);
+                    break;
+                }
             App.StartOver(typeof(MainPage));
             return Task.CompletedTask;
         }

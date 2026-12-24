@@ -198,6 +198,7 @@ namespace MetroTelegram.TL
         }
 
         static string _quickReaction;
+        public static void ForgetAccount() { _quickReaction = null; }
 
         /// <summary>The account's quick reaction (double tap), from Telegram's config; a thumbs up if it has none.</summary>
         public async Task<string> GetQuickReactionAsync()
