@@ -44,13 +44,17 @@ on run {kind, wanted}
     set seen to ""
     repeat with w in windows
       set seen to seen & " window " & name of w & ":"
-      repeat with e in (entire contents of w)
+      set everything to entire contents of w
+      repeat with i from 1 to count of everything
         try
-          set seen to seen & " " & role of e
+          set e to item i of everything
+          set seen to seen & " " & (role of e)
           if role of e is kind and (wanted is "" or name of e is wanted or description of e is wanted) then
             click e
             return
           end if
+        on error problem
+          set seen to seen & " (" & problem & ")"
         end try
       end repeat
     end repeat
