@@ -120,6 +120,18 @@ namespace MetroTelegram.TL
             return Tl.New("textWithEntities", "text", text ?? "", "entities", new List<object>());
         }
 
+        static readonly Dictionary<long, long[]> Photos = new Dictionary<long, long[]>();
+
+        /// <summary>The access hash and profile photo id last seen for a user, or false.</summary>
+        public static bool TryGetPhoto(long userId, out long accessHash, out long photoId)
+        {
+            long[] v;
+            lock (Photos) Photos.TryGetValue(userId, out v);
+            accessHash = v != null ? v[0] : 0;
+            photoId = v != null ? v[1] : 0;
+            return v != null;
+        }
+
         public static PeerInfo UserInfo(TlObject user)
         {
             if (user == null || !user.Is("user")) return null;
@@ -128,6 +140,8 @@ namespace MetroTelegram.TL
             if (name.Length == 0) name = user.Str("username");
             if (name.Length == 0) name = "User " + user.Long("id");
             var photo = user.Obj("photo");
+            if (photo != null && photo.Long("photo_id") != 0)
+                lock (Photos) Photos[user.Long("id")] = new[] { user.Long("access_hash"), photo.Long("photo_id") };
             return new PeerInfo
             {
                 Id = user.Long("id"),
@@ -580,7 +594,56 @@ namespace MetroTelegram.TL
             string text, mine;
             MapReactions(reactions, out text, out mine);
             vm.MyReaction = mine;
+            var chips = MapReactionChips(reactions);
+            // the open chat re-reads reactions every few seconds; keep the same chips (and their pictures) when nothing changed
+            if (ChipsKey(chips) != ChipsKey(vm.ReactionChips)) vm.ReactionChips = chips;
             vm.ReactionsText = text;
+        }
+
+        /// <summary>
+        /// One chip per reaction. Like Telegram's apps, a chip shows the faces of who reacted while
+        /// Telegram lists all of them (up to 3); past that, or in channels, it shows the count.
+        /// </summary>
+        static string ChipsKey(List<ReactionChip> chips)
+        {
+            if (chips == null) return "";
+            var parts = new List<string>();
+            foreach (var c in chips)
+            {
+                var ids = new List<string>();
+                foreach (var f in c.Faces) ids.Add(f.UserId.ToString());
+                parts.Add(c.Label + ":" + c.Count + ":" + c.Mine + ":" + string.Join(",", ids));
+            }
+            return string.Join("|", parts);
+        }
+
+        public static List<ReactionChip> MapReactionChips(TlObject reactions)
+        {
+            if (reactions == null) return null;
+            var recent = reactions.Objs("recent_reactions");
+            var chips = new List<ReactionChip>();
+            foreach (var r in reactions.Objs("results"))
+            {
+                var reaction = r.Obj("reaction");
+                string label = ReactionLabel(reaction);
+                if (label == null) continue;
+                int count = r.Int("count");
+                var who = new List<long>();
+                foreach (var p in recent)
+                {
+                    var pr = p.Obj("reaction");
+                    if (pr == null || ReactionLabel(pr) != label || pr.Name != reaction.Name) continue;
+                    var peer = p.Obj("peer_id");
+                    long id = peer != null && peer.Is("peerUser") ? peer.Long("user_id") : 0;
+                    if (p.Flag("my") && id == 0) id = SelfId;
+                    if (id != 0 && !who.Contains(id)) who.Add(id);
+                }
+                var chip = new ReactionChip { Label = label, Count = count, Mine = r.Has("chosen_order") };
+                if (count <= 3 && who.Count == count && !reaction.Is("reactionPaid"))
+                    foreach (var id in who) chip.Faces.Add(new ReactionFace { UserId = id, Initials = Initials(TgSession.GetUserName(id)) });
+                chips.Add(chip);
+            }
+            return chips.Count > 0 ? chips : null;
         }
 
         public static void MapReactions(TlObject reactions, out string text, out string mine)

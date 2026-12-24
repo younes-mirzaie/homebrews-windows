@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
@@ -29,6 +29,25 @@ namespace MetroTelegram.TL
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType), "msg_id", topicId,
                 "offset_id", 0, "offset_date", 0, "add_offset", 0, "limit", limit, "max_id", 0, "min_id", 0, "hash", 0L));
             return MapHistory(result, peerType);
+        }
+
+        /// <summary>The newest of your messages the other side has read (0 if none).</summary>
+        public async Task<int> GetReadOutboxMaxIdAsync(long peerId, long accessHash, int peerType)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getPeerDialogs", "peers", new List<object> {
+                Tl.New("inputDialogPeer", "peer", TgApi.InputPeer(peerId, accessHash, peerType)) }));
+            if (result == null) return 0;
+            foreach (var d in result.Objs("dialogs"))
+                if (d.Is("dialog")) return d.Int("read_outbox_max_id");
+            return 0;
+        }
+
+        /// <summary>Marks your messages up to maxId as read (two checks), the rest as sent.</summary>
+        public static void ApplyReadOutbox(IEnumerable<MessageItemViewModel> messages, int maxId, bool everythingRead)
+        {
+            foreach (var m in messages)
+                if (m.IsOutgoing && m.Id > 0 && m.DeliveryStatus != 0)
+                    m.DeliveryStatus = everythingRead || m.Id <= maxId ? 2 : 1;
         }
 
         public async Task<List<MessageItemViewModel>> GetHistoryAsync(long peerId, long accessHash, int peerType, int limit = 30)

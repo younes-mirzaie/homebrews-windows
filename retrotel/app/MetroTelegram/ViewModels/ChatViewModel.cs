@@ -16,6 +16,34 @@ using System.Windows.Media.Imaging;
 
 namespace MetroTelegram.ViewModels
 {
+    /// <summary>Someone who reacted, shown as a small profile picture.</summary>
+    public class ReactionFace : INotifyPropertyChanged
+    {
+        public long UserId { get; set; }
+        public string Initials { get; set; }
+        private BitmapImage _image;
+        public BitmapImage Image
+        {
+            get { return _image; }
+            set { _image = value; OnPropertyChanged(); OnPropertyChanged(nameof(ImageVisibility)); }
+        }
+        public Visibility ImageVisibility => Image != null ? Visibility.Visible : Visibility.Collapsed;
+        public event PropertyChangedEventHandler PropertyChanged;
+        void OnPropertyChanged([CallerMemberName] string name = null) { PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)); }
+    }
+
+    /// <summary>One reaction under a message: the emoji, then faces or a count.</summary>
+    public class ReactionChip
+    {
+        public string Label { get; set; }
+        public int Count { get; set; }
+        public bool Mine { get; set; }
+        public List<ReactionFace> Faces { get; } = new List<ReactionFace>();
+        public string CountText => Faces.Count > 0 ? "" : Count.ToString();
+        public Visibility CountVisibility => Faces.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        public double ChipOpacity => Mine ? 1.0 : 0.75;
+    }
+
     /// <summary>One answer of a poll, with its share once you've voted or the poll is closed.</summary>
     public class PollOption : INotifyPropertyChanged
     {
@@ -112,6 +140,12 @@ namespace MetroTelegram.ViewModels
             set { _reactionsText = value; OnPropertyChanged(); OnPropertyChanged(nameof(ReactionsVisibility)); }
         }
         public string MyReaction { get; set; }
+        private List<ReactionChip> _reactionChips;
+        public List<ReactionChip> ReactionChips
+        {
+            get { return _reactionChips; }
+            set { _reactionChips = value; OnPropertyChanged(); }
+        }
         public Visibility ReactionsVisibility => string.IsNullOrEmpty(ReactionsText) ? Visibility.Collapsed : Visibility.Visible;
 
         // A file, voice message, video, sticker or GIF sent as a document
@@ -277,8 +311,16 @@ namespace MetroTelegram.ViewModels
                 _deliveryStatus = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(StatusIcon));
+                OnPropertyChanged(nameof(PendingVisibility));
+                OnPropertyChanged(nameof(SentVisibility));
+                OnPropertyChanged(nameof(ReadVisibility));
             }
         }
+
+        // one check: sent, two checks: read, a clock: still sending
+        public Visibility PendingVisibility => IsOutgoing && !IsService && DeliveryStatus == 0 ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility SentVisibility => IsOutgoing && !IsService && DeliveryStatus == 1 ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility ReadVisibility => IsOutgoing && !IsService && DeliveryStatus == 2 ? Visibility.Visible : Visibility.Collapsed;
 
         public string StatusIcon
         {
@@ -396,12 +438,17 @@ namespace MetroTelegram.ViewModels
         public HorizontalAlignment BubbleAlignment => IsOutgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         public Thickness BubbleMargin => IsOutgoing ? new Thickness(48, 0, 0, GroupBeforeLast ? 2 : 10) : new Thickness(0, 0, 48, GroupBeforeLast ? 2 : 10);
 
+        // stickers, and photos or videos with no caption, show without a bubble
+        public bool IsBare => IsSticker || (string.IsNullOrEmpty(Text) && (PhotoId != 0 || (IsVideo && !IsVoice))
+            && !HasGeo && PollId == 0 && string.IsNullOrEmpty(LinkUrl));
+        public Thickness BubblePadding => IsBare ? new Thickness(0) : new Thickness(10, 6, 10, 6);
+
         public Brush BubbleBackground
         {
             get
             {
                 // stickers float on the chat background, with no bubble behind them
-                if (IsSticker) return new SolidColorBrush(Colors.Transparent);
+                if (IsBare) return new SolidColorBrush(Colors.Transparent);
                 if (IsOutgoing)
                     return (Brush)Application.Current.Resources[ThemeKeys.AccentBrush];
 
@@ -414,7 +461,7 @@ namespace MetroTelegram.ViewModels
         {
             get
             {
-                if (IsOutgoing && !IsSticker)
+                if (IsOutgoing && !IsBare)
                     return new SolidColorBrush(Colors.White);
 
                 return (Brush)Application.Current.Resources[ThemeKeys.ForegroundBrush];

@@ -107,7 +107,7 @@
                         </Grid>
                     </Grid>
                     <StackPanel Grid.Column="1">
-                    <Grid Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
+                    <Grid Background="{Binding BubbleBackground}" Padding="{Binding BubblePadding}" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
                         <StackPanel>
                             <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}" Tapped="Avatar_Tapped"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
@@ -222,12 +222,49 @@
                                                MaxLines="3" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="{Binding ReactionsText}" Visibility="{Binding ReactionsVisibility}" Margin="0,4,0,0"
-                                       Style="{StaticResource BodyTextBlockStyle}" Foreground="{Binding BubbleForeground}" Tapped="Reactions_Tapped" />
+                            <!-- reactions: the emoji, then a small stack of who reacted, or the count when there are more -->
+                            <ItemsControl ItemsSource="{Binding ReactionChips}" Visibility="{Binding ReactionsVisibility}" Margin="0,4,0,0"
+                                          Foreground="{Binding BubbleForeground}" Tapped="Reactions_Tapped" Background="Transparent">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,12,0" Opacity="{Binding ChipOpacity}">
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource BodyTextBlockStyle}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding CountText}" Visibility="{Binding CountVisibility}" Style="{StaticResource BodyTextBlockStyle}"
+                                                       Margin="4,0,0,0" VerticalAlignment="Center" />
+                                            <ItemsControl ItemsSource="{Binding Faces}" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Width="20" Height="20" Margin="0,0,-6,0">
+                                                            <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" Stroke="{ThemeResource SystemControlBackgroundChromeMediumBrush}" StrokeThickness="1" />
+                                                            <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <Ellipse Visibility="{Binding ImageVisibility}" Stroke="{ThemeResource SystemControlBackgroundChromeMediumBrush}" StrokeThickness="1">
+                                                                <Ellipse.Fill><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" /></Ellipse.Fill>
+                                                            </Ellipse>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0" Opacity="0.7">
                                 <TextBlock Text="{Binding FormattedTime}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
-                                <TextBlock Text="{Binding StatusIcon}" Visibility="{Binding StatusVisibility}" Margin="4,0,0,0"
-                                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
+                                <!-- MDL2 has no double check, so both checks are drawn as paths -->
+                                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE823;" FontSize="10" Margin="4,0,0,0" VerticalAlignment="Center"
+                                          Visibility="{Binding PendingVisibility}" Foreground="{Binding BubbleForeground}" />
+                                <Path Data="M1,6.5 L4.5,10 L11,2.5" Width="12" Height="12" Margin="4,0,0,0" VerticalAlignment="Center"
+                                      StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Visibility="{Binding SentVisibility}" Stroke="{Binding BubbleForeground}" />
+                                <Path Data="M1,6.5 L4.5,10 L11,2.5 M6.6,9.4 L7.2,10 L13.7,2.5" Width="15" Height="12" Margin="4,0,0,0" VerticalAlignment="Center"
+                                      StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Visibility="{Binding ReadVisibility}" Stroke="{Binding BubbleForeground}" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>

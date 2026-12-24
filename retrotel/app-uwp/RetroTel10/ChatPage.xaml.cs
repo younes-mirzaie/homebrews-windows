@@ -173,11 +173,20 @@ namespace RetroTel
                 ScrollToEnd();
                 SetBusy(false);
 
+                try
+                {
+                    bool saved = _chat.PeerId == TgApi.SelfId;
+                    int readMax = saved ? 0 : await Messages.GetReadOutboxMaxIdAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType);
+                    MessagesService.ApplyReadOutbox(_chat.Messages, readMax, saved);
+                }
+                catch (Exception) { }   // the checks stay single; not worth an error
+
                 var last = history.LastOrDefault();
                 if (last != null && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)last.Id);
 
                 await ShowSponsoredAsync();
+                await LoadReactionFacesAsync(history);
 
                 var media = new MediaService(TgSession.RpcEngine);
                 foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null || x.IsSticker || x.IsGif).Reverse())
@@ -348,7 +357,9 @@ namespace RetroTel
                 m.BotRows = rows;
                 if (m.Keyboard != null || e.Message.Keyboard != null) { m.Keyboard = e.Message.Keyboard; UpdateKeyboard(); }
                 m.MyReaction = e.Message.MyReaction;
+                m.ReactionChips = e.Message.ReactionChips;
                 m.ReactionsText = e.Message.ReactionsText;
+                var f = LoadReactionFacesAsync(new[] { m });
             });
         }
 
@@ -358,7 +369,7 @@ namespace RetroTel
             var unused = OnUi(() =>
             {
                 var m = _chat.Messages.FirstOrDefault(x => x.Id == e.MessageId);
-                if (m != null) TgApi.ApplyReactions(e.Reactions, m);
+                if (m != null) { TgApi.ApplyReactions(e.Reactions, m); var f = LoadReactionFacesAsync(new[] { m }); }
             });
         }
 
@@ -395,7 +406,7 @@ namespace RetroTel
             {
                 await TgSession.EnsureConnectedAsync();
                 var reactions = await Messages.SendReactionAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, emoji);
-                if (reactions != null) TgApi.ApplyReactions(reactions, msg);
+                if (reactions != null) { TgApi.ApplyReactions(reactions, msg); await LoadReactionFacesAsync(new[] { msg }); }
                 else await RefreshReactionsAsync();
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't send the reaction.", ex); }
@@ -415,6 +426,7 @@ namespace RetroTel
                     TlObject r;
                     if (map.TryGetValue((int)m.Id, out r)) TgApi.ApplyReactions(r, m);
                 }
+                await LoadReactionFacesAsync(recent);
             }
             catch { /* try again on the next tick */ }
         }
@@ -728,6 +740,35 @@ namespace RetroTel
                 m.ShowAvatar = m.AvatarSlot && !sameAbove;
             }
             var u = LoadAuthorPicturesAsync();
+        }
+
+        // small pictures of who reacted, shared across messages
+        readonly Dictionary<long, Windows.UI.Xaml.Media.Imaging.BitmapImage> _faces = new Dictionary<long, Windows.UI.Xaml.Media.Imaging.BitmapImage>();
+        readonly HashSet<long> _facesTried = new HashSet<long>();
+
+        async Task LoadReactionFacesAsync(IEnumerable<MessageItemViewModel> messages)
+        {
+            var faces = messages.Where(m => m.ReactionChips != null).SelectMany(m => m.ReactionChips).SelectMany(c => c.Faces).ToList();
+            if (faces.Count == 0) return;
+            var media = new MediaService(TgSession.RpcEngine);
+            foreach (var who in faces.GroupBy(f => f.UserId).ToList())
+            {
+                long id = who.Key;
+                Windows.UI.Xaml.Media.Imaging.BitmapImage image;
+                if (!_faces.TryGetValue(id, out image) && _facesTried.Add(id))
+                {
+                    long hash, photoId;
+                    if (!TgApi.TryGetPhoto(id, out hash, out photoId) || photoId == 0) continue;
+                    try
+                    {
+                        byte[] bytes = await media.LoadAvatarBytesAsync(id, hash, 1, photoId);
+                        image = await Ui.ImageAsync(bytes, 40);
+                        if (image != null) _faces[id] = image;
+                    }
+                    catch { /* initials stay */ }
+                }
+                if (image != null) foreach (var f in who) f.Image = image;
+            }
         }
 
         async Task LoadAuthorPicturesAsync()
