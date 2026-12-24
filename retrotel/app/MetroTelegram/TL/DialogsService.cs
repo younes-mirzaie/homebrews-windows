@@ -16,6 +16,44 @@ namespace MetroTelegram.TL
         public string Initials { get; set; }
         public bool IsChannel { get; set; }
         public bool IsGroup { get; set; }
+        public bool IsContact { get; set; }
+        public bool IsBot { get; set; }
+        public bool CanManage { get; set; }   // creator or admin of a group or channel
+        public bool IsCreator { get; set; }
+    }
+
+    /// <summary>One of the user's Telegram chat folders, matched against the loaded chat list.</summary>
+    public class ChatFolder
+    {
+        public int Id { get; set; }
+        public string Title { get; set; }
+        public bool Contacts, NonContacts, Groups, Channels, Bots, ExcludeMuted, ExcludeRead, ExcludeArchived;
+        public readonly HashSet<long> Include = new HashSet<long>();
+        public readonly HashSet<long> Exclude = new HashSet<long>();
+        public readonly List<long> Pinned = new List<long>();
+
+        public bool Matches(ChatItemViewModel c)
+        {
+            long id = Math.Abs(c.Id);
+            if (Exclude.Contains(id)) return false;
+            if (Include.Contains(id) || Pinned.Contains(id)) return true;
+            if (ExcludeMuted && c.IsMuted) return false;
+            if (ExcludeRead && c.UnreadCount == 0) return false;
+            if (ExcludeArchived && c.IsArchived) return false;
+            if (c.PeerType == TgApi.PeerUser)
+            {
+                if (c.IsBot) return Bots;
+                return c.IsContact ? Contacts : NonContacts;
+            }
+            return c.IsChannel ? Channels : Groups;
+        }
+
+        /// <summary>The chats in this folder: its pinned chats first, then the rest in list order.</summary>
+        public List<ChatItemViewModel> Filter(IEnumerable<ChatItemViewModel> all)
+        {
+            var matched = all.Where(Matches).ToList();
+            return matched.OrderBy(c => { int i = Pinned.IndexOf(Math.Abs(c.Id)); return i < 0 ? int.MaxValue : i; }).ToList();
+        }
     }
 
     public class DialogsService
@@ -89,7 +127,11 @@ namespace MetroTelegram.TL
                     Date = top != null ? TgApi.FromUnix(top.Int("date")) : DateTime.Now,
                     UnreadCount = unread,
                     AvatarInitials = isSelf ? "SM" : (info != null && !string.IsNullOrEmpty(info.Initials) ? info.Initials : TgApi.Initials(title)),
-                    IsChannel = info != null ? info.IsChannel : peerType == TgApi.PeerChannel
+                    IsChannel = info != null ? info.IsChannel : peerType == TgApi.PeerChannel,
+                    IsContact = info != null && info.IsContact,
+                    IsBot = info != null && info.IsBot,
+                    CanManage = info != null && info.CanManage,
+                    IsCreator = info != null && info.IsCreator
                 });
             }
 
@@ -154,6 +196,45 @@ namespace MetroTelegram.TL
                 IsChannel = info != null && info.IsChannel,
                 IsSelf = isSelf
             };
+        }
+
+        /// <summary>The user's chat folders (not the built-in "All chats").</summary>
+        public async Task<List<ChatFolder>> GetFoldersAsync()
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getDialogFilters"));
+            return MapFolders(result);
+        }
+
+        public static List<ChatFolder> MapFolders(TlObject result)
+        {
+            var list = new List<ChatFolder>();
+            if (result == null) return list;
+            foreach (var f in result.Objs("filters"))
+            {
+                if (!f.Is("dialogFilter") && !f.Is("dialogFilterChatlist")) continue;
+                var t = f.Obj("title");
+                var folder = new ChatFolder
+                {
+                    Id = f.Int("id"),
+                    Title = t != null ? t.Str("text") : "Folder",
+                    Contacts = f.Flag("contacts"), NonContacts = f.Flag("non_contacts"), Groups = f.Flag("groups"),
+                    Channels = f.Flag("broadcasts"), Bots = f.Flag("bots"),
+                    ExcludeMuted = f.Flag("exclude_muted"), ExcludeRead = f.Flag("exclude_read"), ExcludeArchived = f.Flag("exclude_archived")
+                };
+                foreach (var p in f.Objs("include_peers")) folder.Include.Add(InputPeerId(p));
+                foreach (var p in f.Objs("exclude_peers")) folder.Exclude.Add(InputPeerId(p));
+                foreach (var p in f.Objs("pinned_peers")) folder.Pinned.Add(InputPeerId(p));
+                list.Add(folder);
+            }
+            return list;
+        }
+
+        static long InputPeerId(TlObject p)
+        {
+            if (p.Is("inputPeerSelf")) return TgApi.SelfId;
+            if (p.Has("user_id")) return p.Long("user_id");
+            if (p.Has("chat_id")) return p.Long("chat_id");
+            return p.Long("channel_id");
         }
 
         static string DraftText(TlObject dialog)

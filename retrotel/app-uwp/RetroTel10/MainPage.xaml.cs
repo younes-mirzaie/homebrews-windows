@@ -66,6 +66,28 @@ namespace RetroTel
             Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = self, PeerType = 1, Title = "Saved Messages" });
         }
 
+        // Telegram chat folders as pivot pages after "Chats", filled from the loaded chat list
+        void ShowFolders(List<ChatFolder> folders)
+        {
+            foreach (var old in Tabs.Items.OfType<PivotItem>().Where(p => p.Tag is ChatFolder).ToList())
+                Tabs.Items.Remove(old);
+            int at = 1;
+            foreach (var f in folders)
+            {
+                var list = new ListView
+                {
+                    IsItemClickEnabled = true,
+                    SelectionMode = ListViewSelectionMode.None,
+                    ItemContainerStyle = (Style)Application.Current.Resources["RowContainer"],
+                    ItemTemplate = (DataTemplate)Application.Current.Resources["ChatRow"],
+                    ItemsSource = f.Filter(Model.Dialogs)
+                };
+                list.ItemClick += Chat_Click;
+                list.RightTapped += (s, e) => ChatMenu.Show(list, e, chat => { if (chat.IsArchived) Model.Dialogs.Remove(chat); });
+                Tabs.Items.Insert(at++, new PivotItem { Header = f.Title, Content = list, Margin = new Thickness(0), Tag = f });
+            }
+        }
+
         void ChatsList_RightTapped(object sender, Windows.UI.Xaml.Input.RightTappedRoutedEventArgs e)
         {
             ChatMenu.Show(ChatsList, e, chat =>
@@ -98,7 +120,7 @@ namespace RetroTel
             {
                 await TgSession.EnsureConnectedAsync(s => SetBusy(true, s));
                 SetBusy(true, "Updating chats...");
-                var dialogs = await new DialogsService(TgSession.RpcEngine).GetDialogsAsync(50);
+                var dialogs = await new DialogsService(TgSession.RpcEngine).GetDialogsAsync(100);
                 await OnUi(() =>
                 {
                     Model.Dialogs.Clear();
@@ -106,6 +128,13 @@ namespace RetroTel
                     ChatsEmpty.Visibility = Model.Dialogs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 });
                 _loadedOnce = true;
+
+                try
+                {
+                    var folders = await new DialogsService(TgSession.RpcEngine).GetFoldersAsync();
+                    await OnUi(() => ShowFolders(folders));
+                }
+                catch (Exception ex) { CrashLog.Write("folders", ex); }
 
                 SetBusy(true, "Updating contacts...");
                 try

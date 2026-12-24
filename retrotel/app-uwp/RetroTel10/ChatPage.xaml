@@ -28,13 +28,35 @@
         </Grid.RowDefinitions>
 
         <Grid Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="48" />
+            </Grid.ColumnDefinitions>
             <StackPanel Margin="12,0" VerticalAlignment="Center">
                 <TextBlock x:Name="TitleText" Style="{StaticResource BaseTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="SubtitleText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
                            Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
             </StackPanel>
+            <Button x:Name="MoreButton" Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center"
+                    Click="More_Click" ToolTipService.ToolTip="More">
+                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE712;" FontSize="16" />
+            </Button>
         </Grid>
-        <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="False" Visibility="Collapsed" />
+        <StackPanel Grid.Row="1">
+            <Grid x:Name="SearchBar" Visibility="Collapsed" Margin="12,8,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="48" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search in this chat" QueryIcon="Find"
+                                QuerySubmitted="SearchBox_QuerySubmitted" />
+                <Button Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center" Click="CloseSearch_Click"
+                        ToolTipService.ToolTip="Close search">
+                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE711;" FontSize="16" />
+                </Button>
+            </Grid>
+            <ProgressBar x:Name="Busy" IsIndeterminate="False" Visibility="Collapsed" />
+        </StackPanel>
 
         <ListView x:Name="MessagesList" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="False"
                   ItemContainerStyle="{StaticResource BubbleContainer}" Padding="0,8,0,0">

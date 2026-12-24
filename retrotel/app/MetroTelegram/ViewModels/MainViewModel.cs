@@ -31,6 +31,10 @@ namespace MetroTelegram.ViewModels
         }
         public Visibility MutedVisibility => IsMuted ? Visibility.Visible : Visibility.Collapsed;
         public bool IsArchived { get; set; }
+        public bool IsContact { get; set; }
+        public bool IsBot { get; set; }
+        public bool CanManage { get; set; }
+        public bool IsCreator { get; set; }
         public bool IsSelf { get; set; }
         public string Draft { get; set; }
 

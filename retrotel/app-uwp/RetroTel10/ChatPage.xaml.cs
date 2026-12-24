@@ -578,6 +578,166 @@ namespace RetroTel
             finally { SetBusy(false); }
         }
 
+        // ---------------- chat menu: search, members, admin basics, leave ----------------
+
+        ChatItemViewModel Row { get { return MainPage.Model.Dialogs.FirstOrDefault(d => Math.Abs(d.Id) == Math.Abs(_chat.PeerId)); } }
+        ProfileService Profiles { get { return new ProfileService(TgSession.RpcEngine); } }
+
+        void More_Click(object sender, RoutedEventArgs e)
+        {
+            var menu = new MenuFlyout();
+            Add(menu, "Search in chat", () =>
+            {
+                SearchBar.Visibility = Visibility.Visible;
+                SearchBox.Focus(FocusState.Programmatic);
+            });
+            bool group = _chat.PeerType != 1;
+            bool admin = Row != null && Row.CanManage;
+            if (group)
+            {
+                Add(menu, "Members", () => { var u = MembersAsync(admin); });
+                if (admin)
+                {
+                    Add(menu, "Add member", () => { var u = AddMemberAsync(); });
+                    Add(menu, "Copy invite link", () => { var u = CopyInviteAsync(); });
+                    Add(menu, "Rename", () => { var u = RenameAsync(); });
+                    Add(menu, "Edit description", () => { var u = EditAboutAsync(); });
+                }
+                Add(menu, _chat.PeerType == 3 && (Row == null || Row.IsChannel) ? "Leave channel" : "Leave group", () => { var u = LeaveAsync(); });
+            }
+            menu.ShowAt(MoreButton);
+        }
+
+        async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        {
+            string q = (args.QueryText ?? "").Trim();
+            if (q.Length == 0) return;
+            try
+            {
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                var found = await Messages.SearchAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, q);
+                _chat.Messages.Clear();
+                foreach (var m in found) _chat.Messages.Add(m);
+                SubtitleText.Text = found.Count == 0 ? "Nothing found" : found.Count + " found";
+                ScrollToEnd();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't search.", ex); }
+            finally { SetBusy(false); }
+        }
+
+        async void CloseSearch_Click(object sender, RoutedEventArgs e)
+        {
+            SearchBar.Visibility = Visibility.Collapsed;
+            SearchBox.Text = "";
+            SubtitleText.Text = _subtitle;
+            await LoadHistoryAsync();
+        }
+
+        async Task<string> AskAsync(string title, string current, string button)
+        {
+            var box = new TextBox { Text = current ?? "", AcceptsReturn = false, TextWrapping = TextWrapping.Wrap };
+            var dialog = new ContentDialog { Title = title, Content = box, PrimaryButtonText = button, SecondaryButtonText = "Cancel" };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary ? (box.Text ?? "").Trim() : null;
+        }
+
+        async Task RunAsync(string failure, Func<Task> action)
+        {
+            try
+            {
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                await action();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync(failure, ex); }
+            finally { SetBusy(false); }
+        }
+
+        async Task RenameAsync()
+        {
+            string title = await AskAsync("Rename", _chat.Title, "Save");
+            if (string.IsNullOrEmpty(title) || title == _chat.Title) return;
+            await RunAsync("Couldn't rename.", async () =>
+            {
+                await Profiles.RenameAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, title);
+                _chat.Title = title;
+                TitleText.Text = title;
+                if (Row != null) Row.Title = title;
+            });
+        }
+
+        async Task EditAboutAsync()
+        {
+            string about = null;
+            await RunAsync("Couldn't load the description.", async () =>
+                about = (await Profiles.GetFullProfileAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, _chat.Title)).About);
+            string text = await AskAsync("Description", about, "Save");
+            if (text == null || text == (about ?? "")) return;
+            await RunAsync("Couldn't save the description.", () => Profiles.SetAboutAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, text));
+        }
+
+        async Task CopyInviteAsync()
+        {
+            await RunAsync("Couldn't get an invite link.", async () =>
+            {
+                string link = await Profiles.GetInviteLinkAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType);
+                if (string.IsNullOrEmpty(link)) return;
+                var data = new DataPackage();
+                data.SetText(link);
+                Clipboard.SetContent(data);
+                await Ui.AlertAsync(link + "\n\nCopied. Anyone with this link can join.", "Invite link");
+            });
+        }
+
+        async Task<ContactItemViewModel> PickAsync(string title, List<ContactItemViewModel> people, string button)
+        {
+            var list = new ListView { ItemsSource = people, DisplayMemberPath = "FullName", SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
+            var dialog = new ContentDialog { Title = title, Content = list, PrimaryButtonText = button, SecondaryButtonText = "Close", IsPrimaryButtonEnabled = false };
+            list.SelectionChanged += (s, a) => dialog.IsPrimaryButtonEnabled = list.SelectedItem != null;
+            if (string.IsNullOrEmpty(button)) dialog.PrimaryButtonText = "";
+            return await dialog.ShowAsync() == ContentDialogResult.Primary ? list.SelectedItem as ContactItemViewModel : null;
+        }
+
+        async Task MembersAsync(bool admin)
+        {
+            List<ContactItemViewModel> members = null;
+            await RunAsync("Couldn't load the members.", async () =>
+                members = await Profiles.GetMembersAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType));
+            if (members == null) return;
+            var who = await PickAsync(members.Count + " members", members, admin ? "Remove" : null);
+            if (who == null) return;
+            if (!await Ui.ConfirmAsync("Remove " + who.FullName + " from " + _chat.Title + "?", "Remove member", "Remove")) return;
+            await RunAsync("Couldn't remove the member.", () =>
+                Profiles.RemoveMemberAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, who.UserId, who.AccessHash));
+        }
+
+        async Task AddMemberAsync()
+        {
+            List<ContactItemViewModel> contacts = null;
+            await RunAsync("Couldn't load your contacts.", async () =>
+                contacts = (await new ContactsService(TgSession.RpcEngine).GetContactsAsync()).OrderBy(c => c.FullName).ToList());
+            if (contacts == null) return;
+            var who = await PickAsync("Add member", contacts, "Add");
+            if (who == null) return;
+            await RunAsync("Couldn't add " + who.FullName + ".", () =>
+                Profiles.AddMemberAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, who.UserId, who.AccessHash));
+        }
+
+        async Task LeaveAsync()
+        {
+            if (!await Ui.ConfirmAsync("Leave " + _chat.Title + "?", "Leave", "Leave")) return;
+            bool left = false;
+            await RunAsync("Couldn't leave.", async () =>
+            {
+                await Profiles.LeaveAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType);
+                left = true;
+            });
+            if (!left) return;
+            var row = Row;
+            if (row != null) MainPage.Model.Dialogs.Remove(row);
+            if (Frame.CanGoBack) Frame.GoBack();
+        }
+
         // ---------------- files and links ----------------
 
         async void Document_Tapped(object sender, TappedRoutedEventArgs e)

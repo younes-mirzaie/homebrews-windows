@@ -112,7 +112,9 @@ namespace MetroTelegram.TL
                 Title = name,
                 Initials = Initials(name),
                 IsChannel = false,
-                IsGroup = false
+                IsGroup = false,
+                IsContact = user.Flag("contact"),
+                IsBot = user.Flag("bot")
             };
         }
 
@@ -132,7 +134,9 @@ namespace MetroTelegram.TL
                 Title = title,
                 Initials = Initials(title),
                 IsChannel = broadcast,
-                IsGroup = !broadcast
+                IsGroup = !broadcast,
+                IsCreator = chat.Flag("creator"),
+                CanManage = chat.Flag("creator") || chat.Has("admin_rights")
             };
         }
 

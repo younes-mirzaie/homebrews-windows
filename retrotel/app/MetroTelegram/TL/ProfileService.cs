@@ -96,6 +96,69 @@ namespace MetroTelegram.TL
             return p;
         }
 
+        // ---------------- group and channel admin basics ----------------
+
+        public async Task RenameAsync(long peerId, long accessHash, int peerType, string title)
+        {
+            if (TgApi.IsChannelPeer(peerType, accessHash))
+                await _rpcEngine.CallAsync(Tl.New("channels.editTitle", "channel", TgApi.InputChannel(peerId, accessHash), "title", title));
+            else
+                await _rpcEngine.CallAsync(Tl.New("messages.editChatTitle", "chat_id", Math.Abs(peerId), "title", title));
+        }
+
+        public async Task SetAboutAsync(long peerId, long accessHash, int peerType, string about)
+        {
+            await _rpcEngine.CallAsync(Tl.New("messages.editChatAbout",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "about", about ?? ""));
+        }
+
+        public async Task<string> GetInviteLinkAsync(long peerId, long accessHash, int peerType)
+        {
+            var invite = await _rpcEngine.CallObjAsync(Tl.New("messages.exportChatInvite",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType)));
+            return invite != null ? invite.Str("link") : null;
+        }
+
+        public async Task AddMemberAsync(long peerId, long accessHash, int peerType, long userId, long userHash)
+        {
+            var user = TgApi.InputUser(userId, userHash);
+            if (TgApi.IsChannelPeer(peerType, accessHash))
+                await _rpcEngine.CallAsync(Tl.New("channels.inviteToChannel",
+                    "channel", TgApi.InputChannel(peerId, accessHash), "users", new List<object> { user }));
+            else
+                await _rpcEngine.CallAsync(Tl.New("messages.addChatUser", "chat_id", Math.Abs(peerId), "user_id", user, "fwd_limit", 50));
+        }
+
+        /// <summary>Removes a member (in channels and supergroups, a ban that keeps them out).</summary>
+        public async Task RemoveMemberAsync(long peerId, long accessHash, int peerType, long userId, long userHash)
+        {
+            if (TgApi.IsChannelPeer(peerType, accessHash))
+                await _rpcEngine.CallAsync(Tl.New("channels.editBanned",
+                    "channel", TgApi.InputChannel(peerId, accessHash),
+                    "participant", Tl.New("inputPeerUser", "user_id", userId, "access_hash", userHash),
+                    "banned_rights", Tl.New("chatBannedRights", "view_messages", true, "until_date", 0)));
+            else
+                await _rpcEngine.CallAsync(Tl.New("messages.deleteChatUser",
+                    "chat_id", Math.Abs(peerId), "user_id", TgApi.InputUser(userId, userHash)));
+        }
+
+        public async Task LeaveAsync(long peerId, long accessHash, int peerType)
+        {
+            if (TgApi.IsChannelPeer(peerType, accessHash))
+                await _rpcEngine.CallAsync(Tl.New("channels.leaveChannel", "channel", TgApi.InputChannel(peerId, accessHash)));
+            else
+                await _rpcEngine.CallAsync(Tl.New("messages.deleteChatUser",
+                    "chat_id", Math.Abs(peerId), "user_id", Tl.New("inputUserSelf")));
+        }
+
+        /// <summary>Members of any group or channel: basic groups from the full chat, others from the participant list.</summary>
+        public async Task<List<ContactItemViewModel>> GetMembersAsync(long peerId, long accessHash, int peerType)
+        {
+            if (TgApi.IsChannelPeer(peerType, accessHash)) return await GetChannelParticipantsAsync(peerId, accessHash);
+            var full = await GetFullProfileAsync(peerId, accessHash, peerType, "");
+            return full.Members;
+        }
+
         public async Task<List<ContactItemViewModel>> GetChannelParticipantsAsync(long peerId, long accessHash, int offset = 0, int limit = 200)
         {
             var call = Tl.New("channels.getParticipants",
