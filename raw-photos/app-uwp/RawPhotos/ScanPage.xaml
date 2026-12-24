@@ -1,0 +1,19 @@
+<Page
+    x:Class="RawPhotos.ScanPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="SCAN QR CODE" Style="{StaticResource PageTitle}" />
+        <CaptureElement x:Name="Preview" Grid.Row="1" Stretch="UniformToFill" AutomationProperties.Name="Camera" />
+        <StackPanel Grid.Row="2" Margin="12,12,12,24">
+            <TextBlock x:Name="Note" Style="{StaticResource BodyTextBlockStyle}" />
+            <HyperlinkButton x:Name="Allow" Content="Camera settings" NavigateUri="ms-settings:privacy-webcam" Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</Page>

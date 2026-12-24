@@ -57,11 +57,24 @@ namespace RawPhotos.Core
     }
 
     /// <summary>Browsers that entered the phone's code. The app stores State.</summary>
+    /// <summary>A computer or browser that may read the photos.</summary>
+    public sealed class LinkedDevice
+    {
+        /// <summary>SHA-256 of its cookie, which also names it here.</summary>
+        public string Id { get; internal set; }
+        /// <summary>Empty until a device linked by an older version comes back.</summary>
+        public string Name { get; internal set; }
+        /// <summary>The day it was last here, UTC.</summary>
+        public DateTime Seen { get; internal set; }
+
+        internal LinkedDevice Copy() { return (LinkedDevice)MemberwiseClone(); }
+    }
+
     public sealed class Pairing
     {
-        const int MaxBrowsers = 20, TriesPerMinute = 5, TriesPerCode = 50;
+        const int MaxDevices = 20, MaxName = 40, TriesPerMinute = 5, TriesPerCode = 50;
         readonly object _lock = new object();
-        readonly List<string> _tokens = new List<string>();   // SHA-256 of each cookie
+        readonly List<LinkedDevice> _devices = new List<LinkedDevice>();
         DateTime _minute;
         int _tries, _triesOnCode;
 
@@ -73,12 +86,74 @@ namespace RawPhotos.Core
         {
             var parts = (state ?? "").Split('\n');
             if (parts[0].Length == 6) Code = parts[0]; else NewCode();
-            for (int i = 1; i < parts.Length; i++) if (parts[i].Length > 0) _tokens.Add(parts[i]);
+            for (int i = 1; i < parts.Length; i++)
+            {
+                var d = parts[i].Split('\t');   // versions before 0.4 stored the id alone
+                if (d[0].Length == 0) continue;
+                DateTime seen;
+                if (d.Length < 3 || !DateTime.TryParseExact(d[2], Day, CultureInfo.InvariantCulture, DateTimeStyles.None, out seen)) seen = default(DateTime);
+                _devices.Add(new LinkedDevice { Id = d[0], Name = d.Length > 1 ? d[1] : "", Seen = seen });
+            }
         }
 
-        public string State { get { lock (_lock) return Code + "\n" + string.Join("\n", _tokens); } }
+        const string Day = "yyyy-MM-dd";
 
-        public int Count { get { lock (_lock) return _tokens.Count; } }
+        public string State
+        {
+            get
+            {
+                lock (_lock)
+                    return Code + "\n" + string.Join("\n", _devices.ConvertAll(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture)));
+            }
+        }
+
+        /// <summary>A copy, the latest linked first.</summary>
+        public List<LinkedDevice> Devices
+        {
+            get { lock (_lock) { var l = _devices.ConvertAll(d => d.Copy()); l.Reverse(); return l; } }
+        }
+
+        static string Clean(string name)
+        {
+            var b = new StringBuilder();
+            foreach (char c in name ?? "") if (!char.IsControl(c) && b.Length < MaxName) b.Append(c);
+            return b.ToString().Trim();
+        }
+
+        void Add(string token, string name)
+        {
+            string id = Hash(token);
+            _devices.RemoveAll(d => d.Id == id);
+            _devices.Add(new LinkedDevice { Id = id, Name = Clean(name), Seen = DateTime.UtcNow.Date });
+            if (_devices.Count > MaxDevices) _devices.RemoveAt(0);
+        }
+
+        const string LinkPrefix = "rawphotos:link?key=";
+
+        /// <summary>Links the computer whose QR code this is the text of. The code carries a new key
+        /// that only that computer has; it then finds the phone by asking for proof of it.</summary>
+        public bool Link(string scanned)
+        {
+            if (scanned == null || !scanned.StartsWith(LinkPrefix, StringComparison.Ordinal)) return false;
+            string key = scanned.Substring(LinkPrefix.Length), name = "";
+            int n = key.IndexOf("&name=", StringComparison.Ordinal);
+            if (n >= 0) { name = Uri.UnescapeDataString(key.Substring(n + 6)); key = key.Substring(0, n); }
+            if (key.Length != 48) return false;
+            foreach (char c in key) if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f')) return false;
+            lock (_lock) Add(key, name);
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void Unlink(string id)
+        {
+            lock (_lock)
+            {
+                if (_devices.RemoveAll(d => d.Id == id) == 0) return;
+                NewCode();   // it may have been told the old one
+            }
+            Changed?.Invoke();
+        }
 
         void NewCode()
         {
@@ -102,7 +177,7 @@ namespace RawPhotos.Core
         {
             if (who.Length != 16 || nonce.Length < 16 || nonce.Length > 64) return "";
             string[] all;
-            lock (_lock) all = _tokens.ToArray();
+            lock (_lock) all = _devices.ConvertAll(d => d.Id).ToArray();
             foreach (var t in all)
             {
                 var key = Convert.FromBase64String(t);
@@ -118,7 +193,7 @@ namespace RawPhotos.Core
         }
 
         /// <summary>The cookie for a right code; null for a wrong one. Throws when tried too often.</summary>
-        internal string Try(string code)
+        internal string Try(string code, string name)
         {
             string token = null;
             lock (_lock)
@@ -134,25 +209,28 @@ namespace RawPhotos.Core
                 else
                 {
                     token = BitConverter.ToString(Random(24)).Replace("-", "").ToLowerInvariant();
-                    _tokens.Add(Hash(token));
-                    if (_tokens.Count > MaxBrowsers) _tokens.RemoveAt(0);
+                    Add(token, name);
                 }
             }
             Changed?.Invoke();
             return token;
         }
 
-        internal bool Knows(string token)
+        internal bool Knows(string token, string name)
         {
             if (string.IsNullOrEmpty(token)) return false;
-            string h = Hash(token);
-            lock (_lock) return _tokens.Contains(h);
-        }
-
-        public void ForgetAll()
-        {
-            lock (_lock) { _tokens.Clear(); NewCode(); }
+            string id = Hash(token);
+            name = Clean(name);
+            lock (_lock)
+            {
+                var d = _devices.Find(x => x.Id == id);
+                if (d == null) return false;
+                if (d.Seen == DateTime.UtcNow.Date && (name.Length == 0 || d.Name == name)) return true;
+                d.Seen = DateTime.UtcNow.Date;
+                if (name.Length > 0) d.Name = name;
+            }
             Changed?.Invoke();
+            return true;
         }
     }
 
@@ -186,7 +264,7 @@ namespace RawPhotos.Core
             if (r.Method == "POST" && r.Path == "/api/pair")
             {
                 string token;
-                try { token = _pairing.Try(r.Body.Trim()); }
+                try { token = _pairing.Try(r.Body.Trim(), r.Device); }
                 catch (InvalidOperationException) { return a.Text(429, "Too many tries. Wait a minute and try again."); }
                 if (token == null) return a.Text(403, "That code isn't right. Check the code on the phone.");
                 a.Extra = "Set-Cookie: raws=" + token + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict\r\n";
@@ -202,7 +280,7 @@ namespace RawPhotos.Core
                 return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(
                     "{\"app\":\"Raw Photos\",\"proof\":" + Quote(_pairing.Prove(r.Query("who"), r.Query("nonce"))) + "}"));
             if (r.Path == "/favicon.ico") return a.Text(404, "");
-            if (!_pairing.Knows(r.Cookie("raws"))) return a.Text(401, "Enter the code from the phone first.");
+            if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
             if (r.Path == "/api/list") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(ListJson()));
             if (r.Path.StartsWith("/thumb/"))
             {
@@ -272,6 +350,26 @@ namespace RawPhotos.Core
             {
                 foreach (var part in _query.Split('&')) if (part.StartsWith(name + "=")) return part.Substring(name.Length + 1);
                 return "";
+            }
+
+            /// <summary>What to call the computer: the name Raw Photos Sync sends, or the browser and system.</summary>
+            public string Device
+            {
+                get
+                {
+                    string own = Header("x-device"), agent = Header("user-agent");
+                    if (own.Length > 0) return Uri.UnescapeDataString(own);
+                    if (agent.StartsWith("Go-http-client")) return "Raw Photos Sync";   // before 0.4
+                    string browser = First(agent, "Edg/", "Edge", "OPR/", "Opera", "Firefox/", "Firefox", "Chrome/", "Chrome", "Safari/", "Safari") ?? "Browser";
+                    string system = First(agent, "Windows", "Windows", "iPhone", "iPhone", "iPad", "iPad", "Macintosh", "Mac", "Android", "Android", "Linux", "Linux");
+                    return system == null ? browser : browser + " on " + system;
+                }
+            }
+
+            static string First(string text, params string[] marksAndNames)
+            {
+                for (int i = 0; i < marksAndNames.Length; i += 2) if (text.Contains(marksAndNames[i])) return marksAndNames[i + 1];
+                return null;
             }
 
             public string Cookie(string name)

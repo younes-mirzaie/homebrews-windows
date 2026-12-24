@@ -35,5 +35,10 @@ osascript -e 'quit app id "io.github.younes-mirzaie.rawphotossync"'
 wait_for "the core to end with the window" '! pgrep -f "My photos.app/Contents/MacOS/sync-core" >/dev/null'
 
 rm "$settings/settings.json"
-open "$app"; sleep 15; screencapture -x "$shots/mac-not-found.png"
+open "$app"; sleep 15; screencapture -x "$shots/mac-qr.png"
+osascript -e 'quit app id "io.github.younes-mirzaie.rawphotossync"'; sleep 2
+mkdir -p "$HOME/Applications"; ditto "$app" "$HOME/Applications/Raw Photos Sync.app"
+open -n "$HOME/Applications/Raw Photos Sync.app"; sleep 6; screencapture -x "$shots/mac-folder.png"
+pgrep -f "$HOME/Applications/Raw Photos Sync.app/Contents/MacOS/sync-core" >/dev/null || fail "the app among the apps isn't running"
+[ -z "$(ls "$HOME/Applications" | grep -i dng)" ] || fail "photos among the apps"
 echo OK
