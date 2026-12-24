@@ -65,7 +65,6 @@ $appx = Get-ChildItem "$here\app-uwp\RetroTel10\AppPackages" -Recurse -Filter "R
 if (-not $appx) { throw "No .appx was produced." }
 $out = "$here\app-uwp\release"
 New-Item -ItemType Directory -Force "$out\Dependencies" | Out-Null
-Get-ChildItem $out -Filter "RetroTel10_*.appx" | Remove-Item -Force
 Copy-Item -Force $appx.FullName $out
 $deps = Join-Path $appx.DirectoryName "Dependencies\ARM"
 if (Test-Path $deps) { Copy-Item -Force "$deps\*.appx" "$out\Dependencies" }

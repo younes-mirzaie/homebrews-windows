@@ -23,6 +23,7 @@ namespace MetroTelegram.ViewModels
 
         public long AccessHash { get; set; }
         public long PhotoId { get; set; }
+        public bool IsMuted { get; set; }
 
         private BitmapImage _avatarImage;
         public BitmapImage AvatarImage

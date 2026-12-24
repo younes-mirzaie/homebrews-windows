@@ -59,9 +59,19 @@ namespace RetroTel
                 catch (Exception ex) { CrashLog.Write("session init", ex); }
                 bool signedIn = TgSession.Storage != null && TgSession.Storage.IsAuthorized;
                 frame.Navigate(signedIn ? typeof(MainPage) : typeof(SignInPage));
+                if (signedIn) BackgroundCheck.Schedule();
             }
             if (e.PrelaunchActivated) return;
             Window.Current.Activate();
+        }
+
+        /// <summary>Windows runs the 15-minute message check here, in the app's own process.</summary>
+        protected override async void OnBackgroundActivated(BackgroundActivatedEventArgs args)
+        {
+            var deferral = args.TaskInstance.GetDeferral();
+            try { await BackgroundCheck.RunAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("background check stopped: " + ex.Message); }
+            finally { deferral.Complete(); }
         }
 
         /// <summary>After signing in or out: open that page and forget the pages before it.</summary>
@@ -71,6 +81,7 @@ namespace RetroTel
             if (frame == null) return;
             frame.Navigate(page);
             frame.BackStack.Clear();
+            if (page == typeof(MainPage)) BackgroundCheck.Schedule(); else BackgroundCheck.Cancel();
             SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility = AppViewBackButtonVisibility.Collapsed;
         }
     }

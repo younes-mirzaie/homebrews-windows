@@ -75,6 +75,7 @@ namespace MetroTelegram.TL
                     PhotoId = info != null ? info.PhotoId : 0,
                     PeerType = peerType,
                     IsPinned = d.Flag("pinned"),
+                    IsMuted = IsMuted(d.Obj("notify_settings")),
                     Title = title,
                     LastMessage = top != null ? TgApi.Preview(top) : "",
                     Date = top != null ? TgApi.FromUnix(top.Int("date")) : DateTime.Now,
@@ -86,6 +87,15 @@ namespace MetroTelegram.TL
 
             Debug.WriteLine(string.Format("[DialogsService] {0} chats", list.Count));
             return list;
+        }
+
+        // muted until a time in the future (Telegram uses int.MaxValue for "forever")
+        static bool IsMuted(TlObject settings)
+        {
+            if (settings == null || !settings.Has("mute_until")) return false;
+            long until = settings.Int("mute_until");
+            long now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            return until > now;
         }
     }
 }

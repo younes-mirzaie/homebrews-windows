@@ -98,6 +98,7 @@
 
   <!-- Windows 10 only -->
   <ItemGroup>
+    <Compile Include="Core10\BackgroundCheck.cs" />
     <Compile Include="Core10\CrashLog.cs" />
     <Compile Include="Core10\IsolatedStorageSettings.cs" />
     <Compile Include="Core10\Ui.cs" />
