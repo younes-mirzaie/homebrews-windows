@@ -96,7 +96,20 @@ namespace MetroTelegram.ViewModels
         public string DocumentMime { get; set; }
         public long DocumentSize { get; set; }
         public bool HasDocument => DocumentId != 0;
-        public Visibility DocumentVisibility => HasDocument ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility DocumentVisibility => HasDocument && !IsVoice ? Visibility.Visible : Visibility.Collapsed;
+
+        // Voice message (Opus in OGG); the play row replaces the file row
+        public bool IsVoice { get; set; }
+        public int VoiceSeconds { get; set; }
+        public Visibility VoiceVisibility => IsVoice ? Visibility.Visible : Visibility.Collapsed;
+        public string VoiceText => "Voice message, " + (VoiceSeconds / 60) + ":" + (VoiceSeconds % 60).ToString("00");
+        private bool _isPlaying;
+        public bool IsPlaying
+        {
+            get { return _isPlaying; }
+            set { _isPlaying = value; OnPropertyChanged(); OnPropertyChanged(nameof(PlayGlyph)); }
+        }
+        public string PlayGlyph => IsPlaying ? "\uE71A" : "\uE768";   // Stop / Play
         public string DocumentSizeText => MetroTelegram.TL.TgApi.SizeText(DocumentSize);
 
         // Link preview

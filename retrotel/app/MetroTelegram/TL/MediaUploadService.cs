@@ -74,6 +74,19 @@ namespace MetroTelegram.TL
                 "media", media, "message", caption ?? "", "random_id", TgApi.RandomId()), 60000);
         }
 
+        /// <summary>Sends an OGG Opus recording as a voice message.</summary>
+        public async Task SendVoiceAsync(long peerId, long accessHash, int peerType, byte[] ogg, int seconds)
+        {
+            var file = await UploadFileAsync(ogg, "voice.ogg");
+            var media = Tl.New("inputMediaUploadedDocument",
+                "file", file,
+                "mime_type", "audio/ogg",
+                "attributes", new List<object> { Tl.New("documentAttributeAudio", "voice", true, "duration", seconds) });
+            await _rpcEngine.CallAsync(Tl.New("messages.sendMedia",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "media", media, "message", "", "random_id", TgApi.RandomId()), 60000);
+        }
+
         public async Task SendPhotoMessageAsync(long peerId, long accessHash, int peerType, long fileId, int totalParts, byte[] photoBytes, string caption = "")
         {
             var file = Tl.New("inputFile", "id", fileId, "parts", totalParts,

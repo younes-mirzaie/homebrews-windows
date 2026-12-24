@@ -97,6 +97,16 @@
                                     <TextBlock Text="{Binding DocumentSizeText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" Opacity="0.8" />
                                 </StackPanel>
                             </Grid>
+                            <!-- a voice message: tap to play or stop -->
+                            <Grid Visibility="{Binding VoiceVisibility}" Tapped="Voice_Tapped" Margin="0,2,0,4" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="{Binding PlayGlyph}" FontSize="24" Foreground="{Binding BubbleForeground}" />
+                                <TextBlock Grid.Column="1" Text="{Binding VoiceText}" VerticalAlignment="Center" Style="{StaticResource BodyTextBlockStyle}"
+                                           Foreground="{Binding BubbleForeground}" />
+                            </Grid>
                             <TextBlock local:Formatted.Message="{Binding}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{Binding BubbleForeground}"
                                        IsTextSelectionEnabled="False" />
                             <!-- link preview -->

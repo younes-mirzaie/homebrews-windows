@@ -445,7 +445,14 @@ namespace MetroTelegram.TL
             string label = DocumentLabel(doc);
             string name = null;
             foreach (var a in doc.Objs("attributes"))
+            {
                 if (a.Is("documentAttributeFilename")) name = a.Str("file_name");
+                if (a.Is("documentAttributeAudio") && a.Flag("voice"))
+                {
+                    vm.IsVoice = true;
+                    vm.VoiceSeconds = a.Int("duration");
+                }
+            }
             vm.DocumentName = !string.IsNullOrEmpty(name) ? name : label.Trim('[', ']');
         }
 

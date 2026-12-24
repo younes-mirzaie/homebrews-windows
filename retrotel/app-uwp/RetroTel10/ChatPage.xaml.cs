@@ -78,6 +78,8 @@ namespace RetroTel
             TgSession.UserTyping -= OnTyping;
             TgSession.MessageEdited -= OnEdited;
             TgSession.ReactionsChanged -= OnReactions;
+            StopVoice();
+            Voice.Cancel();
             TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
             SaveDraft();
@@ -340,6 +342,7 @@ namespace RetroTel
             var menu = new MenuFlyout();
             Add(menu, "Photo", () => SendPhoto());
             Add(menu, "File", () => { var u = SendFileAsync(); });
+            Add(menu, "Voice message", () => { var u = RecordVoiceAsync(); });
             menu.ShowAt(AttachButton);
         }
 
@@ -821,6 +824,85 @@ namespace RetroTel
                     await Ui.AlertAsync("Saved " + file.Name + " to Downloads. No app on this phone opens it.", "File saved");
             }
             catch (Exception ex) { SetBusy(false); await Ui.ErrorAsync("Couldn't download the file.", ex); }
+        }
+
+        // ---------------- voice messages ----------------
+
+        MessageItemViewModel _playing;
+
+        async void Voice_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null || msg.DocumentId <= 1) return;
+            e.Handled = true;
+            var was = _playing;
+            StopVoice();
+            if (was == msg) return;
+            try
+            {
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                byte[] ogg = await new MediaService(TgSession.RpcEngine).LoadDocumentBytesAsync(
+                    msg.DocumentId, msg.DocumentAccessHash, msg.DocumentFileReference, msg.DocumentSize);
+                await Voice.PlayAsync(msg.Id, ogg);
+                _playing = msg;
+                msg.IsPlaying = true;
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                timer.Tick += (s, a) => { if (Voice.PlayingId != msg.Id) { timer.Stop(); msg.IsPlaying = false; if (_playing == msg) _playing = null; } };
+                timer.Start();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't play the voice message.", ex); }
+            finally { SetBusy(false); }
+        }
+
+        void StopVoice()
+        {
+            Voice.Stop();
+            if (_playing != null) _playing.IsPlaying = false;
+            _playing = null;
+        }
+
+        async Task RecordVoiceAsync()
+        {
+            StopVoice();
+            try { await Voice.StartRecordingAsync(); }
+            catch (UnauthorizedAccessException)
+            {
+                if (await Ui.ConfirmAsync("RetroTel can't use the microphone. You can turn it on in Settings, Privacy, Microphone.", "Microphone is off", "Open Settings"))
+                    await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-microphone"));
+                return;
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't start recording.", ex); return; }
+
+            var time = new TextBlock { Text = "0:00", Style = (Style)Application.Current.Resources["SubheaderTextBlockStyle"] };
+            var dialog = new ContentDialog
+            {
+                Title = "Recording",
+                Content = time,
+                PrimaryButtonText = "Send",
+                SecondaryButtonText = "Cancel"
+            };
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            timer.Tick += (s, a) =>
+            {
+                var t = Voice.Elapsed;
+                time.Text = (int)t.TotalMinutes + ":" + t.Seconds.ToString("00");
+            };
+            timer.Start();
+            var answer = await dialog.ShowAsync();
+            timer.Stop();
+            if (answer != ContentDialogResult.Primary) { Voice.Cancel(); return; }
+            try
+            {
+                SetBusy(true);
+                var voice = await Voice.StopRecordingAsync();
+                if (voice == null) return;
+                await TgSession.EnsureConnectedAsync();
+                await new MediaUploadService(TgSession.RpcEngine).SendVoiceAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, voice.Item1, voice.Item2);
+                await LoadHistoryAsync();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't send the voice message.", ex); }
+            finally { SetBusy(false); }
         }
 
         async void Link_Tapped(object sender, TappedRoutedEventArgs e)
