@@ -53,6 +53,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Windows 10 Mobile APIs (status bar colors), guarded by ApiInformation checks -->
+    <SDKReference Include="WindowsMobile, Version=10.0.17763.0">
+      <Name>Windows Mobile Extensions for the UWP</Name>
+    </SDKReference>
+  </ItemGroup>
+  <ItemGroup>
     <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
     <Content Include="Properties\Default.rd.xml" />
     <Content Include="Assets\*.png" />
