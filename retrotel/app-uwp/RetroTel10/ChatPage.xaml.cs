@@ -614,6 +614,7 @@ namespace RetroTel
             Add(menu, "File", () => { var u = SendFileAsync(); });
             Add(menu, "Voice message", () => { var u = RecordVoiceAsync(); });
             Add(menu, "Location", () => { var u = SendLocationAsync(); });
+            AddComposeAttachments(menu);
             menu.ShowAt(AttachButton);
         }
 
@@ -1236,6 +1237,7 @@ namespace RetroTel
             var option = (sender as FrameworkElement)?.DataContext as PollOption;
             if (option == null) return;
             var msg = _chat.Messages.FirstOrDefault(m => m.PollOptions != null && m.PollOptions.Contains(option));
+            if (msg != null && msg.IsTodo) { e.Handled = true; await ToggleTodoAsync(msg, option); return; }
             if (msg == null || msg.Id <= 0 || msg.PollClosed || msg.PollVoted) return;
             e.Handled = true;
             if (!msg.PollMultiple) { await VoteAsync(msg, new List<byte[]> { option.Option }); return; }

@@ -21,6 +21,7 @@ namespace MetroTelegram.ViewModels
     {
         public string Text { get; set; }
         public byte[] Option { get; set; }
+        public int TodoId { get; set; }   // a checklist item
         public bool Chosen { get; set; }
         public bool Correct { get; set; }
         public int Voters { get; set; }
@@ -140,13 +141,17 @@ namespace MetroTelegram.ViewModels
         public bool HasPoll => PollOptions != null;
         public bool PollVoted => PollOptions != null && PollOptions.Exists(o => o.Chosen);
         public Visibility PollVisibility => HasPoll ? Visibility.Visible : Visibility.Collapsed;
-        public string PollSummary =>
-            (PollQuiz ? "Quiz" : "Poll") + (PollClosed ? ", closed" : "") + ", " + PollTotal + (PollTotal == 1 ? " vote" : " votes");
+        // a checklist shows like a poll: its items, a check mark on the done ones, no percentages
+        public bool IsTodo { get; set; }
+        public bool TodoOthersCanComplete { get; set; }
+        public string PollSummary => IsTodo
+            ? "Checklist, " + (PollOptions == null ? 0 : PollOptions.FindAll(o => o.Chosen).Count) + " of " + (PollOptions == null ? 0 : PollOptions.Count) + " done"
+            : (PollQuiz ? "Quiz" : "Poll") + (PollClosed ? ", closed" : "") + ", " + PollTotal + (PollTotal == 1 ? " vote" : " votes");
 
         public void RefreshPoll()
         {
             if (PollOptions == null) return;
-            bool show = PollClosed || PollVoted;
+            bool show = !IsTodo && (PollClosed || PollVoted);
             foreach (var o in PollOptions)
             {
                 o.ShowResults = show;

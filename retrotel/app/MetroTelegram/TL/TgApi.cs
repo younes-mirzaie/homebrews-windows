@@ -205,7 +205,11 @@ namespace MetroTelegram.TL
                 case "messageMediaGeo":
                 case "messageMediaGeoLive":
                 case "messageMediaVenue": return "[Location]";
-                case "messageMediaContact": return "[Contact]";
+                case "messageMediaContact":
+                    string who = (media.Str("first_name") + " " + media.Str("last_name")).Trim();
+                    string phone = media.Str("phone_number");
+                    if (phone.Length > 0 && !phone.StartsWith("+")) phone = "+" + phone;
+                    return "[Contact] " + (who.Length > 0 ? who : "") + (who.Length > 0 && phone.Length > 0 ? ", " : "") + phone;
                 case "messageMediaPoll": return "[Poll]";
                 case "messageMediaDice": return "[Dice]";
                 case "messageMediaGame": return "[Game]";
@@ -407,6 +411,7 @@ namespace MetroTelegram.TL
                 }
                 if (media != null && media.Is("messageMediaWebPage")) MapWebPage(media.Obj("webpage"), vm);
                 if (media != null && media.Is("messageMediaPoll")) { ApplyPoll(media.Obj("poll"), media.Obj("results"), vm); label = null; }
+                if (media != null && media.Is("messageMediaToDo")) { ApplyTodo(media, vm); label = null; }
                 if (media != null && (media.Is("messageMediaGeo") || media.Is("messageMediaGeoLive") || media.Is("messageMediaVenue")))
                 {
                     var geo = media.Obj("geo");
@@ -679,6 +684,28 @@ namespace MetroTelegram.TL
         // ---------- polls ----------
 
         /// <summary>Fills the poll fields; results may be partial (min), so a null keeps what the poll had.</summary>
+        /// <summary>A checklist, shown with the poll layout: items in order, done ones marked.</summary>
+        public static void ApplyTodo(TlObject media, MessageItemViewModel vm)
+        {
+            var todo = media.Obj("todo");
+            if (todo == null) return;
+            var done = new HashSet<int>();
+            foreach (var c in media.Objs("completions")) done.Add(c.Int("id"));
+            vm.IsTodo = true;
+            vm.TodoOthersCanComplete = todo.Flag("others_can_complete");
+            var title = todo.Obj("title");
+            vm.PollQuestion = title != null ? title.Str("text") : "Checklist";
+            var options = new List<PollOption>();
+            foreach (var item in todo.Objs("list"))
+            {
+                var t = item.Obj("title");
+                int id = item.Int("id");
+                options.Add(new PollOption { Text = t != null ? t.Str("text") : "", TodoId = id, Chosen = done.Contains(id) });
+            }
+            vm.PollOptions = options;
+            vm.RefreshPoll();
+        }
+
         public static void ApplyPoll(TlObject poll, TlObject results, MessageItemViewModel vm)
         {
             if (poll != null && poll.Is("poll"))
