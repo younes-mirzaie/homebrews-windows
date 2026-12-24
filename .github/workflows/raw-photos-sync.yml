@@ -29,7 +29,7 @@ jobs:
         with: { name: windows, path: raw-photos/sync/out/*.zip, compression-level: 0 }
 
   mac:
-    runs-on: macos-latest
+    runs-on: macos-26-intel   # the Apple silicon ones are often all taken; the build is for both
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
