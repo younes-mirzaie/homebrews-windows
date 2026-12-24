@@ -10,7 +10,13 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock Text="SCAN QR CODE" Style="{StaticResource PageTitle}" />
-        <CaptureElement x:Name="Preview" Grid.Row="1" Stretch="UniformToFill" AutomationProperties.Name="Camera" />
+        <Canvas x:Name="Finder" Grid.Row="1" SizeChanged="Finder_SizeChanged">
+            <CaptureElement x:Name="Preview" Stretch="UniformToFill" AutomationProperties.Name="Camera" RenderTransformOrigin="0.5,0.5">
+                <CaptureElement.RenderTransform>
+                    <RotateTransform x:Name="Upright" />
+                </CaptureElement.RenderTransform>
+            </CaptureElement>
+        </Canvas>
         <StackPanel Grid.Row="2" Margin="12,12,12,24">
             <TextBlock x:Name="Note" Style="{StaticResource BodyTextBlockStyle}" />
             <HyperlinkButton x:Name="Allow" Content="Camera settings" NavigateUri="ms-settings:privacy-webcam" Visibility="Collapsed" />
