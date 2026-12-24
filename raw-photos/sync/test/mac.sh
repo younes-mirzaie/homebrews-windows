@@ -42,6 +42,7 @@ on run {kind, wanted}
       return
     end if
     set seen to ""
+    set passed to false
     repeat with w in windows
       set seen to seen & " window " & name of w & ":"
       set everything to entire contents of w
@@ -50,7 +51,14 @@ on run {kind, wanted}
           set e to item i of everything
           set called to ((name of e) as text) & "/" & ((description of e) as text)
           set seen to seen & " " & (role of e) & " " & called & ","
-          if role of e is kind and (called starts with wanted or called contains "/" & wanted) then
+          -- System Events can't read the names of SwiftUI's buttons, so they are found by the text before them
+          if kind is "button after" then
+            if passed and role of e is "AXButton" then
+              click e
+              return
+            end if
+            if called starts with wanted then set passed to true
+          else if role of e is kind and (called starts with wanted or called contains "/" & wanted) then
             click e
             return
           end if
@@ -69,7 +77,7 @@ ui settings "" || fail "opening the settings"
 wait_for "the update switch" 'ui AXCheckBox ""'
 wait_for "keeping the update setting" '[ "$(setting noUpdates)" = true ]'
 screencapture -x "$shots/mac-settings.png"
-wait_for "the unlink button" 'ui AXButton "Unlink"'
+wait_for "the unlink button" 'ui "button after" "Linked phone"'
 sleep 1; screencapture -x "$shots/mac-unlink.png"
 wait_for "the unlink question" 'ui AXButton "Unlink phone"'
 wait_for "unlinking" '[ -z "$(setting token)" ]'
