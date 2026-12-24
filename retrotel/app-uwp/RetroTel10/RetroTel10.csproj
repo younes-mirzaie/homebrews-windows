@@ -99,7 +99,9 @@
   <!-- Windows 10 only -->
   <ItemGroup>
     <Compile Include="Core10\BackgroundCheck.cs" />
+    <Compile Include="Core10\ChatMenu.cs" />
     <Compile Include="Core10\CrashLog.cs" />
+    <Compile Include="Core10\Formatted.cs" />
     <Compile Include="Core10\Qr.cs" />
     <Compile Include="Core10\IsolatedStorageSettings.cs" />
     <Compile Include="Core10\Ui.cs" />
@@ -108,6 +110,7 @@
     <Compile Include="SignInPage.xaml.cs"><DependentUpon>SignInPage.xaml</DependentUpon></Compile>
     <Compile Include="MainPage.xaml.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.xaml.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="ChatListPage.xaml.cs"><DependentUpon>ChatListPage.xaml</DependentUpon></Compile>
     <Compile Include="PhotoPage.xaml.cs"><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>
     <Compile Include="SettingsPage.xaml.cs"><DependentUpon>SettingsPage.xaml</DependentUpon></Compile>
   </ItemGroup>
@@ -116,6 +119,7 @@
     <Page Include="SignInPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="MainPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="ChatListPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="PhotoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="SettingsPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   </ItemGroup>

@@ -30,6 +30,8 @@ namespace RetroTel
         string _subtitle = "";
         DateTime _lastTypingSent = DateTime.MinValue;
         MessageItemViewModel _replyTo;
+        MessageItemViewModel _editing;
+        string _draftAtOpen;
         bool _busy;
 
         public ChatPage()
@@ -45,6 +47,8 @@ namespace RetroTel
             TgSession.MessageReceived += OnMessage;
             TgSession.OutboxRead += OnOutboxRead;
             TgSession.UserTyping += OnTyping;
+            TgSession.MessageEdited += OnEdited;
+            TgSession.MessagesDeleted += OnDeleted;
 
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
             var args = e.Parameter as ChatArgs;
@@ -59,6 +63,8 @@ namespace RetroTel
 
             var row = MainPage.Model.Dialogs.FirstOrDefault(d => Math.Abs(d.Id) == Math.Abs(_chat.PeerId));
             if (row != null) row.UnreadCount = 0;
+            _draftAtOpen = row != null ? row.Draft : null;
+            if (!string.IsNullOrEmpty(_draftAtOpen)) ComposeBox.Text = _draftAtOpen;
 
             await LoadHistoryAsync();
         }
@@ -68,11 +74,33 @@ namespace RetroTel
             TgSession.MessageReceived -= OnMessage;
             TgSession.OutboxRead -= OnOutboxRead;
             TgSession.UserTyping -= OnTyping;
+            TgSession.MessageEdited -= OnEdited;
+            TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
+            SaveDraft();
             base.OnNavigatedFrom(e);
         }
 
         MessagesService Messages { get { return new MessagesService(TgSession.RpcEngine); } }
+
+        // Unsent text stays as a Telegram draft, so the chat list and other devices show it.
+        void SaveDraft()
+        {
+            string text = _editing != null ? "" : (ComposeBox.Text ?? "").Trim();
+            if (text == (_draftAtOpen ?? "")) return;
+            var row = MainPage.Model.Dialogs.FirstOrDefault(d => Math.Abs(d.Id) == Math.Abs(_chat.PeerId));
+            if (row != null)
+            {
+                row.Draft = text.Length > 0 ? text : null;
+                if (text.Length > 0) row.LastMessage = "Draft: " + text;
+                else if ((row.LastMessage ?? "").StartsWith("Draft: ")) row.LastMessage = "";
+            }
+            _draftAtOpen = text;
+            var rpc = TgSession.RpcEngine;
+            if (rpc == null) return;
+            long id = _chat.PeerId, hash = _chat.AccessHash; int type = _chat.PeerType;
+            var unused = new MessagesService(rpc).SaveDraftAsync(id, hash, type, text);
+        }
 
         async Task LoadHistoryAsync()
         {
@@ -131,14 +159,16 @@ namespace RetroTel
                     replyAuthor = original == null ? "" : original.IsOutgoing ? "You" : (original.AuthorName ?? "");
                     replyText = original == null ? "Message" : Preview(original);
                 }
-                var msg = new MessageItemViewModel
+                var msg = e.Message ?? new MessageItemViewModel
                 {
-                    Id = e.MsgId, FromId = e.FromId, AuthorName = author, Text = e.Text, Date = e.Date,
-                    IsOutgoing = e.IsOut, DeliveryStatus = 1, ReplyToMsgId = e.ReplyToMsgId,
-                    ReplyAuthor = replyAuthor, ReplyText = replyText,
+                    Id = e.MsgId, FromId = e.FromId, Text = e.Text, Date = e.Date,
+                    IsOutgoing = e.IsOut, ReplyToMsgId = e.ReplyToMsgId,
                     PhotoId = e.PhotoId, PhotoAccessHash = e.PhotoAccessHash, PhotoFileReference = e.PhotoFileReference,
                     PhotoThumbSize = e.PhotoThumbSize, PhotoFullThumbSize = e.PhotoFullThumbSize,
                 };
+                if (string.IsNullOrEmpty(msg.AuthorName)) msg.AuthorName = author;
+                msg.DeliveryStatus = 1;
+                if (e.ReplyToMsgId > 0) { msg.ReplyAuthor = replyAuthor; msg.ReplyText = replyText; }
                 // our own message comes back from the server: replace the "sending" copy
                 var mine = e.IsOut ? _chat.Messages.LastOrDefault(m => m.Id == 0 && m.IsOutgoing && m.Text == e.Text) : null;
                 if (mine != null) { mine.Id = e.MsgId; mine.DeliveryStatus = 1; return; }
@@ -147,6 +177,31 @@ namespace RetroTel
                 if (e.PhotoId != 0) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)e.MsgId);
+            });
+        }
+
+        void OnEdited(object sender, MessageEditedEventArgs e)
+        {
+            if (Math.Abs(e.PeerId) != Math.Abs(_chat.PeerId)) return;
+            var unused = OnUi(() =>
+            {
+                var m = _chat.Messages.FirstOrDefault(x => x.Id == e.Message.Id);
+                if (m == null) return;
+                m.Entities = e.Message.Entities;
+                m.Text = e.Message.Text;
+                m.IsEdited = true;
+            });
+        }
+
+        void OnDeleted(object sender, MessagesDeletedEventArgs e)
+        {
+            // ids are per channel in channels and account-wide elsewhere
+            bool channel = _chat.PeerType == 3 || (_chat.PeerType == 2 && _chat.AccessHash != 0);
+            if (channel ? e.ChannelId != Math.Abs(_chat.PeerId) : e.ChannelId != 0) return;
+            var unused = OnUi(() =>
+            {
+                foreach (var m in _chat.Messages.Where(x => x.Id > 0 && e.Ids.Contains((int)x.Id)).ToList())
+                    _chat.Messages.Remove(m);
             });
         }
 
@@ -177,7 +232,9 @@ namespace RetroTel
         {
             string text = (ComposeBox.Text ?? "").Trim();
             if (text.Length == 0) return;
+            if (_editing != null) { await SaveEditAsync(text); return; }
             ComposeBox.Text = "";
+            _draftAtOpen = "";   // Telegram clears the draft when the message is sent
             var reply = _replyTo;
             CancelReply_Click(null, null);
 
@@ -217,7 +274,64 @@ namespace RetroTel
             });
         }
 
-        async void Attach_Click(object sender, RoutedEventArgs e)
+        void Attach_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            var menu = new MenuFlyout();
+            Add(menu, "Photo", () => SendPhoto());
+            Add(menu, "File", () => { var u = SendFileAsync(); });
+            menu.ShowAt(AttachButton);
+        }
+
+        async Task SendFileAsync()
+        {
+            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+            picker.FileTypeFilter.Add("*");
+            StorageFile file = await picker.PickSingleFileAsync();
+            if (file == null) return;
+            var props = await file.GetBasicPropertiesAsync();
+            if (props.Size > 100UL * 1024 * 1024)
+            {
+                await Ui.AlertAsync("RetroTel can send files up to 100 MB for now.", "File too big");
+                return;
+            }
+            string caption = (ComposeBox.Text ?? "").Trim();
+            MessageItemViewModel local = null;
+            try
+            {
+                SetBusy(true);
+                byte[] bytes;
+                using (var stream = await file.OpenStreamForReadAsync())
+                using (var ms = new MemoryStream())
+                {
+                    await stream.CopyToAsync(ms);
+                    bytes = ms.ToArray();
+                }
+                ComposeBox.Text = "";
+                local = new MessageItemViewModel
+                {
+                    Id = 0, Text = caption, Date = DateTime.Now, IsOutgoing = true, DeliveryStatus = 0,
+                    DocumentId = 1, DocumentName = file.Name, DocumentSize = bytes.Length,
+                };
+                _chat.Messages.Add(local);
+                ScrollToEnd();
+                await TgSession.EnsureConnectedAsync();
+                var upload = new MediaUploadService(TgSession.RpcEngine);
+                var input = await upload.UploadFileAsync(bytes, file.Name);
+                await upload.SendFileAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, input, file.Name, file.ContentType, caption);
+                local.DeliveryStatus = 1;
+            }
+            catch (Exception ex)
+            {
+                if (local != null) _chat.Messages.Remove(local);
+                ComposeBox.Text = caption;
+                TgSession.Disconnect();
+                await Ui.ErrorAsync("Couldn't send the file.", ex, "Not sent");
+            }
+            finally { SetBusy(false); }
+        }
+
+        async void SendPhoto()
         {
             if (_busy) return;
             var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary, ViewMode = PickerViewMode.Thumbnail };
@@ -349,6 +463,9 @@ namespace RetroTel
                 return;
             }
             if (msg.Id > 0) Add(menu, "Reply", () => StartReply(msg));
+            if (msg.Id > 0 && msg.IsOutgoing && !msg.IsService && !string.IsNullOrEmpty(msg.Text)) Add(menu, "Edit", () => StartEdit(msg));
+            if (msg.Id > 0 && !msg.IsService) Add(menu, "Forward", () => { var u = ForwardAsync(msg); });
+            if (msg.Id > 0 && !msg.IsService) Add(menu, msg.IsPinned ? "Unpin" : "Pin", () => { var u = PinAsync(msg); });
             if (!string.IsNullOrEmpty(msg.Text)) Add(menu, "Copy", () =>
             {
                 var data = new DataPackage();
@@ -381,8 +498,117 @@ namespace RetroTel
 
         void CancelReply_Click(object sender, RoutedEventArgs e)
         {
+            if (_editing != null && sender != null) ComposeBox.Text = "";
             _replyTo = null;
+            _editing = null;
             ReplyBar.Visibility = Visibility.Collapsed;
+        }
+
+        void StartEdit(MessageItemViewModel msg)
+        {
+            _replyTo = null;
+            _editing = msg;
+            ReplyAuthorText.Text = "Edit message";
+            ReplyMessageText.Text = msg.Text;
+            ReplyBar.Visibility = Visibility.Visible;
+            ComposeBox.Text = msg.Text;
+            ComposeBox.SelectionStart = ComposeBox.Text.Length;
+            ComposeBox.Focus(FocusState.Programmatic);
+        }
+
+        async Task SaveEditAsync(string text)
+        {
+            var msg = _editing;
+            if (text == msg.Text) { CancelReply_Click(this, null); return; }
+            try
+            {
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                await Messages.EditMessageAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, text);
+                msg.Entities = null;
+                msg.Text = text;
+                msg.IsEdited = true;
+                CancelReply_Click(this, null);
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't save the change.", ex); }
+            finally { SetBusy(false); }
+        }
+
+        async Task PinAsync(MessageItemViewModel msg)
+        {
+            bool pin = !msg.IsPinned;
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                await Messages.SetMessagePinnedAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, pin);
+                msg.IsPinned = pin;
+            }
+            catch (Exception ex) { await Ui.ErrorAsync(pin ? "Couldn't pin the message." : "Couldn't unpin the message.", ex); }
+        }
+
+        // Forward to one of the chats in the chat list.
+        async Task ForwardAsync(MessageItemViewModel msg)
+        {
+            var list = new ListView
+            {
+                ItemsSource = MainPage.Model.Dialogs.ToList(),
+                DisplayMemberPath = "Title",
+                SelectionMode = ListViewSelectionMode.Single,
+                MaxHeight = 360
+            };
+            var dialog = new ContentDialog
+            {
+                Title = "Forward to",
+                Content = list,
+                PrimaryButtonText = "Forward",
+                SecondaryButtonText = "Cancel",
+                IsPrimaryButtonEnabled = false
+            };
+            list.SelectionChanged += (s, a) => dialog.IsPrimaryButtonEnabled = list.SelectedItem != null;
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            var to = list.SelectedItem as ChatItemViewModel;
+            if (to == null) return;
+            try
+            {
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                await Messages.ForwardMessagesAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, to.Id, to.AccessHash, to.PeerType, (int)msg.Id);
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't forward.", ex); }
+            finally { SetBusy(false); }
+        }
+
+        // ---------------- files and links ----------------
+
+        async void Document_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null || msg.DocumentId <= 1 || _busy) return;
+            e.Handled = true;
+            try
+            {
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                byte[] bytes = await new MediaService(TgSession.RpcEngine).LoadDocumentBytesAsync(
+                    msg.DocumentId, msg.DocumentAccessHash, msg.DocumentFileReference, msg.DocumentSize);
+                string name = string.IsNullOrEmpty(msg.DocumentName) ? "file" : msg.DocumentName;
+                foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+                StorageFile file = await Windows.Storage.DownloadsFolder.CreateFileAsync(name, CreationCollisionOption.GenerateUniqueName);
+                await FileIO.WriteBytesAsync(file, bytes);
+                SetBusy(false);
+                if (!await Windows.System.Launcher.LaunchFileAsync(file))
+                    await Ui.AlertAsync("Saved " + file.Name + " to Downloads. No app on this phone opens it.", "File saved");
+            }
+            catch (Exception ex) { SetBusy(false); await Ui.ErrorAsync("Couldn't download the file.", ex); }
+        }
+
+        async void Link_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            Uri uri;
+            if (msg == null || string.IsNullOrEmpty(msg.LinkUrl) || !Uri.TryCreate(msg.LinkUrl, UriKind.Absolute, out uri)) return;
+            e.Handled = true;
+            await Windows.System.Launcher.LaunchUriAsync(uri);
         }
 
         async Task DeleteAsync(MessageItemViewModel msg, bool everyone)
@@ -407,7 +633,7 @@ namespace RetroTel
 
         static string Preview(MessageItemViewModel m)
         {
-            return !string.IsNullOrEmpty(m.Text) ? m.Text : m.HasPhoto ? "Photo" : "Message";
+            return !string.IsNullOrEmpty(m.Text) ? m.Text : m.HasPhoto ? "Photo" : m.HasDocument ? (m.DocumentName ?? "File") : "Message";
         }
 
         // ---------------- photos ----------------

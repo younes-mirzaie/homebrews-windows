@@ -54,6 +54,27 @@ namespace RetroTel
 
         void Settings_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(SettingsPage)); }
 
+        void Search_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Search); }
+
+        void Archive_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Archive); }
+
+        void Saved_Click(object sender, RoutedEventArgs e)
+        {
+            TgSession.Init();
+            long self = TgSession.Storage != null ? TgSession.Storage.CurrentUserId : 0;
+            if (self == 0) return;
+            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = self, PeerType = 1, Title = "Saved Messages" });
+        }
+
+        void ChatsList_RightTapped(object sender, Windows.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+        {
+            ChatMenu.Show(ChatsList, e, chat =>
+            {
+                // archived chats leave the main list
+                if (chat.IsArchived) Model.Dialogs.Remove(chat);
+            });
+        }
+
         void Chat_Click(object sender, ItemClickEventArgs e)
         {
             var chat = e.ClickedItem as ChatItemViewModel;

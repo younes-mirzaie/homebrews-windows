@@ -2,6 +2,7 @@
     x:Class="RetroTel.ChatPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RetroTel"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
     <!-- One chat: name and status in the 48 px top bar, messages as bubbles (yours on the right in
          the accent color), and the compose bar at the bottom with attach and send. Press and hold
@@ -61,7 +62,33 @@
                             </Border>
                             <Image Source="{Binding PhotoImage}" Visibility="{Binding PhotoVisibility}" MaxHeight="240" MaxWidth="280"
                                    Stretch="Uniform" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" />
-                            <TextBlock Text="{Binding Text}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
+                            <!-- a file: tap to save it to Downloads and open it -->
+                            <Grid Visibility="{Binding DocumentVisibility}" Tapped="Document_Tapped" Margin="0,2,0,4" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8A5;" FontSize="24" Foreground="{Binding BubbleForeground}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DocumentName}" Style="{StaticResource BaseTextBlockStyle}" Foreground="{Binding BubbleForeground}"
+                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding DocumentSizeText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" Opacity="0.8" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock local:Formatted.Message="{Binding}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{Binding BubbleForeground}"
+                                       IsTextSelectionEnabled="False" />
+                            <!-- link preview -->
+                            <Border Visibility="{Binding LinkVisibility}" BorderThickness="2,0,0,0" Padding="8,0,0,0" Margin="0,4,0,2"
+                                    BorderBrush="{Binding BubbleForeground}" Tapped="Link_Tapped" Background="Transparent">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding LinkSite}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
+                                               Foreground="{Binding BubbleForeground}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding LinkTitle}" Style="{StaticResource BaseTextBlockStyle}" Foreground="{Binding BubbleForeground}"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding LinkDescription}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}"
+                                               MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0" Opacity="0.7">
                                 <TextBlock Text="{Binding FormattedTime}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
                                 <TextBlock Text="{Binding StatusIcon}" Visibility="{Binding StatusVisibility}" Margin="4,0,0,0"
@@ -98,7 +125,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="AttachButton" Style="{StaticResource ComposeButton}" Click="Attach_Click" ToolTipService.ToolTip="Send a photo">
+            <Button x:Name="AttachButton" Style="{StaticResource ComposeButton}" Click="Attach_Click" ToolTipService.ToolTip="Send a photo or file">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE723;" FontSize="20" />
             </Button>
             <TextBox x:Name="ComposeBox" Grid.Column="1" PlaceholderText="Type a message" AcceptsReturn="True" TextWrapping="Wrap"

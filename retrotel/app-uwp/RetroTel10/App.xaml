@@ -38,6 +38,48 @@
                 <Setter Property="MinHeight" Value="0" />
             </Style>
 
+            <!-- one row of a chat list (chats, archive, search): picture, name, last message, time, unread -->
+            <DataTemplate x:Key="ChatRow">
+                <Grid Padding="0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.RowSpan="2" Width="40" Height="40" VerticalAlignment="Top">
+                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" Visibility="{Binding AvatarInitialsVisibility}" />
+                        <TextBlock Text="{Binding AvatarInitials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding AvatarInitialsVisibility}" />
+                        <Ellipse Visibility="{Binding AvatarImageVisibility}">
+                            <Ellipse.Fill><ImageBrush ImageSource="{Binding AvatarImage}" Stretch="UniformToFill" /></Ellipse.Fill>
+                        </Ellipse>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE718;" FontSize="12" Margin="0,0,6,0"
+                                  Visibility="{Binding PinnedVisibility}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" />
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="12" Margin="6,0,0,0"
+                                  Visibility="{Binding MutedVisibility}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding FormattedDate}" Margin="8,0,0,0" VerticalAlignment="Center"
+                               Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastMessage}" Margin="12,0,0,0"
+                               Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <Border Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" MinWidth="20" Height="20" Padding="6,0"
+                            CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Background="{ThemeResource SystemControlBackgroundAccentBrush}" Visibility="{Binding UnreadVisibility}">
+                        <TextBlock Text="{Binding UnreadCount}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+            </DataTemplate>
+
             <!-- a round picture or initials, 40 px -->
             <Style x:Key="AvatarCircle" TargetType="Ellipse">
                 <Setter Property="Width" Value="40" />
