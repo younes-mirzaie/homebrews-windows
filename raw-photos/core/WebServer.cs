@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -103,14 +104,14 @@ namespace RawPhotos.Core
             get
             {
                 lock (_lock)
-                    return Code + "\n" + string.Join("\n", _devices.ConvertAll(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture)));
+                    return Code + "\n" + string.Join("\n", _devices.Select(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture)));
             }
         }
 
         /// <summary>A copy, the latest linked first.</summary>
         public List<LinkedDevice> Devices
         {
-            get { lock (_lock) { var l = _devices.ConvertAll(d => d.Copy()); l.Reverse(); return l; } }
+            get { lock (_lock) { var l = _devices.Select(d => d.Copy()).ToList(); l.Reverse(); return l; } }
         }
 
         static string Clean(string name)
@@ -177,7 +178,7 @@ namespace RawPhotos.Core
         {
             if (who.Length != 16 || nonce.Length < 16 || nonce.Length > 64) return "";
             string[] all;
-            lock (_lock) all = _devices.ConvertAll(d => d.Id).ToArray();
+            lock (_lock) all = _devices.Select(d => d.Id).ToArray();
             foreach (var t in all)
             {
                 var key = Convert.FromBase64String(t);
