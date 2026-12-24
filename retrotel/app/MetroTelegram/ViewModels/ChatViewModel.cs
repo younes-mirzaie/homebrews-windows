@@ -82,6 +82,43 @@ namespace MetroTelegram.ViewModels
         public string SponsoredUrl { get; set; }
         public string SponsorInfo { get; set; }
         public bool IsSponsored => SponsoredRandomId != null;
+        public string SponsorTitle { get; set; }
+        public string SponsorButton { get; set; }
+        public Visibility SponsoredVisibility => IsSponsored ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility SponsorTitleVisibility => string.IsNullOrEmpty(SponsorTitle) ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility SponsorButtonVisibility => string.IsNullOrEmpty(SponsorButton) ? Visibility.Collapsed : Visibility.Visible;
+        // ads get an accent bar down the left side so they never pass for a post
+        public Thickness BubbleBorder => IsSponsored ? new Thickness(3, 0, 0, 0) : new Thickness(0);
+
+        // ---- photo and video size in the chat ----
+        public int MediaWidth { get; set; }
+        public int MediaHeight { get; set; }
+        bool Sized => MediaWidth > 0 && MediaHeight > 0 && !IsSticker && !IsRound && (PhotoId != 0 || IsVideo);
+        /// <summary>Shown width: 180 to 280 px, keeping the shape (very tall pictures are cropped).</summary>
+        public double PhotoWidth => Sized ? Math.Max(180, Math.Min(280, 240.0 * MediaWidth / MediaHeight)) : double.NaN;
+        public double PhotoHeight => Sized ? Math.Min(320, PhotoWidth * MediaHeight / MediaWidth) : double.NaN;
+        public Stretch PhotoStretch => Sized ? Stretch.UniformToFill : Stretch.Uniform;
+        /// <summary>A captioned picture fills the bubble edge to edge; the caption wraps to its width.</summary>
+        public double BubbleMaxWidth => Sized && !IsBare ? PhotoWidth + 20 : double.PositiveInfinity;
+        public Thickness PhotoMargin
+        {
+            get
+            {
+                if (IsBare || IsSticker) return new Thickness(0, 2, 0, 4);
+                bool above = AuthorVisibility == Visibility.Visible || HasReply || !string.IsNullOrEmpty(ViaBot);
+                return new Thickness(-10, above ? 4 : -6, -10, 4);
+            }
+        }
+
+        // ---- spoilers on photos and videos: covered until tapped ----
+        public bool MediaSpoiler { get; set; }
+        private bool _spoilerShown;
+        public bool SpoilerShown
+        {
+            get { return _spoilerShown; }
+            set { _spoilerShown = value; OnPropertyChanged(); OnPropertyChanged(nameof(SpoilerCoverVisibility)); }
+        }
+        public Visibility SpoilerCoverVisibility => MediaSpoiler && !SpoilerShown ? Visibility.Visible : Visibility.Collapsed;
 
         public int ReplyToMsgId { get; set; }
         public string ReplyQuoteText { get; set; }
@@ -344,6 +381,7 @@ namespace MetroTelegram.ViewModels
                 _authorName = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(AuthorVisibility));
+                OnPropertyChanged(nameof(PhotoMargin));
             }
         }
 
@@ -379,7 +417,7 @@ namespace MetroTelegram.ViewModels
         public bool SameAuthorAbove
         {
             get { return _sameAuthorAbove; }
-            set { if (_sameAuthorAbove == value) return; _sameAuthorAbove = value; OnPropertyChanged(nameof(AuthorVisibility)); }
+            set { if (_sameAuthorAbove == value) return; _sameAuthorAbove = value; OnPropertyChanged(nameof(AuthorVisibility)); OnPropertyChanged(nameof(PhotoMargin)); }
         }
 
         // Album: messages sharing a grouped_id sit close together with one author line
@@ -389,7 +427,7 @@ namespace MetroTelegram.ViewModels
         public bool GroupAfterFirst
         {
             get { return _groupAfterFirst; }
-            set { if (_groupAfterFirst == value) return; _groupAfterFirst = value; OnPropertyChanged(nameof(AuthorVisibility)); }
+            set { if (_groupAfterFirst == value) return; _groupAfterFirst = value; OnPropertyChanged(nameof(AuthorVisibility)); OnPropertyChanged(nameof(PhotoMargin)); }
         }
         public bool GroupBeforeLast
         {
@@ -435,7 +473,7 @@ namespace MetroTelegram.ViewModels
             }
         }
 
-        public HorizontalAlignment BubbleAlignment => IsOutgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        public HorizontalAlignment BubbleAlignment => IsSponsored ? HorizontalAlignment.Stretch : IsOutgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         public Thickness BubbleMargin => IsOutgoing ? new Thickness(48, 0, 0, GroupBeforeLast ? 2 : 10) : new Thickness(0, 0, 48, GroupBeforeLast ? 2 : 10);
 
         // stickers, and photos or videos with no caption, show without a bubble

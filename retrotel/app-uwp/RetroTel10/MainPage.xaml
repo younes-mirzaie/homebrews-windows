@@ -22,21 +22,59 @@
                 <AppBarButton Label="Stories" Click="Stories_Click" />
                 <AppBarButton Label="Saved Messages" Click="Saved_Click" />
                 <AppBarButton Label="Archived chats" Click="Archive_Click" />
-                <AppBarButton Label="Settings" Click="Settings_Click" />
             </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>
 
     <Grid>
-        <Pivot x:Name="Tabs" Title="RETROTEL">
+        <Pivot x:Name="Tabs" Title="RETROTEL" SelectionChanged="Tabs_SelectionChanged">
             <PivotItem Header="Chats" Margin="0">
                 <Grid>
-                    <ListView x:Name="ChatsList" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Chat_Click"
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <!-- Telegram chat folders: All, then each folder -->
+                    <ScrollViewer x:Name="FolderStrip" Visibility="Collapsed" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                  HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                        <StackPanel x:Name="FolderButtons" Orientation="Horizontal" Margin="8,0,8,8" />
+                    </ScrollViewer>
+                    <ListView x:Name="ChatsList" Grid.Row="1" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Chat_Click"
                               ItemContainerStyle="{StaticResource RowContainer}" ItemTemplate="{StaticResource ChatRow}"
                               RightTapped="ChatsList_RightTapped">
                     </ListView>
-                    <TextBlock x:Name="ChatsEmpty" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed"
+                    <TextBlock x:Name="ChatsEmpty" Grid.Row="1" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed"
                                Text="No chats yet." />
+                </Grid>
+            </PivotItem>
+
+            <PivotItem Header="Calls" Margin="0">
+                <Grid>
+                    <ListView x:Name="CallsList" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Call_Click"
+                              ItemContainerStyle="{StaticResource RowContainer}">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="40" Height="40">
+                                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
+                                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="CallsEmpty" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed" TextWrapping="Wrap"
+                               Text="No calls yet. RetroTel can't make calls yet; your call history from other devices shows here." />
                 </Grid>
             </PivotItem>
 
@@ -80,6 +118,10 @@
                     <TextBlock x:Name="ContactsEmpty" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed"
                                Text="No contacts." />
                 </Grid>
+            </PivotItem>
+
+            <PivotItem x:Name="SettingsTab" Header="Settings" Margin="0">
+                <Frame x:Name="SettingsFrame" />
             </PivotItem>
         </Pivot>
         <!-- the busy line along the top, with what is happening -->

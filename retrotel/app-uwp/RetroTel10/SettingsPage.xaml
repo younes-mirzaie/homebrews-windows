@@ -6,10 +6,10 @@
     <!-- The signed-in account, sign out, and about with the licenses. -->
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition x:Name="TitleRow" Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="SETTINGS" Style="{StaticResource BarTitle}" />
+        <TextBlock x:Name="TitleBlock" Text="SETTINGS" Style="{StaticResource BarTitle}" />
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="12,0,12,24" MaxWidth="560" HorizontalAlignment="Left">
                 <TextBlock Text="Account" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,8" />

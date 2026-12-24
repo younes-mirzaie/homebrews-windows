@@ -16,6 +16,13 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
+        <Style x:Key="ChannelBarButton" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,6" />
+        </Style>
         <!-- one bot button: inline ones under a message, reply keyboard ones above the text box -->
         <DataTemplate x:Key="BotButtonTemplate">
             <Button Click="BotButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" MinHeight="40"
@@ -66,6 +73,17 @@
             </Button>
         </Grid>
         <StackPanel Grid.Row="1">
+            <!-- the pinned message: tap to jump to it, then to the one pinned before it -->
+            <Grid x:Name="PinnedBar" Visibility="Collapsed" Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}"
+                  Tapped="PinnedBar_Tapped" Padding="12,6,12,6">
+                <Border BorderBrush="{ThemeResource SystemControlForegroundAccentBrush}" BorderThickness="2,0,0,0" Padding="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="PinnedTitle" Text="Pinned message" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource SystemControlForegroundAccentBrush}" FontWeight="SemiBold" />
+                        <TextBlock x:Name="PinnedText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+            </Grid>
             <Grid x:Name="SearchBar" Visibility="Collapsed" Margin="12,8,0,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -107,11 +125,14 @@
                         </Grid>
                     </Grid>
                     <StackPanel Grid.Column="1">
-                    <Grid Background="{Binding BubbleBackground}" Padding="{Binding BubblePadding}" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
+                    <Grid Background="{Binding BubbleBackground}" Padding="{Binding BubblePadding}" MaxWidth="{Binding BubbleMaxWidth}"
+                          BorderBrush="{ThemeResource SystemControlForegroundAccentBrush}" BorderThickness="{Binding BubbleBorder}" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
                         <StackPanel>
                             <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}" Tapped="Avatar_Tapped"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
                                        Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                            <TextBlock Text="{Binding SponsorTitle}" Visibility="{Binding SponsorTitleVisibility}" Style="{StaticResource BaseTextBlockStyle}"
+                                       Foreground="{Binding BubbleForeground}" Margin="0,2,0,2" />
                             <TextBlock Text="{Binding ViaBot}" Visibility="{Binding ViaBotVisibility}" Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{Binding BubbleForeground}" Opacity="0.8" />
                             <Border Visibility="{Binding ReplyVisibility}" BorderThickness="2,0,0,0" Padding="8,0,0,0" Margin="0,2,0,4"
@@ -123,9 +144,9 @@
                                                Foreground="{Binding BubbleForeground}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Border>
-                            <Grid Visibility="{Binding PhotoVisibility}" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" Background="Transparent">
-                                <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="Uniform"
-                                       Visibility="{Binding StillVisibility}" />
+                            <Grid Visibility="{Binding PhotoVisibility}" HorizontalAlignment="Left" Margin="{Binding PhotoMargin}" Tapped="Photo_Tapped" Background="Transparent">
+                                <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="{Binding PhotoStretch}"
+                                       Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}" Visibility="{Binding StillVisibility}" />
                                 <Image Source="{Binding StickerFrame}" Visibility="{Binding StickerFrameVisibility}" Width="160" Height="160" />
                                 <Ellipse Visibility="{Binding RoundVisibility}" Width="200" Height="200">
                                     <Ellipse.Fill><ImageBrush ImageSource="{Binding PhotoImage}" Stretch="UniformToFill" /></Ellipse.Fill>
@@ -133,7 +154,15 @@
                                 <!-- GIFs play on their own, silently, on a loop -->
                                 <MediaPlayerElement Source="{Binding GifSource}" Visibility="{Binding GifVisibility}" AutoPlay="True"
                                                     AreTransportControlsEnabled="False" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}"
-                                                    Stretch="Uniform" IsHitTestVisible="False" />
+                                                    Width="{Binding PhotoWidth}" Height="{Binding PhotoHeight}" Stretch="{Binding PhotoStretch}" IsHitTestVisible="False" />
+                                <!-- a spoiler: glittering cover until tapped -->
+                                <Grid Visibility="{Binding SpoilerCoverVisibility}" Background="#E6202020" Tapped="SpoilerCover_Tapped">
+                                    <TextBlock local:Formatted.Glitter="True" Foreground="#CCFFFFFF" FontSize="14" LineHeight="12"
+                                               LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" IsHitTestVisible="False" />
+                                    <Border Background="#99000000" Padding="10,4" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                        <TextBlock Text="Tap to show" Style="{StaticResource CaptionTextBlockStyle}" Foreground="White" />
+                                    </Border>
+                                </Grid>
                                 <!-- videos and GIFs: a play badge with the length -->
                                 <Border Visibility="{Binding VideoBadgeVisibility}" Background="#99000000" Padding="6,2" Margin="6"
                                         HorizontalAlignment="Left" VerticalAlignment="Bottom">
@@ -210,6 +239,12 @@
                             </Grid>
                             <TextBlock local:Formatted.Message="{Binding}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{Binding BubbleForeground}"
                                        IsTextSelectionEnabled="False" />
+                            <!-- an ad's button: an accent outline, the MDL2 way -->
+                            <Border Visibility="{Binding SponsorButtonVisibility}" BorderBrush="{ThemeResource SystemControlForegroundAccentBrush}"
+                                    BorderThickness="2" Padding="8,6" Margin="0,8,0,2" Tapped="SponsorButton_Tapped" Background="Transparent">
+                                <TextBlock Text="{Binding SponsorButton}" Style="{StaticResource BaseTextBlockStyle}" HorizontalAlignment="Center"
+                                           Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                            </Border>
                             <!-- link preview -->
                             <Border Visibility="{Binding LinkVisibility}" BorderThickness="2,0,0,0" Padding="8,0,0,0" Margin="0,4,0,2"
                                     BorderBrush="{Binding BubbleForeground}" Tapped="Link_Tapped" Background="Transparent">
@@ -285,6 +320,12 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+        <!-- after jumping to an older pinned message -->
+        <Button x:Name="LatestButton" Grid.Row="2" Visibility="Collapsed" Click="Latest_Click" Width="48" Height="48" Margin="0,0,12,12"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="0" ToolTipService.ToolTip="Latest messages"
+                Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+            <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74B;" FontSize="16" />
+        </Button>
 
         <!-- the message being replied to -->
         <Grid x:Name="ReplyBar" Grid.Row="3" Visibility="Collapsed" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
@@ -401,6 +442,35 @@
             <Button x:Name="SendButton" Grid.Column="3" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send (press and hold for more)">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE724;" FontSize="20"
                           Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+            </Button>
+        </Grid>
+        <!-- a channel you can only read: mute, a gift and search in place of the text box -->
+        <Grid x:Name="ChannelBar" Grid.Row="5" Visibility="Collapsed" Height="56" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="ChannelMuteButton" Style="{StaticResource ChannelBarButton}" Click="ChannelMute_Click">
+                <StackPanel>
+                    <FontIcon x:Name="ChannelMuteIcon" FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="20" />
+                    <TextBlock x:Name="ChannelMuteText" Text="Mute" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Style="{StaticResource ChannelBarButton}" Click="ChannelGift_Click">
+                <StackPanel>
+                    <!-- MDL2 on the 950 has no gift glyph, so it's drawn: a box, its lid and a ribbon -->
+                    <Path Width="20" Height="20" HorizontalAlignment="Center" StrokeThickness="1.3" StrokeLineJoin="Round"
+                          Stroke="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                          Data="M2.5,7.5 L17.5,7.5 L17.5,10.5 L2.5,10.5 Z M3.5,10.5 L3.5,18 L16.5,18 L16.5,10.5 M10,7.5 L10,18 M10,7.5 C8.5,4 5.5,2.5 4.8,4.6 C4.2,6.4 7.5,7.5 10,7.5 C12.5,7.5 15.8,6.4 15.2,4.6 C14.5,2.5 11.5,4 10,7.5" />
+                    <TextBlock Text="Gift" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Style="{StaticResource ChannelBarButton}" Click="ChannelSearch_Click">
+                <StackPanel>
+                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" FontSize="20" />
+                    <TextBlock Text="Search" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                </StackPanel>
             </Button>
         </Grid>
     </Grid>

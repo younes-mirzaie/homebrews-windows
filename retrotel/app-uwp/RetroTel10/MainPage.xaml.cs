@@ -75,7 +75,6 @@ namespace RetroTel
 
         void Refresh_Click(object sender, RoutedEventArgs e) { var unused = LoadAsync(); }
 
-        void Settings_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(SettingsPage)); }
 
         void Search_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Search); }
 
@@ -91,26 +90,64 @@ namespace RetroTel
 
         void Stories_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(StoriesPage)); }
 
-        // Telegram chat folders as pivot pages after "Chats", filled from the loaded chat list
+        // Telegram chat folders as a strip of toggle buttons over the chat list: All, then each folder
+        ChatFolder _folder;
+
         void ShowFolders(List<ChatFolder> folders)
         {
-            foreach (var old in Tabs.Items.OfType<PivotItem>().Where(p => p.Tag is ChatFolder).ToList())
-                Tabs.Items.Remove(old);
-            int at = 1;
-            foreach (var f in folders)
+            FolderButtons.Children.Clear();
+            FolderStrip.Visibility = folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (folders.Count == 0) { SelectFolder(null); return; }
+            AddFolderButton("All", null);
+            foreach (var f in folders) AddFolderButton(f.Title, f);
+            var same = folders.FirstOrDefault(f => _folder != null && f.Title == _folder.Title);
+            SelectFolder(same);
+        }
+
+        void AddFolderButton(string title, ChatFolder folder)
+        {
+            var b = new Windows.UI.Xaml.Controls.Primitives.ToggleButton { Content = title, Tag = folder, Margin = new Thickness(4, 0, 4, 0), MinWidth = 48 };
+            b.Click += (s, e) => SelectFolder(folder);
+            FolderButtons.Children.Add(b);
+        }
+
+        void SelectFolder(ChatFolder folder)
+        {
+            _folder = folder;
+            foreach (var b in FolderButtons.Children.OfType<Windows.UI.Xaml.Controls.Primitives.ToggleButton>())
+                b.IsChecked = b.Tag == folder;
+            if (folder == null) ChatsList.ItemsSource = Model.Dialogs;
+            else ChatsList.ItemsSource = folder.Filter(Model.Dialogs);
+        }
+
+        // ---------------- calls and settings tabs ----------------
+
+        bool _callsLoaded;
+
+        async void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (Tabs.SelectedItem == SettingsTab && SettingsFrame.Content == null) SettingsFrame.Navigate(typeof(SettingsPage), SettingsPage.InTab);
+            if (Tabs.SelectedIndex == 1 && !_callsLoaded) await LoadCallsAsync();
+        }
+
+        async Task LoadCallsAsync()
+        {
+            try
             {
-                var list = new ListView
-                {
-                    IsItemClickEnabled = true,
-                    SelectionMode = ListViewSelectionMode.None,
-                    ItemContainerStyle = (Style)Application.Current.Resources["RowContainer"],
-                    ItemTemplate = (DataTemplate)Application.Current.Resources["ChatRow"],
-                    ItemsSource = f.Filter(Model.Dialogs)
-                };
-                list.ItemClick += Chat_Click;
-                list.RightTapped += (s, e) => ChatMenu.Show(list, e, chat => { if (chat.IsArchived) Model.Dialogs.Remove(chat); });
-                Tabs.Items.Insert(at++, new PivotItem { Header = f.Title, Content = list, Margin = new Thickness(0), Tag = f });
+                await TgSession.EnsureConnectedAsync();
+                var calls = await new MessagesService(TgSession.RpcEngine).GetCallsAsync();
+                CallsList.ItemsSource = calls;
+                CallsEmpty.Visibility = calls.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                _callsLoaded = true;
             }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't load your calls.", ex); }
+        }
+
+        void Call_Click(object sender, ItemClickEventArgs e)
+        {
+            var c = e.ClickedItem as CallItem;
+            if (c == null) return;
+            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = c.PeerId, AccessHash = c.AccessHash, PeerType = 1, Title = c.Name });
         }
 
         void ChatsList_RightTapped(object sender, Windows.UI.Xaml.Input.RightTappedRoutedEventArgs e)

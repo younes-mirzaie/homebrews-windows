@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using MetroTelegram.ViewModels;
@@ -25,8 +25,10 @@ namespace MetroTelegram.TL
     /// <summary>A gift on someone's profile.</summary>
     public class GiftItem
     {
+        public long Id { get; set; }
         public string Title { get; set; }
         public long Stars { get; set; }
+        public bool Unavailable { get; set; }   // sold out, or Premium only
         public string From { get; set; }
         public DateTime Date { get; set; }
         public string Message { get; set; }
@@ -106,6 +108,45 @@ namespace MetroTelegram.TL
             var list = r as List<object>;
             var me = list != null && list.Count > 0 ? list[0] as TlObject : null;
             return me != null && me.Flag("premium");
+        }
+
+        /// <summary>The gifts you can buy with Stars and send, cheapest first.</summary>
+        public async Task<List<GiftItem>> GetGiftCatalogAsync()
+        {
+            var r = await _rpc.CallObjAsync(Tl.New("payments.getStarGifts", "hash", 0), 20000);
+            return MapGiftCatalog(r);
+        }
+
+        public static List<GiftItem> MapGiftCatalog(TlObject r)
+        {
+            var list = new List<GiftItem>();
+            if (r == null) return list;
+            foreach (var g in r.Objs("gifts"))
+            {
+                if (!g.Is("starGift")) continue;
+                var item = new GiftItem
+                {
+                    Id = g.Long("id"), Stars = g.Long("stars"),
+                    Title = g.Has("title") ? g.Str("title") : (g.Flag("limited") ? "Limited gift" : "Gift"),
+                    Unavailable = g.Flag("sold_out") || g.Flag("require_premium") || g.Flag("auction"),
+                };
+                var doc = g.Obj("sticker");
+                if (doc != null && doc.Is("document")) { item.Sticker = new MessageItemViewModel(); TgApi.MapDocument(doc, item.Sticker); }
+                list.Add(item);
+            }
+            list.Sort((a, b) => a.Stars.CompareTo(b.Stars));
+            return list;
+        }
+
+        /// <summary>Buys a gift with your Stars and sends it to a person or channel.</summary>
+        public async Task SendGiftAsync(long peerId, long accessHash, int peerType, long giftId, string message, bool hideName)
+        {
+            var invoice = Tl.New("inputInvoiceStarGift", "peer", TgApi.InputPeer(peerId, accessHash, peerType), "gift_id", giftId);
+            if (hideName) invoice["hide_name"] = true;
+            if (!string.IsNullOrEmpty(message)) invoice["message"] = TgApi.PlainText(message);
+            var form = await _rpc.CallObjAsync(Tl.New("payments.getPaymentForm", "invoice", invoice), 20000);
+            if (form == null || !form.Has("form_id")) throw new InvalidOperationException("Telegram didn't offer this gift.");
+            await _rpc.CallAsync(Tl.New("payments.sendStarsForm", "form_id", form.Long("form_id"), "invoice", invoice), 30000);
         }
 
         /// <summary>The gifts shown on a person's or channel's profile.</summary>

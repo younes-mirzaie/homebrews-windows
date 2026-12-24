@@ -89,11 +89,17 @@ namespace RetroTel
                 if (spoiler != null)
                 {
                     // hidden until tapped, like Telegram's apps
-                    var hidden = new Hyperlink { Foreground = linkBrush, UnderlineStyle = UnderlineStyle.None };
+                    // hidden until tapped, like Telegram's apps: a field of glittering dots
+                    var hidden = new Hyperlink { Foreground = Faded(tb.Foreground), UnderlineStyle = UnderlineStyle.None };
                     var shown = run;
-                    hidden.Inlines.Add(new Run { Text = new string('\u2591', Math.Max(1, piece.Length)) });
+                    var dots = new Run { Text = Noise(Math.Max(1, piece.Length)) };
+                    var spark = new Sparkle { Run = new WeakReference(dots), Length = Math.Max(1, piece.Length) };
+                    hidden.Inlines.Add(dots);
+                    AddSparkle(spark);
                     hidden.Click += (s2, e2) =>
                     {
+                        spark.Done = true;
+                        hidden.Foreground = tb.Foreground;
                         hidden.Inlines.Clear();
                         hidden.Inlines.Add(shown);
                     };
@@ -119,6 +125,64 @@ namespace RetroTel
                 else tb.Inlines.Add(run);
             }
         }
+
+        // ---------------- spoiler glitter ----------------
+        // Braille dots redrawn a few times a second read as Telegram's shimmering particles,
+        // without a custom renderer. One timer drives every spoiler on screen.
+
+        sealed class Sparkle { public WeakReference Run; public WeakReference Block; public int Length; public bool Done; }
+        static readonly List<Sparkle> Sparkles = new List<Sparkle>();
+        static DispatcherTimer _timer;
+        static readonly Random Rng = new Random();
+        static readonly string Dots = "\u2801\u2802\u2804\u2808\u2810\u2820\u2840\u2880\u2805\u2812\u2828\u2850\u2800\u2800\u2800";
+
+        static string Noise(int length)
+        {
+            var c = new char[length];
+            for (int i = 0; i < length; i++) c[i] = Dots[Rng.Next(Dots.Length)];
+            return new string(c);
+        }
+
+        static Brush Faded(Brush b)
+        {
+            var solid = b as SolidColorBrush;
+            if (solid == null) return b;
+            var c = solid.Color;
+            return new SolidColorBrush(Windows.UI.Color.FromArgb(170, c.R, c.G, c.B));
+        }
+
+        static void AddSparkle(Sparkle s)
+        {
+            Sparkles.Add(s);
+            if (_timer != null) return;
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+            _timer.Tick += (a, b) =>
+            {
+                for (int i = Sparkles.Count - 1; i >= 0; i--)
+                {
+                    var sp = Sparkles[i];
+                    var run = sp.Run != null ? sp.Run.Target as Run : null;
+                    var block = sp.Block != null ? sp.Block.Target as TextBlock : null;
+                    if (sp.Done || (run == null && block == null)) { Sparkles.RemoveAt(i); continue; }
+                    if (run != null) run.Text = Noise(sp.Length);
+                    else if (block.Visibility == Visibility.Visible && block.ActualWidth > 0)
+                        block.Text = Noise(Math.Max(1, (int)(block.ActualWidth / 7) * Math.Max(1, (int)(block.ActualHeight / 12))));
+                }
+                if (Sparkles.Count == 0) { _timer.Stop(); _timer = null; }
+            };
+            _timer.Start();
+        }
+
+        /// <summary>Fills a TextBlock with glittering dots (the cover over a spoiler photo or video).</summary>
+        public static readonly DependencyProperty GlitterProperty = DependencyProperty.RegisterAttached(
+            "Glitter", typeof(bool), typeof(Formatted), new PropertyMetadata(false, (d, e) =>
+            {
+                var tb = d as TextBlock;
+                if (tb == null || !(bool)e.NewValue) return;
+                tb.Loaded += (s, a) => AddSparkle(new Sparkle { Block = new WeakReference(tb) });
+            }));
+        public static bool GetGlitter(DependencyObject d) { return (bool)d.GetValue(GlitterProperty); }
+        public static void SetGlitter(DependencyObject d, bool v) { d.SetValue(GlitterProperty, v); }
 
         static Uri LinkFor(TextSpan s, string text)
         {

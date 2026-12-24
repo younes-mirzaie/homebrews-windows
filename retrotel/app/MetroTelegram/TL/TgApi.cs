@@ -289,6 +289,11 @@ namespace MetroTelegram.TL
             }
         }
 
+        public static int ToUnix(DateTime utc)
+        {
+            return (int)(utc.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+        }
+
         public static DateTime FromUnix(int unix)
         {
             if (unix <= 1000000000) return DateTime.Now;
@@ -415,14 +420,20 @@ namespace MetroTelegram.TL
                     PhotoSizes(photo, out thumb, out full);
                     vm.PhotoThumbSize = thumb;
                     vm.PhotoFullThumbSize = full;
+                    foreach (var sz in photo.Objs("sizes"))
+                        if (sz.Int("w") > vm.MediaWidth && sz.Has("h")) { vm.MediaWidth = sz.Int("w"); vm.MediaHeight = sz.Int("h"); }
                 }
+                vm.MediaSpoiler = media.Flag("spoiler");
             }
             else
             {
                 string label = MediaLabel(media);
                 int shift = 0;
                 if (media != null && media.Is("messageMediaDocument"))
+                {
                     MapDocument(media.Obj("document"), vm);
+                    vm.MediaSpoiler = media.Flag("spoiler") && vm.IsVideo && !vm.IsSticker;
+                }
                 // a sticker shows as a picture; its emoji and "[Sticker]" stay as the fallback text
                 if (vm.IsSticker)
                 {
@@ -739,6 +750,8 @@ namespace MetroTelegram.TL
                     vm.IsVideo = true;
                     vm.VideoSeconds = (int)Math.Round(a.Double("duration"));
                     vm.IsRound = a.Flag("round_message");
+                    vm.MediaWidth = a.Int("w");
+                    vm.MediaHeight = a.Int("h");
                     // a video without sound loops in the chat like a GIF, as Telegram's apps do
                     if (a.Flag("nosound") && !vm.IsRound) vm.IsGif = true;
                 }

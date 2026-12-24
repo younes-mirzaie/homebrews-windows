@@ -15,9 +15,16 @@ namespace RetroTel
     {
         public SettingsPage() { InitializeComponent(); }
 
+        /// <summary>Navigation parameter: shown as the main screen's Settings tab, under its own pivot header.</summary>
+        public const string InTab = "tab";
+
+        // in the tab this page sits in a frame of its own; other pages open in the app's frame
+        Frame Root { get { return Window.Current.Content as Frame ?? Frame; } }
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            if (e.Parameter as string == InTab) { TitleRow.Height = new GridLength(0); TitleBlock.Visibility = Visibility.Collapsed; }
             var s = TgSession.Storage;
             s.Load();
             NameText.Text = string.IsNullOrEmpty(s.CurrentUserName) ? "Telegram user" : s.CurrentUserName;
@@ -107,7 +114,7 @@ namespace RetroTel
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't save your birthday.", ex); }
         }
 
-        void Business_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(BusinessPage)); }
+        void Business_Click(object sender, RoutedEventArgs e) { Root.Navigate(typeof(BusinessPage)); }
 
         async void BuyStars_Click(object sender, RoutedEventArgs e)
         {

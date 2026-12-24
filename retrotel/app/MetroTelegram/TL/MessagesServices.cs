@@ -7,6 +7,30 @@ using MetroTelegram.ViewModels;
 
 namespace MetroTelegram.TL
 {
+    /// <summary>One call in your call history.</summary>
+    public class CallItem
+    {
+        public long PeerId { get; set; }
+        public long AccessHash { get; set; }
+        public string Name { get; set; }
+        public string Initials { get; set; }
+        public bool Outgoing { get; set; }
+        public bool Missed { get; set; }
+        public bool Video { get; set; }
+        public int Seconds { get; set; }
+        public DateTime Date { get; set; }
+        public string Detail
+        {
+            get
+            {
+                string kind = (Video ? "video call" : "call");
+                string what = Missed ? (Outgoing ? "Canceled " : "Missed ") + kind : (Outgoing ? "Outgoing " : "Incoming ") + kind;
+                if (!Missed && Seconds > 0) what += ", " + (Seconds >= 3600 ? (Seconds / 3600) + ":" + (Seconds / 60 % 60).ToString("00") : (Seconds / 60).ToString()) + ":" + (Seconds % 60).ToString("00");
+                return what + ", " + Date.ToString("g");
+            }
+        }
+    }
+
     public class MessagesService
     {
         private readonly TelegramRpcEngine _rpcEngine;
@@ -40,6 +64,99 @@ namespace MetroTelegram.TL
             foreach (var d in result.Objs("dialogs"))
                 if (d.Is("dialog")) return d.Int("read_outbox_max_id");
             return 0;
+        }
+
+        /// <summary>Whether notifications for this chat are muted.</summary>
+        public async Task<bool> IsMutedAsync(long peerId, long accessHash, int peerType)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getPeerDialogs", "peers", new List<object> {
+                Tl.New("inputDialogPeer", "peer", TgApi.InputPeer(peerId, accessHash, peerType)) }));
+            if (result == null) return false;
+            foreach (var d in result.Objs("dialogs"))
+            {
+                var n = d.Obj("notify_settings");
+                return n != null && n.Has("mute_until") && n.Int("mute_until") > TgApi.ToUnix(DateTime.UtcNow);
+            }
+            return false;
+        }
+
+        public Task SetMutedAsync(long peerId, long accessHash, int peerType, bool muted)
+        {
+            return _rpcEngine.CallAsync(Tl.New("account.updateNotifySettings",
+                "peer", Tl.New("inputNotifyPeer", "peer", TgApi.InputPeer(peerId, accessHash, peerType)),
+                "settings", Tl.New("inputPeerNotifySettings", "mute_until", muted ? int.MaxValue : 0)));
+        }
+
+        /// <summary>For a channel: whether it's a broadcast channel and whether you can post in it.</summary>
+        public async Task<bool[]> ChannelRightsAsync(long channelId, long accessHash)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("channels.getChannels", "id", new List<object> { TgApi.InputChannel(channelId, accessHash) }));
+            if (result != null)
+                foreach (var c in result.Objs("chats"))
+                {
+                    if (!c.Is("channel")) continue;
+                    var rights = c.Obj("admin_rights");
+                    bool post = c.Flag("creator") || (rights != null && rights.Flag("post_messages"));
+                    return new[] { c.Flag("broadcast"), post || !c.Flag("broadcast") };
+                }
+            return new[] { false, true };
+        }
+
+        /// <summary>Your recent calls, newest first.</summary>
+        public async Task<List<CallItem>> GetCallsAsync()
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.search",
+                "peer", Tl.New("inputPeerEmpty"), "q", "", "filter", Tl.New("inputMessagesFilterPhoneCalls"),
+                "min_date", 0, "max_date", 0, "offset_id", 0, "add_offset", 0, "limit", 100,
+                "max_id", 0, "min_id", 0, "hash", 0L));
+            return MapCalls(result);
+        }
+
+        public static List<CallItem> MapCalls(TlObject result)
+        {
+            var list = new List<CallItem>();
+            if (result == null) return list;
+            var peers = TgApi.IndexPeers(result);
+            foreach (var m in result.Objs("messages"))
+            {
+                var action = m.Obj("action");
+                if (!m.Is("messageService") || action == null || !action.Is("messageActionPhoneCall")) continue;
+                long peerId = TgApi.PeerId(m.Obj("peer_id"));
+                var info = TgApi.Find(peers, peerId);
+                var reason = action.Obj("reason");
+                list.Add(new CallItem
+                {
+                    PeerId = peerId, AccessHash = info != null ? info.AccessHash : 0,
+                    Name = info != null ? info.Title : "Someone", Initials = info != null ? info.Initials : "?",
+                    Outgoing = m.Flag("out"), Video = action.Flag("video"), Seconds = action.Int("duration"),
+                    Missed = reason != null && (reason.Is("phoneCallDiscardReasonMissed") || reason.Is("phoneCallDiscardReasonBusy")),
+                    Date = TgApi.FromUnix(m.Int("date")),
+                });
+            }
+            return list;
+        }
+
+        /// <summary>About 40 messages around one message, oldest first.</summary>
+        public async Task<List<MessageItemViewModel>> GetHistoryAroundAsync(long peerId, long accessHash, int peerType, int messageId)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getHistory",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "offset_id", messageId, "offset_date", 0, "add_offset", -20, "limit", 40,
+                "max_id", 0, "min_id", 0, "hash", 0L));
+            return MapHistory(result, peerType);
+        }
+
+        /// <summary>The chat's pinned messages, newest first.</summary>
+        public async Task<List<MessageItemViewModel>> GetPinnedAsync(long peerId, long accessHash, int peerType)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.search",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "q", "", "filter", Tl.New("inputMessagesFilterPinned"),
+                "min_date", 0, "max_date", 0, "offset_id", 0, "add_offset", 0, "limit", 20,
+                "max_id", 0, "min_id", 0, "hash", 0L));
+            var list = MapHistory(result, peerType);
+            list.Reverse();
+            return list;
         }
 
         /// <summary>Marks your messages up to maxId as read (two checks), the rest as sent.</summary>
@@ -127,15 +244,15 @@ namespace MetroTelegram.TL
             if (result == null || !result.Is("messages.sponsoredMessages")) return list;
             foreach (var s in result.Objs("messages"))
             {
-                string text = s.Str("title");
-                if (!string.IsNullOrEmpty(s.Str("message"))) text = (text.Length > 0 ? text + "\n" : "") + s.Str("message");
-                if (!string.IsNullOrEmpty(s.Str("button_text"))) text += "\n\n" + s.Str("button_text");
+                string text = s.Str("message");
                 string info = s.Str("sponsor_info");
                 if (!string.IsNullOrEmpty(s.Str("additional_info"))) info = (info.Length > 0 ? info + "\n" : "") + s.Str("additional_info");
                 list.Add(new MessageItemViewModel
                 {
                     Id = 0,
                     AuthorName = s.Flag("recommended") ? "Recommended" : "Sponsored",
+                    SponsorTitle = s.Str("title"),
+                    SponsorButton = s.Str("button_text"),
                     Text = text,
                     Date = DateTime.Now,
                     SponsoredRandomId = s.Bytes("random_id"),

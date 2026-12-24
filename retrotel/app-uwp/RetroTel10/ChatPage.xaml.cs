@@ -90,6 +90,7 @@ namespace RetroTel
             _isGroup = row != null ? !row.IsChannel && args.PeerType != 1 : args.PeerType == 2;
 
             await LoadHistoryAsync();
+            await LoadChatExtrasAsync();
             await LoadBotsAsync();
             await RefreshLastSeenAsync();
         }
@@ -932,6 +933,22 @@ namespace RetroTel
             var unused = OpenSponsoredAsync(msg);
         }
 
+        void SpoilerCover_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null) return;
+            e.Handled = true;
+            msg.SpoilerShown = true;
+        }
+
+        void SponsorButton_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null || !msg.IsSponsored) return;
+            e.Handled = true;
+            var unused = OpenSponsoredAsync(msg);
+        }
+
         void Message_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
             var element = sender as FrameworkElement;
@@ -1045,6 +1062,7 @@ namespace RetroTel
                 await TgSession.EnsureConnectedAsync();
                 await Messages.SetMessagePinnedAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, pin);
                 msg.IsPinned = pin;
+                await LoadPinnedAsync();
             }
             catch (Exception ex) { await Ui.ErrorAsync(pin ? "Couldn't pin the message." : "Couldn't unpin the message.", ex); }
         }
