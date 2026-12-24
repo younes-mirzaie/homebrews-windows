@@ -19,5 +19,7 @@
                    Width="{Binding ViewportWidth, ElementName=Zoom}" Height="{Binding ViewportHeight, ElementName=Zoom}" />
         </ScrollViewer>
         <ProgressBar x:Name="Busy" VerticalAlignment="Top" IsIndeterminate="True" />
+        <TextBlock x:Name="Countdown" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+                   Style="{StaticResource SubtitleTextBlockStyle}" />
     </Grid>
 </Page>

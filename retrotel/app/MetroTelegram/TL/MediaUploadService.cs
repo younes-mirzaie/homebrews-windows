@@ -108,13 +108,15 @@ namespace MetroTelegram.TL
                 "media", media, "message", "", "random_id", TgApi.RandomId())), 60000);
         }
 
-        public async Task SendPhotoMessageAsync(long peerId, long accessHash, int peerType, long fileId, int totalParts, byte[] photoBytes, string caption = "")
+        public async Task SendPhotoMessageAsync(long peerId, long accessHash, int peerType, long fileId, int totalParts, byte[] photoBytes, string caption = "", int ttlSeconds = 0)
         {
             var file = Tl.New("inputFile", "id", fileId, "parts", totalParts,
                 "name", "photo.jpg", "md5_checksum", ComputeMd5Hex(photoBytes));
+            var uploaded = Tl.New("inputMediaUploadedPhoto", "file", file);
+            if (ttlSeconds > 0) uploaded["ttl_seconds"] = ttlSeconds;
             var call = TgApi.InTopic(peerId, Tl.New("messages.sendMedia",
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType),
-                "media", Tl.New("inputMediaUploadedPhoto", "file", file),
+                "media", uploaded,
                 "message", caption ?? "",
                 "random_id", TgApi.RandomId()));
             await _rpcEngine.CallAsync(call, 25000);

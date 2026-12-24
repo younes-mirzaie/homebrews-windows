@@ -323,6 +323,34 @@ namespace MetroTelegram.TL
 
             string text = m.Str("message");
             var media = m.Obj("media");
+            // a photo or video that disappears: nothing shows in the chat until it is opened
+            if (media != null && (media.Is("messageMediaPhoto") || media.Is("messageMediaDocument")) && media.Has("ttl_seconds"))
+            {
+                bool isVideo = media.Is("messageMediaDocument");
+                var inner = new MessageItemViewModel();
+                var photo = media.Obj("photo");
+                if (photo != null && photo.Is("photo"))
+                {
+                    inner.PhotoId = photo.Long("id");
+                    inner.PhotoAccessHash = photo.Long("access_hash");
+                    inner.PhotoFileReference = photo.Bytes("file_reference");
+                    string thumb, full;
+                    PhotoSizes(photo, out thumb, out full);
+                    inner.PhotoFullThumbSize = full ?? thumb;
+                }
+                if (isVideo && media.Obj("document") != null) MapDocument(media.Obj("document"), inner);
+                bool gone = inner.PhotoId == 0 && inner.DocumentId == 0;
+                vm.SecretTtl = media.Int("ttl_seconds");
+                vm.SecretMedia = gone ? null : inner;
+                vm.Entities = MapEntities(m, 0);
+                FinishMessage(m, vm, peers);
+                string what = isVideo ? "video" : "photo";
+                string how = vm.SecretTtl >= 0x7FFFFFFF ? "Opens once" : "Shows for " + vm.SecretTtl + " seconds";
+                vm.Text = gone ? "\U0001F525 Disappearing " + what + " (gone)"
+                    : vm.IsOutgoing ? "\U0001F525 You sent a disappearing " + what + ". " + how + "."
+                    : "\U0001F525 Disappearing " + what + ". " + how + ". Tap to open.";
+                return vm;
+            }
             if (media != null && media.Is("messageMediaPhoto"))
             {
                 var photo = media.Obj("photo");

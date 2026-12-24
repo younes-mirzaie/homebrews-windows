@@ -22,6 +22,7 @@ namespace RetroTel
         public long Size;
         public bool IsGif;
         public string Name;
+        public bool Disappearing;   // plays once, no saving, no screenshots, no copy kept
     }
 
     public sealed partial class VideoPage : Page
@@ -36,9 +37,14 @@ namespace RetroTel
             base.OnNavigatedTo(e);
             _args = e.Parameter as VideoArgs;
             if (_args == null) return;
+            if (_args.Disappearing)
+            {
+                SaveButton.Visibility = Visibility.Collapsed;
+                Windows.UI.ViewManagement.ApplicationView.GetForCurrentView().IsScreenCaptureEnabled = false;
+            }
             try
             {
-                string name = "video_" + _args.Id + ".mp4";
+                string name = (_args.Disappearing ? "once_" : "video_") + _args.Id + ".mp4";
                 var cache = ApplicationData.Current.LocalCacheFolder;
                 _file = await cache.TryGetItemAsync(name) as StorageFile;
                 if (_file == null || (await _file.GetBasicPropertiesAsync()).Size == 0)
@@ -64,8 +70,10 @@ namespace RetroTel
                     AutoPlay = true
                 };
                 Player.AreTransportControlsEnabled = !_args.IsGif;
+                if (_args.Disappearing)
+                    player.MediaEnded += (s, a) => { var u = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => { if (Frame.CanGoBack) Frame.GoBack(); }); };
                 Player.SetMediaPlayer(player);
-                SaveButton.IsEnabled = true;
+                SaveButton.IsEnabled = !_args.Disappearing;
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't load the video.", ex); }
             finally { LoadingPanel.Visibility = Visibility.Collapsed; }
@@ -76,6 +84,13 @@ namespace RetroTel
             var player = Player.MediaPlayer;
             Player.SetMediaPlayer(null);
             if (player != null) { player.Pause(); player.Dispose(); }
+            if (_args != null && _args.Disappearing)
+            {
+                Windows.UI.ViewManagement.ApplicationView.GetForCurrentView().IsScreenCaptureEnabled = true;
+                var f = _file;
+                _file = null;
+                if (f != null) { var u = f.DeleteAsync(StorageDeleteOption.PermanentDelete); }
+            }
             base.OnNavigatedFrom(e);
         }
 

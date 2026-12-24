@@ -500,6 +500,19 @@ namespace RetroTel
             if (_busy) return;
             var menu = new MenuFlyout();
             Add(menu, "Photo", () => SendPhoto());
+            // private chats can get a photo that disappears after it's opened
+            if (_chat.PeerType == 1 && _chat.PeerId != TgApi.SelfId)
+            {
+                var sub = new MenuFlyoutSubItem { Text = "Disappearing photo" };
+                foreach (var t in new[] { Tuple.Create("Opens once", 0x7FFFFFFF), Tuple.Create("10 seconds", 10), Tuple.Create("30 seconds", 30), Tuple.Create("1 minute", 60) })
+                {
+                    var item = new MenuFlyoutItem { Text = t.Item1 };
+                    int ttl = t.Item2;
+                    item.Click += (s, a) => SendPhoto(ttl);
+                    sub.Items.Add(item);
+                }
+                menu.Items.Add(sub);
+            }
             Add(menu, "File", () => { var u = SendFileAsync(); });
             Add(menu, "Voice message", () => { var u = RecordVoiceAsync(); });
             Add(menu, "Location", () => { var u = SendLocationAsync(); });
@@ -652,7 +665,7 @@ namespace RetroTel
             });
         }
 
-        async void SendPhoto()
+        async void SendPhoto(int ttl = 0)
         {
             if (_busy) return;
             var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary, ViewMode = PickerViewMode.Thumbnail };
@@ -661,7 +674,7 @@ namespace RetroTel
             picker.FileTypeFilter.Add(".png");
             var files = await picker.PickMultipleFilesAsync();
             if (files == null || files.Count == 0) return;
-            if (files.Count > 1) { await SendAlbumAsync(files.Take(10).ToList()); return; }
+            if (files.Count > 1 && ttl == 0) { await SendAlbumAsync(files.Take(10).ToList()); return; }
             StorageFile file = files[0];
 
             string caption = (ComposeBox.Text ?? "").Trim();
@@ -671,7 +684,9 @@ namespace RetroTel
                 SetBusy(true);
                 byte[] jpeg = await ShrinkAsync(file);
                 ComposeBox.Text = "";
-                local = new MessageItemViewModel
+                local = ttl > 0
+                    ? new MessageItemViewModel { Id = 0, Text = "\U0001F525 You sent a disappearing photo.", Date = DateTime.Now, IsOutgoing = true, DeliveryStatus = 0, SecretTtl = ttl }
+                    : new MessageItemViewModel
                 {
                     Id = 0, Text = caption, Date = DateTime.Now, IsOutgoing = true, DeliveryStatus = 0,
                     PhotoId = 1, PhotoImage = await Ui.ImageAsync(jpeg, 560),
@@ -684,7 +699,7 @@ namespace RetroTel
                 const int chunk = 32768;
                 int parts = (jpeg.Length + chunk - 1) / chunk;
                 long fileId = await upload.UploadPhotoBytesAsync(jpeg);
-                await upload.SendPhotoMessageAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, fileId, parts, jpeg, caption);
+                await upload.SendPhotoMessageAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, fileId, parts, jpeg, caption, ttl);
                 local.DeliveryStatus = 1;
             }
             catch (Exception ex)
@@ -753,6 +768,12 @@ namespace RetroTel
         {
             var element = sender as FrameworkElement;
             var msg = element != null ? element.DataContext as MessageItemViewModel : null;
+            if (msg != null && msg.SecretMedia != null && !msg.IsOutgoing && msg.Id > 0)
+            {
+                e.Handled = true;
+                OpenSecret(msg);
+                return;
+            }
             if (msg == null || !msg.IsSponsored) return;
             e.Handled = true;
             var unused = OpenSponsoredAsync(msg);
@@ -1283,6 +1304,39 @@ namespace RetroTel
         static string Preview(MessageItemViewModel m)
         {
             return !string.IsNullOrEmpty(m.Text) ? m.Text : m.HasPhoto ? "Photo" : m.HasDocument ? (m.DocumentName ?? "File") : "Message";
+        }
+
+        // a disappearing photo or video: tell Telegram it was opened, show it once, then it's gone here too
+        void OpenSecret(MessageItemViewModel msg)
+        {
+            var s = msg.SecretMedia;
+            msg.SecretMedia = null;
+            msg.Text = "\U0001F525 Disappearing " + (s.IsVideo ? "video" : "photo") + " (opened)";
+            var read = ReadSecretAsync((int)msg.Id);
+            StopVoice();
+            int ttl = msg.SecretTtl >= 0x7FFFFFFF ? 0 : msg.SecretTtl;
+            if (s.IsVideo && s.DocumentId > 1)
+                Frame.Navigate(typeof(VideoPage), new VideoArgs
+                {
+                    Id = s.DocumentId, AccessHash = s.DocumentAccessHash, FileReference = s.DocumentFileReference,
+                    Size = s.DocumentSize, Name = s.DocumentName, Disappearing = true
+                });
+            else if (s.PhotoId > 1)
+                Frame.Navigate(typeof(PhotoPage), new PhotoArgs
+                {
+                    PhotoId = s.PhotoId, AccessHash = s.PhotoAccessHash, FileReference = s.PhotoFileReference,
+                    Size = s.PhotoFullThumbSize ?? "y", Title = _chat.Title, Disappearing = true, Seconds = ttl
+                });
+        }
+
+        async Task ReadSecretAsync(int id)
+        {
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                await new MessagesService(TgSession.RpcEngine).ReadContentsAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, id);
+            }
+            catch { }
         }
 
         // ---------------- photos ----------------

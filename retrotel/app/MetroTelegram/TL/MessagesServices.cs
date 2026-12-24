@@ -309,6 +309,16 @@ namespace MetroTelegram.TL
             catch { }
         }
 
+        /// <summary>Tells Telegram a disappearing photo or video was opened, which starts its timer.</summary>
+        public async Task ReadContentsAsync(long peerId, long accessHash, int peerType, int messageId)
+        {
+            var ids = new List<object> { messageId };
+            var call = TgApi.IsChannelPeer(peerType, accessHash)
+                ? Tl.New("channels.readMessageContents", "channel", TgApi.InputChannel(peerId, accessHash), "id", ids)
+                : Tl.New("messages.readMessageContents", "id", ids);
+            await _rpcEngine.CallAsync(call, 15000);
+        }
+
         public async Task DeleteMessagesAsync(long peerId, long accessHash, int peerType, int messageId, bool revoke = true)
         {
             var ids = new List<object> { messageId };

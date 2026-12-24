@@ -206,6 +206,9 @@ namespace MetroTelegram.ViewModels
         public bool HasLinkPreview => !string.IsNullOrEmpty(LinkTitle) || !string.IsNullOrEmpty(LinkDescription);
         public Visibility LinkVisibility => HasLinkPreview ? Visibility.Visible : Visibility.Collapsed;
 
+        // a disappearing photo or video: the media to open (null once it's gone), and how long it shows
+        public MessageItemViewModel SecretMedia { get; set; }
+        public int SecretTtl { get; set; }
         public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifUri != null;
         public Visibility PhotoVisibility => HasPhoto ? Visibility.Visible : Visibility.Collapsed;
 
