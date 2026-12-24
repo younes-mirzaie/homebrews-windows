@@ -129,7 +129,7 @@ namespace RetroTel
                 await ShowSponsoredAsync();
 
                 var media = new MediaService(TgSession.RpcEngine);
-                foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null).Reverse())
+                foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null || x.IsSticker).Reverse())
                     await LoadPhotoAsync(media, m);
             }
             catch (Exception ex)
@@ -142,6 +142,20 @@ namespace RetroTel
 
         async Task LoadPhotoAsync(MediaService media, MessageItemViewModel m)
         {
+            if (m.IsSticker)
+            {
+                try
+                {
+                    byte[] webp = m.DocumentThumb != null
+                        ? await media.LoadDocumentThumbAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference, m.DocumentThumb)
+                        : await media.LoadStickerAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference);
+                    byte[] png = await Task.Run(() => WebP.ToPng(webp));
+                    if (png == null) throw new InvalidOperationException("not a picture");
+                    await OnUi(async () => m.PhotoImage = await Ui.ImageAsync(png, 320));
+                }
+                catch { await OnUi(() => { if (string.IsNullOrEmpty(m.Text)) m.Text = m.StickerFallback; }); }
+                return;
+            }
             try
             {
                 byte[] bytes = m.PhotoId != 0
@@ -185,7 +199,7 @@ namespace RetroTel
                 _chat.Messages.Add(msg);
                 RegroupAlbums();
                 ScrollToEnd();
-                if (msg.PhotoId != 0 || msg.DocumentThumb != null) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
+                if (msg.PhotoId != 0 || msg.DocumentThumb != null || msg.IsSticker) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)e.MsgId);
             });

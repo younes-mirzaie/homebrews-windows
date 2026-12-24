@@ -104,6 +104,7 @@
     <Compile Include="Core10\Formatted.cs" />
     <Compile Include="Core10\Qr.cs" />
     <Compile Include="Core10\Voice.cs" />
+    <Compile Include="Core10\WebP.cs" />
     <Compile Include="Core10\IsolatedStorageSettings.cs" />
     <Compile Include="Core10\Ui.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -139,6 +140,9 @@
     </PackageReference>
     <PackageReference Include="Concentus.Oggfile">
       <Version>1.0.4</Version>
+    </PackageReference>
+    <PackageReference Include="SkiaSharp">
+      <Version>1.68.3</Version>
     </PackageReference>
     <PackageReference Include="ZXing.Net">
       <Version>0.16.9</Version>

@@ -316,9 +316,14 @@ namespace MetroTelegram.TL
             {
                 string label = MediaLabel(media);
                 int shift = 0;
-                // stickers stay a text label; other documents (files, voice, video, GIFs) get a file row
-                if (media != null && media.Is("messageMediaDocument") && (label == null || !label.EndsWith("[Sticker]")))
+                if (media != null && media.Is("messageMediaDocument"))
                     MapDocument(media.Obj("document"), vm);
+                // a sticker shows as a picture; its emoji and "[Sticker]" stay as the fallback text
+                if (vm.IsSticker)
+                {
+                    vm.StickerFallback = label;
+                    label = null;
+                }
                 if (media != null && media.Is("messageMediaWebPage")) MapWebPage(media.Obj("webpage"), vm);
                 if (media != null && media.Is("messageMediaPoll")) { ApplyPoll(media.Obj("poll"), media.Obj("results"), vm); label = null; }
                 if (media != null && (media.Is("messageMediaGeo") || media.Is("messageMediaGeoLive") || media.Is("messageMediaVenue")))
@@ -474,8 +479,12 @@ namespace MetroTelegram.TL
                     vm.VideoSeconds = (int)Math.Round(a.Double("duration"));
                 }
                 if (a.Is("documentAttributeAnimated")) vm.IsGif = true;
+                if (a.Is("documentAttributeSticker")) vm.IsSticker = true;
             }
+            if (vm.IsSticker) { vm.IsVideo = vm.IsGif = false; vm.IsVoice = false; }
             if (vm.IsGif) vm.IsVideo = true;
+            // static stickers are small WebP files shown whole; animated and video ones show their WebP preview
+            if (vm.IsSticker && vm.DocumentMime != "image/webp") vm.DocumentThumb = ThumbType(doc);
             if (vm.IsVideo) vm.DocumentThumb = ThumbType(doc);
             vm.DocumentName = !string.IsNullOrEmpty(name) ? name : label.Trim('[', ']');
         }

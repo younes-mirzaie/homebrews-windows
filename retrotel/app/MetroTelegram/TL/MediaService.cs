@@ -36,6 +36,14 @@ namespace MetroTelegram.TL
             return LoadFileAsync(string.Format("{0}_{1}", photoId, thumbSize), location, 131072, 15000);
         }
 
+        /// <summary>A whole static sticker (a small WebP file), cached like photos.</summary>
+        public Task<byte[]> LoadStickerAsync(long id, long accessHash, byte[] fileReference)
+        {
+            var location = Tl.New("inputDocumentFileLocation",
+                "id", id, "access_hash", accessHash, "file_reference", fileReference ?? new byte[0], "thumb_size", "");
+            return LoadFileAsync("sticker" + id, location, 131072, 15000);
+        }
+
         /// <summary>A small preview picture of a document (video, GIF), cached like photos.</summary>
         public Task<byte[]> LoadDocumentThumbAsync(long id, long accessHash, byte[] fileReference, string thumbType)
         {

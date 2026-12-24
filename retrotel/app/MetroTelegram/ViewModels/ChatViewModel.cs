@@ -121,7 +121,13 @@ namespace MetroTelegram.ViewModels
         public string DocumentMime { get; set; }
         public long DocumentSize { get; set; }
         public bool HasDocument => DocumentId != 0;
-        public Visibility DocumentVisibility => HasDocument && !IsVoice && !(IsVideo && PhotoImage != null) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility DocumentVisibility => HasDocument && !IsVoice && !IsSticker && !(IsVideo && PhotoImage != null) ? Visibility.Visible : Visibility.Collapsed;
+
+        // Sticker: shown as a picture (decoded from WebP); the text fallback is used if that fails
+        public bool IsSticker { get; set; }
+        public string StickerFallback { get; set; }
+        public double PictureMaxHeight => IsSticker ? 160 : 240;
+        public double PictureMaxWidth => IsSticker ? 160 : 280;
 
         // Poll
         public long PollId { get; set; }

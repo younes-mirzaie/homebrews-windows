@@ -83,7 +83,7 @@
                                 </StackPanel>
                             </Border>
                             <Grid Visibility="{Binding PhotoVisibility}" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" Background="Transparent">
-                                <Image Source="{Binding PhotoImage}" MaxHeight="240" MaxWidth="280" Stretch="Uniform" />
+                                <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="Uniform" />
                                 <!-- videos and GIFs: a play badge with the length -->
                                 <Border Visibility="{Binding VideoBadgeVisibility}" Background="#99000000" Padding="6,2" Margin="6"
                                         HorizontalAlignment="Left" VerticalAlignment="Bottom">
