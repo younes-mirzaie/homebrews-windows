@@ -126,7 +126,7 @@ namespace RetroTel
                 await ShowSponsoredAsync();
 
                 var media = new MediaService(TgSession.RpcEngine);
-                foreach (var m in history.Where(x => x.PhotoId != 0).Reverse())
+                foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null).Reverse())
                     await LoadPhotoAsync(media, m);
             }
             catch (Exception ex)
@@ -141,7 +141,9 @@ namespace RetroTel
         {
             try
             {
-                byte[] bytes = await media.LoadPhotoBytesAsync(m.PhotoId, m.PhotoAccessHash, m.PhotoFileReference, m.PhotoThumbSize);
+                byte[] bytes = m.PhotoId != 0
+                    ? await media.LoadPhotoBytesAsync(m.PhotoId, m.PhotoAccessHash, m.PhotoFileReference, m.PhotoThumbSize)
+                    : await media.LoadDocumentThumbAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference, m.DocumentThumb);
                 await OnUi(async () => m.PhotoImage = await Ui.ImageAsync(bytes, 560));
             }
             catch { /* the bubble keeps its text */ }
@@ -179,7 +181,7 @@ namespace RetroTel
                 if (mine != null) { mine.Id = e.MsgId; mine.DeliveryStatus = 1; return; }
                 _chat.Messages.Add(msg);
                 ScrollToEnd();
-                if (e.PhotoId != 0) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
+                if (msg.PhotoId != 0 || msg.DocumentThumb != null) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)e.MsgId);
             });
@@ -944,6 +946,17 @@ namespace RetroTel
         void Photo_Tapped(object sender, TappedRoutedEventArgs e)
         {
             var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg != null && msg.IsVideo && msg.DocumentId > 1)
+            {
+                e.Handled = true;
+                StopVoice();
+                Frame.Navigate(typeof(VideoPage), new VideoArgs
+                {
+                    Id = msg.DocumentId, AccessHash = msg.DocumentAccessHash, FileReference = msg.DocumentFileReference,
+                    Size = msg.DocumentSize, IsGif = msg.IsGif, Name = msg.DocumentName
+                });
+                return;
+            }
             if (msg == null || msg.PhotoId <= 1) return;
             e.Handled = true;
             Frame.Navigate(typeof(PhotoPage), new PhotoArgs

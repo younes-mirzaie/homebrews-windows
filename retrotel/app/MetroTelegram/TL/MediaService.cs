@@ -36,6 +36,15 @@ namespace MetroTelegram.TL
             return LoadFileAsync(string.Format("{0}_{1}", photoId, thumbSize), location, 131072, 15000);
         }
 
+        /// <summary>A small preview picture of a document (video, GIF), cached like photos.</summary>
+        public Task<byte[]> LoadDocumentThumbAsync(long id, long accessHash, byte[] fileReference, string thumbType)
+        {
+            if (id == 0 || string.IsNullOrEmpty(thumbType)) return Task.FromResult<byte[]>(null);
+            var location = Tl.New("inputDocumentFileLocation",
+                "id", id, "access_hash", accessHash, "file_reference", fileReference ?? new byte[0], "thumb_size", thumbType);
+            return LoadFileAsync(string.Format("doc{0}_{1}", id, thumbType), location, 131072, 15000);
+        }
+
         /// <summary>A whole document (file, voice, video), 512 KB at a time. Not cached: files can be big.</summary>
         public async Task<byte[]> LoadDocumentBytesAsync(long id, long accessHash, byte[] fileReference, long size, Action<long, long> progress = null)
         {

@@ -82,8 +82,17 @@
                                                Foreground="{Binding BubbleForeground}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Border>
-                            <Image Source="{Binding PhotoImage}" Visibility="{Binding PhotoVisibility}" MaxHeight="240" MaxWidth="280"
-                                   Stretch="Uniform" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" />
+                            <Grid Visibility="{Binding PhotoVisibility}" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" Background="Transparent">
+                                <Image Source="{Binding PhotoImage}" MaxHeight="240" MaxWidth="280" Stretch="Uniform" />
+                                <!-- videos and GIFs: a play badge with the length -->
+                                <Border Visibility="{Binding VideoBadgeVisibility}" Background="#99000000" Padding="6,2" Margin="6"
+                                        HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                                    <StackPanel Orientation="Horizontal">
+                                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE768;" FontSize="12" Foreground="White" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding VideoBadge}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="White" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                             <!-- a file: tap to save it to Downloads and open it -->
                             <Grid Visibility="{Binding DocumentVisibility}" Tapped="Document_Tapped" Margin="0,2,0,4" Background="Transparent">
                                 <Grid.ColumnDefinitions>

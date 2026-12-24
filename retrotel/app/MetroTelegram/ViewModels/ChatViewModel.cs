@@ -96,7 +96,15 @@ namespace MetroTelegram.ViewModels
         public string DocumentMime { get; set; }
         public long DocumentSize { get; set; }
         public bool HasDocument => DocumentId != 0;
-        public Visibility DocumentVisibility => HasDocument && !IsVoice ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility DocumentVisibility => HasDocument && !IsVoice && !(IsVideo && PhotoImage != null) ? Visibility.Visible : Visibility.Collapsed;
+
+        // Video or GIF (Telegram sends GIFs as silent MP4s): a preview picture that opens the player
+        public bool IsVideo { get; set; }
+        public bool IsGif { get; set; }
+        public int VideoSeconds { get; set; }
+        public string DocumentThumb { get; set; }   // preview size type, null if none
+        public string VideoBadge => IsGif ? "GIF" : (VideoSeconds / 60) + ":" + (VideoSeconds % 60).ToString("00");
+        public Visibility VideoBadgeVisibility => IsVideo && PhotoImage != null ? Visibility.Visible : Visibility.Collapsed;
 
         // Voice message (Opus in OGG); the play row replaces the file row
         public bool IsVoice { get; set; }
@@ -133,6 +141,8 @@ namespace MetroTelegram.ViewModels
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasPhoto));
                 OnPropertyChanged(nameof(PhotoVisibility));
+                OnPropertyChanged(nameof(DocumentVisibility));
+                OnPropertyChanged(nameof(VideoBadgeVisibility));
             }
         }
 

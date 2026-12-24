@@ -320,8 +320,9 @@ namespace MetroTelegram.TL
                 if (media != null && media.Is("messageMediaDocument") && (label == null || !label.EndsWith("[Sticker]")))
                     MapDocument(media.Obj("document"), vm);
                 if (media != null && media.Is("messageMediaWebPage")) MapWebPage(media.Obj("webpage"), vm);
-                // plain files show only their row; voice, video and the like also keep a label
-                if (label != null && !(vm.HasDocument && label.StartsWith("[File]")))
+                // plain files, voice and previewed videos show only their row; the rest also keep a label
+                bool ownRow = vm.HasDocument && label != null && (label.StartsWith("[File]") || vm.IsVoice || (vm.IsVideo && vm.DocumentThumb != null));
+                if (label != null && !ownRow)
                 {
                     shift = string.IsNullOrEmpty(text) ? 0 : label.Length + 1;
                     text = string.IsNullOrEmpty(text) ? label : label + " " + text;
@@ -452,8 +453,30 @@ namespace MetroTelegram.TL
                     vm.IsVoice = true;
                     vm.VoiceSeconds = a.Int("duration");
                 }
+                if (a.Is("documentAttributeVideo"))
+                {
+                    vm.IsVideo = true;
+                    vm.VideoSeconds = (int)Math.Round(a.Double("duration"));
+                }
+                if (a.Is("documentAttributeAnimated")) vm.IsGif = true;
             }
+            if (vm.IsGif) vm.IsVideo = true;
+            if (vm.IsVideo) vm.DocumentThumb = ThumbType(doc);
             vm.DocumentName = !string.IsNullOrEmpty(name) ? name : label.Trim('[', ']');
+        }
+
+        /// <summary>The largest JPEG preview of a document up to 320 px, or null.</summary>
+        static string ThumbType(TlObject doc)
+        {
+            string best = null;
+            int bestW = 0;
+            foreach (var s in doc.Objs("thumbs"))
+            {
+                if (!(s.Is("photoSize") || s.Is("photoSizeProgressive"))) continue;
+                int w = s.Int("w");
+                if (w > bestW && w <= 400) { bestW = w; best = s.Str("type"); }
+            }
+            return best;
         }
 
         static void MapWebPage(TlObject page, MessageItemViewModel vm)
