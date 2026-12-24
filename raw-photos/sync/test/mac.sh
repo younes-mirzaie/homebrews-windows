@@ -11,7 +11,7 @@ version=$(cat ../VERSION)
 work=$(mktemp -d); shots=$PWD/../shots; mkdir -p "$work/phone" "$work/photos" "$shots"
 settings="$HOME/Library/Application Support/Raw Photos Sync"; mkdir -p "$settings"
 fail() { echo "FAILED: $1"; screencapture -x "$shots/failed.png" || true; ls -la "$work/photos"; exit 1; }
-wait_for() { for _ in $(seq 60); do if eval "$2"; then return 0; fi; sleep 1; done; fail "$1"; }
+wait_for() { local end=$((SECONDS + 60)); while [ $SECONDS -lt $end ]; do if eval "$2"; then return 0; fi; sleep 1; done; fail "$1"; }
 
 for i in 1 2 3; do head -c 5000000 /dev/urandom > "$work/phone/WP_${i}_Raw.dng"; done
 dotnet run --project ../../core/test -- serve "$work/phone" 8096 & python3 release.py "$version" ../out/RawPhotosSync-Mac.zip &
@@ -48,8 +48,9 @@ on run {kind, wanted}
       repeat with i from 1 to count of everything
         try
           set e to item i of everything
-          set seen to seen & " " & (role of e)
-          if role of e is kind and (wanted is "" or name of e is wanted or description of e is wanted) then
+          set called to ((name of e) as text) & "/" & ((description of e) as text)
+          set seen to seen & " " & (role of e) & " " & called & ","
+          if role of e is kind and (called starts with wanted or called contains "/" & wanted) then
             click e
             return
           end if
@@ -68,7 +69,7 @@ ui settings "" || fail "opening the settings"
 wait_for "the update switch" 'ui AXCheckBox ""'
 wait_for "keeping the update setting" '[ "$(setting noUpdates)" = true ]'
 screencapture -x "$shots/mac-settings.png"
-wait_for "the unlink button" 'ui AXButton "Unlink…"'
+wait_for "the unlink button" 'ui AXButton "Unlink"'
 sleep 1; screencapture -x "$shots/mac-unlink.png"
 wait_for "the unlink question" 'ui AXButton "Unlink phone"'
 wait_for "unlinking" '[ -z "$(setting token)" ]'
