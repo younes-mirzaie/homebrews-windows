@@ -1,4 +1,4 @@
-// Shows a message's text with Telegram's formatting (bold, italic, code, links, mentions...)
+﻿// Shows a message's text with Telegram's formatting (bold, italic, code, links, mentions...)
 // as TextBlock inlines. Bind Formatted.Message to the MessageItemViewModel.
 using System;
 using System.Collections.Generic;
@@ -16,6 +16,9 @@ namespace RetroTel
 {
     public static class Formatted
     {
+        /// <summary>Set by the open chat: a tapped /command in a message is sent there.</summary>
+        public static Action<string> CommandTapped;
+
         public static readonly DependencyProperty MessageProperty = DependencyProperty.RegisterAttached(
             "Message", typeof(MessageItemViewModel), typeof(Formatted), new PropertyMetadata(null, (d, e) => Refresh(d as TextBlock)));
 
@@ -80,6 +83,7 @@ namespace RetroTel
                         case "code": case "pre": run.FontFamily = new FontFamily("Consolas"); break;
                     }
                 }
+                var command = on.FirstOrDefault(s => s.Kind == "botCommand");
                 var link = on.FirstOrDefault(s => LinkFor(s, text) != null);
                 var spoiler = on.FirstOrDefault(s => s.Kind == "spoiler");
                 if (spoiler != null)
@@ -95,12 +99,21 @@ namespace RetroTel
                     };
                     tb.Inlines.Add(hidden);
                 }
+                else if (command != null && CommandTapped != null)
+                {
+                    // a /command in a bot's message: tap to send it
+                    string cmd = command.Offset + command.Length <= text.Length ? text.Substring(command.Offset, command.Length) : piece;
+                    var h = new Hyperlink { Foreground = linkBrush };
+                    h.Inlines.Add(run);
+                    h.Click += (s2, e2) => { var c = CommandTapped; if (c != null) c(cmd); };
+                    tb.Inlines.Add(h);
+                }
                 else if (link != null)
                 {
                     Uri uri = LinkFor(link, text);
                     var h = new Hyperlink { Foreground = linkBrush };
                     h.Inlines.Add(run);
-                    h.Click += async (s2, e2) => await Launcher.LaunchUriAsync(uri);
+                    h.Click += async (s2, e2) => await Links.OpenAsync(uri);
                     tb.Inlines.Add(h);
                 }
                 else tb.Inlines.Add(run);

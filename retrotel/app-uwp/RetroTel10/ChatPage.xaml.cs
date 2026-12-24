@@ -1,4 +1,4 @@
-// One chat: history, live messages, typing and read marks from the shared core
+﻿// One chat: history, live messages, typing and read marks from the shared core
 // (TL/MessagesServices.cs, TL/UpdatesService.cs through TgSession), sending text and photos.
 using System;
 using System.Collections.Generic;
@@ -47,6 +47,7 @@ namespace RetroTel
                 if (++_polls % 4 == 0) await RefreshLastSeenAsync();
             };
             BuildSendMenu();
+            InitBots();
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -61,6 +62,7 @@ namespace RetroTel
             TgSession.MessagesDeleted += OnDeleted;
 
             _reactionsPoll.Start();
+            Formatted.CommandTapped = OnCommandTapped;
             TgApi.TopicPeerId = _chat.PeerId; TgApi.TopicId = _topicId;   // back from another page
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
             var args = e.Parameter as ChatArgs;
@@ -70,6 +72,7 @@ namespace RetroTel
             _chat.PeerType = args.PeerType;
             _chat.Title = args.Title ?? "Chat";
             _topicId = args.TopicId;
+            ResetBots(args.StartParam);
             TgApi.TopicPeerId = _chat.PeerId; TgApi.TopicId = _topicId;
             TitleText.Text = _topicId != 0 ? args.TopicTitle ?? "Topic" : _chat.Title;
             HeaderInitials.Text = TgApi.Initials(_chat.Title);
@@ -84,6 +87,7 @@ namespace RetroTel
             _isGroup = row != null ? !row.IsChannel && args.PeerType != 1 : args.PeerType == 2;
 
             await LoadHistoryAsync();
+            await LoadBotsAsync();
             await RefreshLastSeenAsync();
         }
 
@@ -119,6 +123,7 @@ namespace RetroTel
             _typingReset.Stop();
             _reactionsPoll.Stop();
             TgApi.TopicPeerId = 0; TgApi.TopicId = 0;
+            if (Formatted.CommandTapped == (Action<string>)OnCommandTapped) Formatted.CommandTapped = null;
             SaveDraft();
             base.OnNavigatedFrom(e);
         }
@@ -156,6 +161,7 @@ namespace RetroTel
                 _chat.Messages.Clear();
                 foreach (var m in history) _chat.Messages.Add(m);
                 RegroupAlbums();
+                UpdateKeyboard();
                 ScrollToEnd();
                 SetBusy(false);
 
@@ -304,6 +310,8 @@ namespace RetroTel
                 if (mine != null) { mine.Id = e.MsgId; mine.DeliveryStatus = 1; return; }
                 _chat.Messages.Add(msg);
                 RegroupAlbums();
+                if (msg.Keyboard != null) UpdateKeyboard();
+                if (!e.IsOut) StartBotButton.Visibility = Visibility.Collapsed;
                 ScrollToEnd();
                 if (msg.PhotoId != 0 || msg.DocumentThumb != null || msg.IsSticker) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
@@ -320,6 +328,11 @@ namespace RetroTel
                 if (m == null) return;
                 if (m.Text != e.Message.Text) { m.Entities = e.Message.Entities; m.Text = e.Message.Text; }
                 m.IsEdited = e.Message.IsEdited;
+                // bots often change their buttons by editing the message
+                var rows = e.Message.BotRows;
+                if (rows != null) foreach (var r in rows) foreach (var b in r.Buttons) b.Owner = m;
+                m.BotRows = rows;
+                if (m.Keyboard != null || e.Message.Keyboard != null) { m.Keyboard = e.Message.Keyboard; UpdateKeyboard(); }
                 m.MyReaction = e.Message.MyReaction;
                 m.ReactionsText = e.Message.ReactionsText;
             });
@@ -1350,7 +1363,7 @@ namespace RetroTel
             Uri uri;
             if (msg == null || string.IsNullOrEmpty(msg.LinkUrl) || !Uri.TryCreate(msg.LinkUrl, UriKind.Absolute, out uri)) return;
             e.Handled = true;
-            await Windows.System.Launcher.LaunchUriAsync(uri);
+            await Links.OpenAsync(uri);
         }
 
         async Task DeleteAsync(MessageItemViewModel msg, bool everyone)

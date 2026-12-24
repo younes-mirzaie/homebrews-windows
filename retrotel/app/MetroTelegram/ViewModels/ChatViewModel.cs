@@ -216,6 +216,19 @@ namespace MetroTelegram.ViewModels
         public bool HasLinkPreview => !string.IsNullOrEmpty(LinkTitle) || !string.IsNullOrEmpty(LinkDescription);
         public Visibility LinkVisibility => HasLinkPreview ? Visibility.Visible : Visibility.Collapsed;
 
+        // bot buttons under the message (inline keyboard), and a reply keyboard it sets for the chat
+        private List<BotButtonRow> _botRows;
+        public List<BotButtonRow> BotRows
+        {
+            get { return _botRows; }
+            set { _botRows = value; OnPropertyChanged(); OnPropertyChanged(nameof(BotRowsVisibility)); }
+        }
+        public Visibility BotRowsVisibility => _botRows != null && _botRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        public BotKeyboard Keyboard { get; set; }
+        // "via @bot" when an inline bot made the message
+        public string ViaBot { get; set; }
+        public Visibility ViaBotVisibility => string.IsNullOrEmpty(ViaBot) ? Visibility.Collapsed : Visibility.Visible;
+
         // a disappearing photo or video: the media to open (null once it's gone), and how long it shows
         public MessageItemViewModel SecretMedia { get; set; }
         public int SecretTtl { get; set; }
@@ -395,6 +408,57 @@ namespace MetroTelegram.ViewModels
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
+    }
+
+    /// <summary>One bot button. Kind says what a tap does.</summary>
+    public class BotButton
+    {
+        public string Text { get; set; }
+        // inline: callback, url, login, webview, switch, game, buy, profile, copy, disabled, password
+        // reply keyboard: text, phone, location, poll, peer, webview
+        public string Kind { get; set; }
+        public byte[] Data { get; set; }
+        public string Url { get; set; }
+        public string Query { get; set; }
+        public bool SamePeer { get; set; }
+        public long UserId { get; set; }
+        public MessageItemViewModel Owner { get; set; }
+
+        // a small mark in the corner: links open outside, the rest act in place
+        public string Glyph
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case "url": case "login": return "\uE8A7";
+                    case "webview": return "\uE774";
+                    case "switch": return "\uE97A";
+                    case "copy": return "\uE8C8";
+                    case "phone": return "\uE717";
+                    case "location": return "\uE707";
+                    default: return "";
+                }
+            }
+        }
+        public Visibility GlyphVisibility => Glyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        public double Opacity => Kind == "disabled" ? 0.5 : 1.0;
+    }
+
+    public class BotButtonRow
+    {
+        public List<BotButton> Buttons { get; set; }
+    }
+
+    /// <summary>A reply keyboard a bot shows instead of (or above) the text box.</summary>
+    public class BotKeyboard
+    {
+        public List<BotButtonRow> Rows { get; set; }
+        public bool Hide { get; set; }        // replyKeyboardHide: take any keyboard away
+        public bool ForceReply { get; set; }  // the bot asks for an answer to this message
+        public bool SingleUse { get; set; }
+        public bool Persistent { get; set; }
+        public string Placeholder { get; set; }
     }
 
     public class ChatViewModel : INotifyPropertyChanged

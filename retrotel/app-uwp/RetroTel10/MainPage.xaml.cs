@@ -1,4 +1,4 @@
-// Chats and contacts. The lists come from the shared core (TL/DialogsService.cs,
+﻿// Chats and contacts. The lists come from the shared core (TL/DialogsService.cs,
 // TL/ContactsService.cs); profile pictures load one by one after the list shows.
 using System;
 using System.Collections.Generic;
@@ -24,6 +24,7 @@ namespace RetroTel
         public string Title;
         public int TopicId;       // a forum topic, 0 for the whole chat
         public string TopicTitle;
+        public string StartParam;   // a bot opened from a t.me/bot?start=... link
 
         /// <summary>Forum groups open on their topic list, other chats directly.</summary>
         public static void Open(Frame frame, ChatItemViewModel chat)

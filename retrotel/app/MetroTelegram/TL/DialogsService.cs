@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -18,6 +18,7 @@ namespace MetroTelegram.TL
         public bool IsGroup { get; set; }
         public bool IsContact { get; set; }
         public bool IsBot { get; set; }
+        public string Username { get; set; }
         public bool CanManage { get; set; }   // creator or admin of a group or channel
         public bool IsCreator { get; set; }
         public bool IsForum { get; set; }

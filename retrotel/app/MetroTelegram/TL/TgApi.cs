@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using MetroTelegram.ViewModels;
@@ -132,7 +132,8 @@ namespace MetroTelegram.TL
                 IsChannel = false,
                 IsGroup = false,
                 IsContact = user.Flag("contact"),
-                IsBot = user.Flag("bot")
+                IsBot = user.Flag("bot"),
+                Username = user.Str("username")
             };
         }
 
@@ -416,6 +417,12 @@ namespace MetroTelegram.TL
             vm.IsPinned = m.Flag("pinned");
             vm.GroupedId = m.Long("grouped_id");
             ApplyReactions(m.Obj("reactions"), vm);
+            ApplyMarkup(m.Obj("reply_markup"), vm);
+            if (m.Has("via_bot_id") && peers != null)
+            {
+                var bot = Find(peers, m.Long("via_bot_id"));
+                vm.ViaBot = bot == null ? "via a bot" : "via @" + (string.IsNullOrEmpty(bot.Username) ? bot.Title : bot.Username);
+            }
 
             if (!vm.IsOutgoing && vm.FromId != 0 && peers != null)
             {
@@ -432,6 +439,90 @@ namespace MetroTelegram.TL
             {
                 vm.AuthorName = m.Str("post_author");
             }
+        }
+
+        // ---------- bot buttons ----------
+
+        /// <summary>Reads a message's reply_markup: inline buttons go under the message, a reply keyboard goes to the chat.</summary>
+        public static void ApplyMarkup(TlObject markup, MessageItemViewModel vm)
+        {
+            vm.BotRows = null;
+            vm.Keyboard = null;
+            if (markup == null) return;
+            if (markup.Is("replyInlineMarkup"))
+            {
+                vm.BotRows = MapRows(markup, vm, true);
+                return;
+            }
+            if (markup.Is("replyKeyboardHide")) { vm.Keyboard = new BotKeyboard { Hide = true }; return; }
+            if (markup.Is("replyKeyboardForceReply"))
+            {
+                vm.Keyboard = new BotKeyboard { ForceReply = true, Placeholder = markup.Str("placeholder") };
+                return;
+            }
+            if (markup.Is("replyKeyboardMarkup"))
+                vm.Keyboard = new BotKeyboard
+                {
+                    Rows = MapRows(markup, vm, false),
+                    SingleUse = markup.Flag("single_use"),
+                    Persistent = markup.Flag("persistent"),
+                    Placeholder = markup.Str("placeholder")
+                };
+        }
+
+        static List<BotButtonRow> MapRows(TlObject markup, MessageItemViewModel vm, bool inline)
+        {
+            var rows = new List<BotButtonRow>();
+            foreach (var row in markup.Objs("rows"))
+            {
+                var buttons = new List<BotButton>();
+                foreach (var b in row.Objs("buttons"))
+                {
+                    var button = MapButton(b, inline);
+                    if (button == null) continue;
+                    button.Owner = vm;
+                    buttons.Add(button);
+                }
+                if (buttons.Count > 0) rows.Add(new BotButtonRow { Buttons = buttons });
+            }
+            return rows.Count > 0 ? rows : null;
+        }
+
+        public static BotButton MapButton(TlObject b, bool inline)
+        {
+            if (b == null) return null;
+            var button = new BotButton { Text = b.Str("text") };
+            var type = b.Obj("type");
+            if (type == null) { button.Kind = inline ? "disabled" : "text"; return button; }
+            switch (type.Name)
+            {
+                // reply keyboard
+                case "buttonTypeDefault": button.Kind = "text"; break;
+                case "buttonTypeRequestPhone": button.Kind = "phone"; break;
+                case "buttonTypeRequestGeoLocation": button.Kind = "location"; break;
+                case "buttonTypeRequestPoll": button.Kind = "poll"; break;
+                case "buttonTypeRequestPeer": case "inputButtonTypeRequestPeer": button.Kind = "peer"; break;
+                case "buttonTypeSimpleWebView": button.Kind = "webview"; button.Url = type.Str("url"); break;
+                // inline buttons
+                case "inlineButtonTypeUrl": button.Kind = "url"; button.Url = type.Str("url"); break;
+                case "inlineButtonTypeUrlAuth": case "inputInlineButtonTypeUrlAuth": button.Kind = "login"; button.Url = type.Str("url"); break;
+                case "inlineButtonTypeWebView": button.Kind = "webview"; button.Url = type.Str("url"); break;
+                case "inlineButtonTypeCallback":
+                    button.Kind = type.Flag("requires_password") ? "password" : "callback";
+                    button.Data = type.Bytes("data");
+                    break;
+                case "inlineButtonTypeGame": button.Kind = "game"; break;
+                case "inlineButtonTypeBuy": button.Kind = "buy"; break;
+                case "inlineButtonTypeSwitchInline":
+                    button.Kind = "switch";
+                    button.Query = type.Str("query");
+                    button.SamePeer = type.Flag("same_peer");
+                    break;
+                case "inlineButtonTypeUserProfile": button.Kind = "profile"; button.UserId = type.Long("user_id"); break;
+                case "inlineButtonTypeCopy": button.Kind = "copy"; button.Query = type.Str("copy_text"); break;
+                default: button.Kind = inline ? "disabled" : "text"; break;
+            }
+            return button;
         }
 
         // ---------- reactions ----------
@@ -503,6 +594,7 @@ namespace MetroTelegram.TL
                 case "messageEntityUrl": return "url";
                 case "messageEntityTextUrl": return "textUrl";
                 case "messageEntityMention": return "mention";
+                case "messageEntityBotCommand": return "botCommand";
                 case "messageEntityMentionName": return "mentionName";
                 case "messageEntityHashtag":
                 case "messageEntityCashtag": return "hashtag";

@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="RetroTel.ChatPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,6 +16,18 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
+        <!-- one bot button: inline ones under a message, reply keyboard ones above the text box -->
+        <DataTemplate x:Key="BotButtonTemplate">
+            <Button Click="BotButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" MinHeight="40"
+                    Padding="8,4" Opacity="{Binding Opacity}">
+                <Grid>
+                    <TextBlock Text="{Binding Text}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="{Binding Glyph}" Visibility="{Binding GlyphVisibility}" FontSize="10"
+                              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-4,0" Opacity="0.7" />
+                </Grid>
+            </Button>
+        </DataTemplate>
     </Page.Resources>
 
     <Grid>
@@ -23,6 +35,7 @@
             <RowDefinition Height="48" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -93,12 +106,14 @@
                             </Ellipse>
                         </Grid>
                     </Grid>
-                    <Grid Grid.Column="1"
-                          Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
+                    <StackPanel Grid.Column="1">
+                    <Grid Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
                         <StackPanel>
                             <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}" Tapped="Avatar_Tapped"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
                                        Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                            <TextBlock Text="{Binding ViaBot}" Visibility="{Binding ViaBotVisibility}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{Binding BubbleForeground}" Opacity="0.8" />
                             <Border Visibility="{Binding ReplyVisibility}" BorderThickness="2,0,0,0" Padding="8,0,0,0" Margin="0,2,0,4"
                                     BorderBrush="{Binding BubbleForeground}" Opacity="0.8">
                                 <StackPanel>
@@ -213,6 +228,19 @@
                             </StackPanel>
                         </StackPanel>
                     </Grid>
+                    <!-- a bot's buttons under its message -->
+                    <ItemsControl ItemsSource="{Binding BotRows}" Visibility="{Binding BotRowsVisibility}" Margin="-2,2,-2,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ItemsControl ItemsSource="{Binding Buttons}" ItemTemplate="{StaticResource BotButtonTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><local:UniformRow /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </StackPanel>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
@@ -237,10 +265,30 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Row="4" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+        <!-- bots: a Start button for a new bot chat, or the reply keyboard a bot set -->
+        <StackPanel Grid.Row="4" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+            <Button x:Name="StartBotButton" Visibility="Collapsed" Content="Start" HorizontalAlignment="Stretch" Height="48" Margin="12,8"
+                    Background="{ThemeResource SystemControlBackgroundAccentBrush}" Foreground="White" Click="StartBot_Click" />
+            <ScrollViewer x:Name="KeyboardPanel" Visibility="Collapsed" MaxHeight="240" VerticalScrollBarVisibility="Auto" Padding="10,4">
+                <ItemsControl x:Name="KeyboardRows">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding Buttons}" ItemTemplate="{StaticResource BotButtonTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><local:UniformRow /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
+        <Grid Grid.Row="5" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="48" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
             <Button x:Name="AttachButton" Style="{StaticResource ComposeButton}" Click="Attach_Click" ToolTipService.ToolTip="Send a photo or file">
@@ -248,7 +296,17 @@
             </Button>
             <TextBox x:Name="ComposeBox" Grid.Column="1" PlaceholderText="Type a message" AcceptsReturn="True" TextWrapping="Wrap"
                      MaxHeight="120" Margin="0,8" VerticalAlignment="Center" InputScope="Chat" TextChanged="ComposeBox_TextChanged" />
-            <Button x:Name="SendButton" Grid.Column="2" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send (press and hold for more)">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button x:Name="CommandsButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="Commands_Click"
+                        ToolTipService.ToolTip="Bot commands">
+                    <TextBlock Text="/" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                </Button>
+                <Button x:Name="KeyboardButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="KeyboardToggle_Click"
+                        ToolTipService.ToolTip="Bot keyboard">
+                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE765;" FontSize="20" />
+                </Button>
+            </StackPanel>
+            <Button x:Name="SendButton" Grid.Column="3" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send (press and hold for more)">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE724;" FontSize="20"
                           Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
             </Button>

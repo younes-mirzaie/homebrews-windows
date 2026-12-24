@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- RetroTel for Windows 10 (UWP, C#, .NET Native), for Windows 10 Mobile and the PC.
      The Telegram code is the Windows Phone 8.1 app's, linked (not copied) from
      ..\..\app\MetroTelegram, so a fix there reaches both apps: MTProto transport, encryption, login,
@@ -96,6 +96,7 @@
     <Compile Include="..\..\app\MetroTelegram\TL\MessagesServices.cs"><Link>Core\TL\MessagesServices.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\ProfileService.cs"><Link>Core\TL\ProfileService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\SecretChats.cs"><Link>Core\TL\SecretChats.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\BotsService.cs"><Link>Core\TL\BotsService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TelegramRpcEngine.cs"><Link>Core\TL\TelegramRpcEngine.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TgApi.cs"><Link>Core\TL\TgApi.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\Tl.cs"><Link>Core\TL\Tl.cs</Link></Compile>
@@ -118,6 +119,9 @@
     <Compile Include="Core10\ChatMenu.cs" />
     <Compile Include="Core10\CrashLog.cs" />
     <Compile Include="Core10\Formatted.cs" />
+    <Compile Include="Core10\Links.cs" />
+    <Compile Include="Core10\UniformRow.cs" />
+    <Compile Include="ChatPage.Bots.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="Core10\Qr.cs" />
     <Compile Include="Core10\Lottie.cs" />
     <Compile Include="Core10\StickerPlayer.cs" />

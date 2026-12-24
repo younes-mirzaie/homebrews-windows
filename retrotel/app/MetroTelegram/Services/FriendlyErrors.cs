@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text.RegularExpressions;
 
 namespace MetroTelegram.Services
@@ -37,6 +37,11 @@ namespace MetroTelegram.Services
             if (raw.Contains("CHAT_WRITE_FORBIDDEN")) return "You can't send messages in this chat.";
             if (raw.Contains("MESSAGE_DELETE_FORBIDDEN")) return "You can't delete this message.";
             if (raw.Contains("MESSAGE_TOO_LONG")) return "That message is too long.";
+            if (raw.Contains("BOT_RESPONSE_TIMEOUT")) return "The bot didn't answer in time. Try again in a moment.";
+            if (raw.Contains("DATA_INVALID") || raw.Contains("MESSAGE_ID_INVALID")) return "This button doesn't work anymore.";
+            if (raw.Contains("USERNAME_NOT_OCCUPIED") || raw.Contains("USERNAME_INVALID")) return "Telegram has no one with that name.";
+            if (raw.Contains("BOT_INVALID") || raw.Contains("PEER_ID_INVALID")) return "Telegram couldn't find that bot or chat.";
+            if (raw.Contains("START_PARAM_INVALID")) return "That start link isn't valid.";
 
             // Any other all-caps Telegram code: don't show the code itself.
             if (Regex.IsMatch(raw.Trim(), @"^[A-Z0-9_]+$"))
