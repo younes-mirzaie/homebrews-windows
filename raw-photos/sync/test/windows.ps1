@@ -30,7 +30,7 @@ function WaitFor($what, [scriptblock]$test, $seconds = 90) {
 }
 $ui = [Windows.Automation.AutomationElement]
 function Find($type, $name) {
-    $window = $ui::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition $ui::NameProperty, 'Raw Photos Sync'))
+    $window = $ui::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition $ui::NameProperty, 'Rawzy'))
     if (!$window) { return }
     $window.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $ui::ControlTypeProperty, ([Windows.Automation.ControlType]::$type))) |
         Where-Object { $_.Current.Name -like $name -and !$_.Current.IsOffscreen } | Select-Object -First 1
@@ -55,7 +55,7 @@ try {
     $jobs += Start-Process python 'release.py', $version, '..\out\RawPhotosSync-Windows.zip' -PassThru
     & ..\windows\build.ps1 -Version 0.0.1 -Releases 'http://127.0.0.1:9000/releases' -Out "$work\old"
     Expand-Archive "$work\old\RawPhotosSync-Windows.zip" "$work\photos"
-    $app = "$work\photos\My photos.exe"; Rename-Item "$work\photos\Raw Photos Sync.exe" 'My photos.exe'
+    $app = "$work\photos\My photos.exe"; Rename-Item "$work\photos\Rawzy.exe" 'My photos.exe'
 
     WaitFor 'the stand-in release' { try { Invoke-WebRequest 'http://127.0.0.1:9000/releases' -UseBasicParsing } catch { } } | Out-Null
 

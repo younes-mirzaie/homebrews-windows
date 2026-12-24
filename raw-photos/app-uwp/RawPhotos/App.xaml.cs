@@ -18,8 +18,30 @@ namespace RawPhotos
         {
             InitializeComponent();
             UnhandledException += (s, e) => { e.Handled = true; };   // a stray failed load must not close the app
-            Suspending += (s, e) => Web?.Pause();
+            Suspending += async (s, e) =>
+            {
+                var wait = e.SuspendingOperation.GetDeferral();
+                try { if (Web != null) await Web.PauseAsync(); } finally { wait.Complete(); }
+            };
+            // Resuming alone would miss it when a background task had already woken the app
             Resuming += async (s, e) => { if (Web != null) await Web.ResumeAsync(); };
+            LeavingBackground += async (s, e) => { if (Web != null) await Web.ResumeAsync(); };
+        }
+
+        static void Prepare()
+        {
+            if (Photos != null) return;
+            Photos = new PhotoLibrary();
+            Web = new WebHost(Photos);
+        }
+
+        /// <summary>Windows starts the app without its window when a linked computer connects.</summary>
+        protected override async void OnBackgroundActivated(BackgroundActivatedEventArgs e)
+        {
+            var wait = e.TaskInstance.GetDeferral();
+            try { Prepare(); await Web.RunInBackgroundAsync(e.TaskInstance); }
+            catch (Exception x) { System.Diagnostics.Debug.WriteLine("background: " + x); }
+            finally { wait.Complete(); }
         }
 
         protected override async void OnLaunched(LaunchActivatedEventArgs e)
@@ -27,8 +49,8 @@ namespace RawPhotos
             var frame = Window.Current.Content as Frame;
             if (frame == null)
             {
-                Photos = new PhotoLibrary();
-                Web = new WebHost(Photos, Window.Current.Dispatcher);
+                Prepare();
+                Web.ShowIn(Window.Current.Dispatcher);
                 frame = new Frame();
                 frame.Navigated += (s, a) => SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
                     frame.CanGoBack ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;

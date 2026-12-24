@@ -1,4 +1,4 @@
-# Builds Raw Photos (UWP, ARM, .NET Native) and puts the package and the framework
+# Builds Rawzy (UWP, ARM, .NET Native) and puts the package and the framework
 # packages it needs into app-uwp\release\, ready to install by hand.
 #   .\build-uwp.ps1
 # Needs Visual Studio 2017 or later (or its Build Tools) with the "Universal Windows Platform

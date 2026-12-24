@@ -5,7 +5,7 @@
 # On a GitHub runner, with the app built into ../out: an old version under another name updates
 # itself and copies the photos of a stand-in phone. Leaves pictures of the window in ../shots.
 set -euo pipefail
-[ -n "${CI:-}" ] || { echo "this changes your own Raw Photos Sync settings; it is for CI"; exit 1; }
+[ -n "${CI:-}" ] || { echo "this changes your own Rawzy settings; it is for CI"; exit 1; }
 cd "$(dirname "$0")"
 version=$(cat ../VERSION)
 work=$(mktemp -d); shots=$PWD/../shots; mkdir -p "$work/phone" "$work/photos" "$shots"
@@ -18,7 +18,7 @@ dotnet run --project ../../core/test -- serve "$work/phone" 8096 & python3 relea
 trap 'kill $(jobs -p) || true' EXIT
 VERSION=0.0.1 RELEASES=http://127.0.0.1:9000/releases OUT="$work" ../mac/build.sh
 ditto -x -k "$work/RawPhotosSync-Mac.zip" "$work/photos"
-app="$work/photos/My photos.app"; mv "$work/photos/Raw Photos Sync.app" "$app"
+app="$work/photos/My photos.app"; mv "$work/photos/Rawzy.app" "$app"
 wait_for "the stand-in phone" "curl -s http://127.0.0.1:8096/ -o /dev/null"
 wait_for "the stand-in release" "curl -s http://127.0.0.1:9000/releases -o /dev/null"
 token=$(curl -si -d 123456 http://127.0.0.1:8096/api/pair | tr -d '\r' | sed -n 's/.*raws=\([^;]*\).*/\1/p')
@@ -88,8 +88,8 @@ wait_for "the core to end with the window" '! pgrep -f "My photos.app/Contents/M
 rm "$settings/settings.json"
 open "$app"; sleep 15; screencapture -x "$shots/mac-qr.png"
 osascript -e 'quit app id "io.github.younes-mirzaie.rawphotossync"'; sleep 2
-mkdir -p "$HOME/Applications"; ditto "$app" "$HOME/Applications/Raw Photos Sync.app"
-open -n "$HOME/Applications/Raw Photos Sync.app"; sleep 6; screencapture -x "$shots/mac-folder.png"
-pgrep -f "$HOME/Applications/Raw Photos Sync.app/Contents/MacOS/sync-core" >/dev/null || fail "the app among the apps isn't running"
+mkdir -p "$HOME/Applications"; ditto "$app" "$HOME/Applications/Rawzy.app"
+open -n "$HOME/Applications/Rawzy.app"; sleep 6; screencapture -x "$shots/mac-folder.png"
+pgrep -f "$HOME/Applications/Rawzy.app/Contents/MacOS/sync-core" >/dev/null || fail "the app among the apps isn't running"
 [ -z "$(ls "$HOME/Applications" | grep -i dng)" ] || fail "photos among the apps"
 echo OK

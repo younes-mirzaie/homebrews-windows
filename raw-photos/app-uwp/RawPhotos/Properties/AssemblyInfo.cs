@@ -1,9 +1,9 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("Raw Photos")]
+[assembly: AssemblyTitle("Rawzy")]
 [assembly: AssemblyDescription("Raw photo viewer")]
-[assembly: AssemblyProduct("Raw Photos")]
-[assembly: AssemblyVersion("0.4.0.0")]
-[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyProduct("Rawzy")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
 [assembly: ComVisible(false)]

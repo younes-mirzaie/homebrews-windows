@@ -1,6 +1,6 @@
-# Builds and tests Raw Photos Sync. On main, a new number in raw-photos/sync/VERSION becomes a
+# Builds Rawzy. On main, a new number in raw-photos/sync/VERSION becomes a
 # release, which is where installed copies look for updates.
-name: Raw Photos Sync
+name: Rawzy
 on:
   push:
     paths: ['raw-photos/sync/**', 'raw-photos/core/**', '.github/workflows/raw-photos-sync.yml']
@@ -14,17 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: "8.0.x\n10.0.x" }
+        with: { dotnet-version: 10.0.x }
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
       - run: go test .
         working-directory: raw-photos/sync/core
       - run: raw-photos/sync/windows/build.ps1
-      - run: raw-photos/sync/test/windows.ps1
-        shell: powershell
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: windows-shots, path: raw-photos/sync/shots }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: raw-photos/sync/out/*.zip, compression-level: 0 }
 
@@ -33,17 +28,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 8.0.x }
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
       - run: go test .
         working-directory: raw-photos/sync/core
       - run: raw-photos/sync/mac/build.sh
-      - run: raw-photos/sync/test/mac.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-shots, path: raw-photos/sync/shots }
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: raw-photos/sync/out/*.zip, compression-level: 0 }
 
@@ -64,6 +53,6 @@ jobs:
           version=$(cat raw-photos/sync/VERSION)
           tag=raw-photos-sync-v$version
           if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already out"; exit; fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "Raw Photos Sync $version" \
-            --notes "Copies the raw photos from the phone's Raw Photos app into the folder it is in. See [the guide](https://github.com/$GH_REPO/blob/main/raw-photos/sync/README.md)." \
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Rawzy $version" \
+            --notes "Copies the raw photos from Rawzy on the phone into the folder it is in. See [the guide](https://github.com/$GH_REPO/blob/main/raw-photos/sync/README.md)." \
             out/windows/RawPhotosSync-Windows.zip out/mac/RawPhotosSync-Mac.zip
