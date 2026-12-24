@@ -32,6 +32,40 @@ for i in 1 2 3; do cmp "$work/phone/WP_${i}_Raw.dng" "$work/photos/WP_${i}_Raw.d
 codesign --verify --deep --strict "$app"
 sleep 2; screencapture -x "$shots/mac-done.png"
 [ "$(pgrep -f 'My photos.app/Contents/MacOS/sync-core' | wc -l)" -eq 1 ] || fail "one core should be running"
+
+ui() { osascript - "$@" <<'END'
+on run {kind, wanted}
+  tell application "System Events" to tell (first process whose bundle identifier is "io.github.younes-mirzaie.rawphotossync")
+    if kind is "settings" then
+      set frontmost to true
+      keystroke "," using command down
+      return
+    end if
+    repeat with w in windows
+      repeat with e in (entire contents of w)
+        try
+          if role of e is kind and (wanted is "" or name of e is wanted or description of e is wanted) then
+            click e
+            return
+          end if
+        end try
+      end repeat
+    end repeat
+    error "no " & kind & " " & wanted
+  end tell
+end run
+END
+}
+setting() { plutil -extract "$1" raw "$settings/settings.json" 2>/dev/null; }
+ui settings "" || fail "opening the settings"
+wait_for "the update switch" 'ui AXCheckBox ""'
+wait_for "keeping the update setting" '[ "$(setting noUpdates)" = true ]'
+screencapture -x "$shots/mac-settings.png"
+wait_for "the unlink button" 'ui AXButton "Unlink…"'
+sleep 1; screencapture -x "$shots/mac-unlink.png"
+wait_for "the unlink question" 'ui AXButton "Unlink phone"'
+wait_for "unlinking" '[ -z "$(setting token)" ]'
+[ "$(setting noUpdates)" = true ] || fail "unlinking lost the update setting"
 osascript -e 'quit app id "io.github.younes-mirzaie.rawphotossync"'
 wait_for "the core to end with the window" '! pgrep -f "My photos.app/Contents/MacOS/sync-core" >/dev/null'
 

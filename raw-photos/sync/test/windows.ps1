@@ -38,6 +38,9 @@ function Find($type, $name) {
 function Answer($text, $button) {
     $box = WaitFor 'the text box' { Find Edit '*' }
     $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
+    Press $button
+}
+function Press($button) {
     (WaitFor $button { Find Button $button }).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
@@ -59,7 +62,6 @@ try {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     Start-Process $app
     WaitFor 'the update' { (Test-Path $app) -and (Get-Item $app).VersionInfo.ProductVersion -like "$version*" } | Out-Null
-    WaitFor 'the new version' { Find Text "Version $version" } | Out-Null
     WaitFor 'removing the old version' { !(Test-Path "$app.old") } | Out-Null
     "updated after $([int]$clock.Elapsed.TotalSeconds) s"
     WaitFor 'the QR code' { Find Image 'QR code for the phone' } | Out-Null
@@ -76,6 +78,22 @@ try {
     Shot 'windows-done'
     1..3 | ForEach-Object { if ((Get-FileHash "$work\phone\WP_${_}_Raw.dng").Hash -ne (Get-FileHash "$work\photos\WP_${_}_Raw.dng").Hash) { throw "photo $_ differs" } }
     if ((Get-ChildItem "$work\photos").Count -ne 4) { throw 'something else was left in the folder' }
+    $settings = "$work\settings\Raw Photos Sync\settings.json"
+    Press 'Settings'
+    WaitFor 'the new version' { Find Text "Version $version" } | Out-Null
+    WaitFor 'the linked phone' { Find Text 'Last found at 127.0.0.1' } | Out-Null
+    (WaitFor 'the update switch' { Find Button 'Update automatically' }).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    WaitFor 'keeping the update setting' { (Get-Content $settings -Raw | ConvertFrom-Json).noUpdates } | Out-Null
+    Shot 'windows-settings'
+    Press 'Unlink'
+    WaitFor 'the unlink question' { Find Button 'Unlink phone' } | Out-Null
+    Shot 'windows-unlink'
+    Press 'Unlink phone'
+    WaitFor 'unlinking' { (Get-Content $settings -Raw | ConvertFrom-Json).token -eq '' } | Out-Null
+    WaitFor 'no linked phone' { Find Text 'None' } | Out-Null
+    Press 'Back'
+    WaitFor 'the QR code after unlinking' { Find Image 'QR code for the phone' } | Out-Null
+    if (!(Get-Content $settings -Raw | ConvertFrom-Json).noUpdates) { throw 'unlinking lost the update setting' }
     Get-Process 'My photos' | ForEach-Object { $_.CloseMainWindow() | Out-Null }
     WaitFor 'the core to end with the window' { !(Get-Process sync-core -ErrorAction SilentlyContinue) } | Out-Null
     # an app kept among the programs asks where the photos go
