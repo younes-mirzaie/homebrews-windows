@@ -23,7 +23,16 @@ namespace MetroTelegram.ViewModels
 
         public long AccessHash { get; set; }
         public long PhotoId { get; set; }
-        public bool IsMuted { get; set; }
+        private bool _isMuted;
+        public bool IsMuted
+        {
+            get { return _isMuted; }
+            set { _isMuted = value; OnPropertyChanged(); OnPropertyChanged(nameof(MutedVisibility)); }
+        }
+        public Visibility MutedVisibility => IsMuted ? Visibility.Visible : Visibility.Collapsed;
+        public bool IsArchived { get; set; }
+        public bool IsSelf { get; set; }
+        public string Draft { get; set; }
 
         private BitmapImage _avatarImage;
         public BitmapImage AvatarImage

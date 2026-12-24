@@ -36,6 +36,41 @@ namespace MetroTelegram.TL
             return LoadFileAsync(string.Format("{0}_{1}", photoId, thumbSize), location, 131072, 15000);
         }
 
+        /// <summary>A whole document (file, voice, video), 512 KB at a time. Not cached: files can be big.</summary>
+        public async Task<byte[]> LoadDocumentBytesAsync(long id, long accessHash, byte[] fileReference, long size, Action<long, long> progress = null)
+        {
+            var location = Tl.New("inputDocumentFileLocation",
+                "id", id, "access_hash", accessHash, "file_reference", fileReference ?? new byte[0], "thumb_size", "");
+            const int chunk = 512 * 1024;
+            TelegramRpcEngine engine = _defaultRpcEngine;
+            for (int hop = 0; hop < 3; hop++)
+            {
+                try
+                {
+                    var data = new System.IO.MemoryStream();
+                    long offset = 0;
+                    while (true)
+                    {
+                        var file = await engine.CallObjAsync(Tl.New("upload.getFile",
+                            "location", location, "offset", offset, "limit", chunk), 30000);
+                        if (file == null || !file.Is("upload.file")) break;
+                        byte[] part = file.Bytes("bytes") ?? new byte[0];
+                        data.Write(part, 0, part.Length);
+                        offset += part.Length;
+                        if (progress != null) progress(offset, size);
+                        if (part.Length < chunk) break;
+                    }
+                    return data.ToArray();
+                }
+                catch (InvalidOperationException ex)
+                {
+                    if (!ex.Message.Contains("FILE_MIGRATE_")) throw;
+                    engine = await GetOrCreateDcEngineAsync(TgApi.ExtractDc(ex.Message, 4));
+                }
+            }
+            throw new InvalidOperationException("Telegram kept moving the file to another server. Try again.");
+        }
+
         // Downloads a whole file in 128 KB chunks (photos are well under the 10 MB chunk cap),
         // following FILE_MIGRATE_X to the file's data center.
         private async Task<byte[]> LoadFileAsync(string cacheKey, TlObject location, int chunk, int timeoutMs)

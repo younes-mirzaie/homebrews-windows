@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -59,6 +60,42 @@ namespace MetroTelegram.ViewModels
         public byte[] PhotoFileReference { get; set; }
         public string PhotoThumbSize { get; set; }
         public string PhotoFullThumbSize { get; set; }
+
+        // Formatting (bold, links, mentions...) as Telegram sends it; offsets are in UTF-16 units of Text.
+        private List<MetroTelegram.TL.TextSpan> _entities;
+        public List<MetroTelegram.TL.TextSpan> Entities
+        {
+            get { return _entities; }
+            set { _entities = value; OnPropertyChanged(); }
+        }
+
+        private bool _isEdited;
+        public bool IsEdited
+        {
+            get { return _isEdited; }
+            set { _isEdited = value; OnPropertyChanged(); OnPropertyChanged(nameof(FormattedTime)); }
+        }
+
+        public bool IsPinned { get; set; }
+
+        // A file, voice message, video, sticker or GIF sent as a document
+        public long DocumentId { get; set; }
+        public long DocumentAccessHash { get; set; }
+        public byte[] DocumentFileReference { get; set; }
+        public string DocumentName { get; set; }
+        public string DocumentMime { get; set; }
+        public long DocumentSize { get; set; }
+        public bool HasDocument => DocumentId != 0;
+        public Visibility DocumentVisibility => HasDocument ? Visibility.Visible : Visibility.Collapsed;
+        public string DocumentSizeText => MetroTelegram.TL.TgApi.SizeText(DocumentSize);
+
+        // Link preview
+        public string LinkSite { get; set; }
+        public string LinkTitle { get; set; }
+        public string LinkDescription { get; set; }
+        public string LinkUrl { get; set; }
+        public bool HasLinkPreview => !string.IsNullOrEmpty(LinkTitle) || !string.IsNullOrEmpty(LinkDescription);
+        public Visibility LinkVisibility => HasLinkPreview ? Visibility.Visible : Visibility.Collapsed;
 
         public bool HasPhoto => PhotoId != 0 || PhotoImage != null;
         public Visibility PhotoVisibility => HasPhoto ? Visibility.Visible : Visibility.Collapsed;
@@ -134,7 +171,7 @@ namespace MetroTelegram.ViewModels
             }
         }
 
-        public string FormattedTime => Date > new DateTime(2015, 1, 1) ? Date.ToString("t") : string.Empty;
+        public string FormattedTime => (IsEdited ? "edited " : "") + (Date > new DateTime(2015, 1, 1) ? Date.ToString("t") : string.Empty);
 
         private bool _isOutgoing;
         public bool IsOutgoing

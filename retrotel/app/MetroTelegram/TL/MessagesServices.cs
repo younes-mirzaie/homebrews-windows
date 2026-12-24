@@ -136,6 +136,43 @@ namespace MetroTelegram.TL
             return randomId;
         }
 
+        public async Task EditMessageAsync(long peerId, long accessHash, int peerType, int messageId, string text)
+        {
+            await _rpcEngine.CallAsync(Tl.New("messages.editMessage",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "id", messageId, "message", text ?? ""));
+        }
+
+        public async Task SetMessagePinnedAsync(long peerId, long accessHash, int peerType, int messageId, bool pinned)
+        {
+            var call = Tl.New("messages.updatePinnedMessage",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "id", messageId);
+            if (!pinned) call["unpin"] = true;
+            await _rpcEngine.CallAsync(call);
+        }
+
+        /// <summary>Keeps unsent text on Telegram so every device shows it; empty text clears it.</summary>
+        public async Task SaveDraftAsync(long peerId, long accessHash, int peerType, string text)
+        {
+            try
+            {
+                await _rpcEngine.CallAsync(Tl.New("messages.saveDraft",
+                    "peer", TgApi.InputPeer(peerId, accessHash, peerType), "message", text ?? ""), 8000);
+            }
+            catch (Exception ex) { Debug.WriteLine("[MessagesService] draft: " + ex.Message); }
+        }
+
+        /// <summary>Messages in one chat that contain the text, newest last.</summary>
+        public async Task<List<MessageItemViewModel>> SearchAsync(long peerId, long accessHash, int peerType, string query, int limit = 50)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.search",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "q", query ?? "", "filter", Tl.New("inputMessagesFilterEmpty"),
+                "min_date", 0, "max_date", 0, "offset_id", 0, "add_offset", 0, "limit", limit,
+                "max_id", 0, "min_id", 0, "hash", 0L));
+            return MapHistory(result, peerType);
+        }
+
         public async Task SetTypingAsync(long peerId, long accessHash, int peerType)
         {
             try

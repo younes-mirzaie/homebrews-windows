@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -34,6 +35,43 @@ namespace MetroTelegram.TL
                 if (progressCallback != null) progressCallback(part + 1, totalParts);
             }
             return fileId;
+        }
+
+        /// <summary>Uploads any file; files over 10 MB use Telegram's big-file parts (512 KB).</summary>
+        public async Task<TlObject> UploadFileAsync(byte[] fileBytes, string name, Action<int, int> progressCallback = null)
+        {
+            if (fileBytes == null || fileBytes.Length == 0) throw new ArgumentException("The file is empty.");
+            bool big = fileBytes.Length > 10 * 1024 * 1024;
+            int chunk = big ? 512 * 1024 : 128 * 1024;
+            long fileId = TgApi.RandomId();
+            int total = (fileBytes.Length + chunk - 1) / chunk;
+            for (int part = 0; part < total; part++)
+            {
+                int offset = part * chunk;
+                int count = Math.Min(chunk, fileBytes.Length - offset);
+                byte[] partBytes = new byte[count];
+                Buffer.BlockCopy(fileBytes, offset, partBytes, 0, count);
+                TlObject call = big
+                    ? Tl.New("upload.saveBigFilePart", "file_id", fileId, "file_part", part, "file_total_parts", total, "bytes", partBytes)
+                    : Tl.New("upload.saveFilePart", "file_id", fileId, "file_part", part, "bytes", partBytes);
+                await _rpcEngine.CallAsync(call, 30000);
+                if (progressCallback != null) progressCallback(part + 1, total);
+            }
+            return big
+                ? Tl.New("inputFileBig", "id", fileId, "parts", total, "name", name)
+                : Tl.New("inputFile", "id", fileId, "parts", total, "name", name, "md5_checksum", "");
+        }
+
+        public async Task SendFileAsync(long peerId, long accessHash, int peerType, TlObject file, string name, string mime, string caption = "")
+        {
+            var media = Tl.New("inputMediaUploadedDocument",
+                "force_file", true,
+                "file", file,
+                "mime_type", string.IsNullOrEmpty(mime) ? "application/octet-stream" : mime,
+                "attributes", new List<object> { Tl.New("documentAttributeFilename", "file_name", name) });
+            await _rpcEngine.CallAsync(Tl.New("messages.sendMedia",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "media", media, "message", caption ?? "", "random_id", TgApi.RandomId()), 60000);
         }
 
         public async Task SendPhotoMessageAsync(long peerId, long accessHash, int peerType, long fileId, int totalParts, byte[] photoBytes, string caption = "")

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using MetroTelegram.ViewModels;
 
 namespace MetroTelegram.TL
 {
@@ -22,6 +23,20 @@ namespace MetroTelegram.TL
         public byte[] PhotoFileReference { get; set; }
         public string PhotoThumbSize { get; set; }
         public string PhotoFullThumbSize { get; set; }
+        // the whole message as the chat page shows it (formatting, files, link preview); null for short updates
+        public MessageItemViewModel Message { get; set; }
+    }
+
+    public class MessageEditedEventArgs : EventArgs
+    {
+        public long PeerId { get; set; }
+        public MessageItemViewModel Message { get; set; }
+    }
+
+    public class MessagesDeletedEventArgs : EventArgs
+    {
+        public long ChannelId { get; set; }   // 0: a private chat or basic group (ids are account-wide there)
+        public List<int> Ids { get; set; }
     }
 
     public class OutboxReadEventArgs : EventArgs
@@ -47,6 +62,8 @@ namespace MetroTelegram.TL
         public event EventHandler<UserTypingEventArgs> UserTyping;
         // QR sign-in: the code was scanned; call AuthService.ExportLoginTokenAsync again
         public event EventHandler LoginTokenUpdated;
+        public event EventHandler<MessageEditedEventArgs> MessageEdited;
+        public event EventHandler<MessagesDeletedEventArgs> MessagesDeleted;
 
         public UpdatesService(TelegramRpcEngine rpcEngine)
         {
@@ -149,8 +166,26 @@ namespace MetroTelegram.TL
                         MediaDescription = TgApi.MediaLabel(media),
                         PhotoId = vm.PhotoId, PhotoAccessHash = vm.PhotoAccessHash,
                         PhotoFileReference = vm.PhotoFileReference,
-                        PhotoThumbSize = vm.PhotoThumbSize, PhotoFullThumbSize = vm.PhotoFullThumbSize
+                        PhotoThumbSize = vm.PhotoThumbSize, PhotoFullThumbSize = vm.PhotoFullThumbSize,
+                        Message = vm
                     });
+                    break;
+                }
+                case "updateEditMessage":
+                case "updateEditChannelMessage":
+                {
+                    var m = up.Obj("message");
+                    var vm = TgApi.MapMessage(m, peers);
+                    if (vm == null) return;
+                    Raise(MessageEdited, new MessageEditedEventArgs { PeerId = TgApi.PeerId(m.Obj("peer_id")), Message = vm });
+                    break;
+                }
+                case "updateDeleteMessages":
+                case "updateDeleteChannelMessages":
+                {
+                    var ids = new List<int>();
+                    foreach (var o in up.Vec("messages")) ids.Add(Convert.ToInt32(o));
+                    Raise(MessagesDeleted, new MessagesDeletedEventArgs { ChannelId = up.Long("channel_id"), Ids = ids });
                     break;
                 }
                 case "updateReadHistoryOutbox":

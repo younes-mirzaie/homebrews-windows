@@ -24,6 +24,8 @@ namespace MetroTelegram
         public static event EventHandler<IncomingMessageEventArgs> MessageReceived;
         public static event EventHandler<OutboxReadEventArgs> OutboxRead;
         public static event EventHandler<UserTypingEventArgs> UserTyping;
+        public static event EventHandler<MessageEditedEventArgs> MessageEdited;
+        public static event EventHandler<MessagesDeletedEventArgs> MessagesDeleted;
 
         public static readonly Dictionary<long, string> UsersCache = new Dictionary<long, string>();
         public static readonly Dictionary<long, long> AccessHashCache = new Dictionary<long, long>();
@@ -33,6 +35,7 @@ namespace MetroTelegram
             if (Storage != null) return;
             Storage = new AuthKeyStorage();
             Storage.Load();
+            TgApi.SelfId = Storage.CurrentUserId;
         }
 
         public static void CacheUser(long id, string name)
@@ -80,6 +83,7 @@ namespace MetroTelegram
             if (Transport == null || !Transport.IsConnected)
             {
                 Storage.Load();
+                TgApi.SelfId = Storage.CurrentUserId;
                 DataCenter dc = DataCenter.GetDc(Storage.CurrentDcId);
 
                 statusCallback?.Invoke("Connecting...");
@@ -101,6 +105,8 @@ namespace MetroTelegram
                 Updates.MessageReceived += (s, e) => { MessageReceived?.Invoke(s, e); };
                 Updates.OutboxRead += (s, e) => { OutboxRead?.Invoke(s, e); };
                 Updates.UserTyping += (s, e) => { UserTyping?.Invoke(s, e); };
+                Updates.MessageEdited += (s, e) => { MessageEdited?.Invoke(s, e); };
+                Updates.MessagesDeleted += (s, e) => { MessagesDeleted?.Invoke(s, e); };
 
                 statusCallback?.Invoke("Connecting...");
                 byte[] configQuery;

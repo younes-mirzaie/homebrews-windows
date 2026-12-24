@@ -8,8 +8,21 @@ namespace MetroTelegram.TL
     // Shared helpers for talking to Telegram through the schema-driven TL layer (Tl.cs).
     // Every service builds its calls with Tl.New(...) and reads results as TlObject trees,
     // so a new API layer only needs a fresh schema/api.tl and tools/gen-tl.py run.
+    // One formatting run of a message (bold, link, mention...). Offsets are UTF-16 units, like C# strings.
+    public class TextSpan
+    {
+        public int Offset { get; set; }
+        public int Length { get; set; }
+        public string Kind { get; set; }   // bold italic underline strike code pre url textUrl mention mentionName hashtag email phone spoiler quote
+        public string Url { get; set; }    // textUrl
+        public long UserId { get; set; }   // mentionName
+    }
+
     public static class TgApi
     {
+        /// <summary>The signed-in user's id; chats with it are Saved Messages (inputPeerSelf).</summary>
+        public static long SelfId { get; set; }
+
         private static readonly Random _random = new Random();
         private static readonly object _randomLock = new object();
 
@@ -41,6 +54,8 @@ namespace MetroTelegram.TL
         public static TlObject InputPeer(long peerId, long accessHash, int peerType)
         {
             long rawId = Math.Abs(peerId);
+            if (peerType == PeerUser && SelfId != 0 && rawId == SelfId)
+                return Tl.New("inputPeerSelf");
             if (peerType == PeerUser)
                 return Tl.New("inputPeerUser", "user_id", rawId, "access_hash", accessHash);
             if (peerType == PeerChat && accessHash == 0)
@@ -296,9 +311,32 @@ namespace MetroTelegram.TL
             else
             {
                 string label = MediaLabel(media);
-                if (label != null) text = string.IsNullOrEmpty(text) ? label : label + " " + text;
+                int shift = 0;
+                // stickers stay a text label; other documents (files, voice, video, GIFs) get a file row
+                if (media != null && media.Is("messageMediaDocument") && (label == null || !label.EndsWith("[Sticker]")))
+                    MapDocument(media.Obj("document"), vm);
+                if (media != null && media.Is("messageMediaWebPage")) MapWebPage(media.Obj("webpage"), vm);
+                // plain files show only their row; voice, video and the like also keep a label
+                if (label != null && !(vm.HasDocument && label.StartsWith("[File]")))
+                {
+                    shift = string.IsNullOrEmpty(text) ? 0 : label.Length + 1;
+                    text = string.IsNullOrEmpty(text) ? label : label + " " + text;
+                }
+                vm.Entities = MapEntities(m, shift);
+                vm.Text = text;
+                FinishMessage(m, vm, peers);
+                return vm;
             }
+            vm.Entities = MapEntities(m, 0);
             vm.Text = text;
+            FinishMessage(m, vm, peers);
+            return vm;
+        }
+
+        static void FinishMessage(TlObject m, MessageItemViewModel vm, Dictionary<long, PeerInfo> peers)
+        {
+            vm.IsEdited = m.Has("edit_date") && !m.Flag("edit_hide");
+            vm.IsPinned = m.Flag("pinned");
 
             if (!vm.IsOutgoing && vm.FromId != 0 && peers != null)
             {
@@ -309,7 +347,81 @@ namespace MetroTelegram.TL
             {
                 vm.AuthorName = m.Str("post_author");
             }
-            return vm;
+        }
+
+        public static List<TextSpan> MapEntities(TlObject m, int shift)
+        {
+            var list = new List<TextSpan>();
+            foreach (var e in m.Objs("entities"))
+            {
+                string kind = EntityKind(e.Name);
+                if (kind == null) continue;
+                list.Add(new TextSpan
+                {
+                    Offset = e.Int("offset") + shift,
+                    Length = e.Int("length"),
+                    Kind = kind,
+                    Url = e.Has("url") ? e.Str("url") : null,
+                    UserId = e.Long("user_id")
+                });
+            }
+            return list.Count > 0 ? list : null;
+        }
+
+        static string EntityKind(string name)
+        {
+            switch (name)
+            {
+                case "messageEntityBold": return "bold";
+                case "messageEntityItalic": return "italic";
+                case "messageEntityUnderline": return "underline";
+                case "messageEntityStrike": return "strike";
+                case "messageEntityCode": return "code";
+                case "messageEntityPre": return "pre";
+                case "messageEntityUrl": return "url";
+                case "messageEntityTextUrl": return "textUrl";
+                case "messageEntityMention": return "mention";
+                case "messageEntityMentionName": return "mentionName";
+                case "messageEntityHashtag":
+                case "messageEntityCashtag": return "hashtag";
+                case "messageEntityEmail": return "email";
+                case "messageEntityPhone": return "phone";
+                case "messageEntitySpoiler": return "spoiler";
+                case "messageEntityBlockquote": return "quote";
+                default: return null;
+            }
+        }
+
+        static void MapDocument(TlObject doc, MessageItemViewModel vm)
+        {
+            if (doc == null || !doc.Is("document")) return;
+            vm.DocumentId = doc.Long("id");
+            vm.DocumentAccessHash = doc.Long("access_hash");
+            vm.DocumentFileReference = doc.Bytes("file_reference");
+            vm.DocumentMime = doc.Str("mime_type");
+            vm.DocumentSize = doc.Long("size");
+            string label = DocumentLabel(doc);
+            string name = null;
+            foreach (var a in doc.Objs("attributes"))
+                if (a.Is("documentAttributeFilename")) name = a.Str("file_name");
+            vm.DocumentName = !string.IsNullOrEmpty(name) ? name : label.Trim('[', ']');
+        }
+
+        static void MapWebPage(TlObject page, MessageItemViewModel vm)
+        {
+            if (page == null || !page.Is("webPage")) return;
+            vm.LinkSite = page.Str("site_name");
+            vm.LinkTitle = page.Str("title");
+            vm.LinkDescription = page.Str("description");
+            vm.LinkUrl = page.Str("url");
+        }
+
+        public static string SizeText(long bytes)
+        {
+            if (bytes <= 0) return "";
+            if (bytes < 1024) return bytes + " B";
+            if (bytes < 1024 * 1024) return (bytes / 1024) + " KB";
+            return (bytes / (1024.0 * 1024.0)).ToString("0.0") + " MB";
         }
 
         // One-line preview for the chat list.
