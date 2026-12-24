@@ -41,9 +41,12 @@ on run {kind, wanted}
       keystroke "," using command down
       return
     end if
+    set seen to ""
     repeat with w in windows
+      set seen to seen & " window " & name of w & ":"
       repeat with e in (entire contents of w)
         try
+          set seen to seen & " " & role of e
           if role of e is kind and (wanted is "" or name of e is wanted or description of e is wanted) then
             click e
             return
@@ -51,7 +54,7 @@ on run {kind, wanted}
         end try
       end repeat
     end repeat
-    error "no " & kind & " " & wanted
+    error "no " & kind & " " & wanted & " in" & seen
   end tell
 end run
 END
