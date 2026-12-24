@@ -7,7 +7,7 @@ namespace MetroTelegram
     {
         public const string AppName = "RetroTel";
 #if WINDOWS_UWP
-        public const string AppVersion = "0.6.5";
+        public const string AppVersion = "0.6.6";
         public const string DeviceModel = "Windows 10 device";
         public const string SystemVersion = "Windows 10";
 #else

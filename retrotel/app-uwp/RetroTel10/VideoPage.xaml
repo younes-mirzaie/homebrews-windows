@@ -13,7 +13,7 @@
     </Page.BottomAppBar>
     <Grid>
         <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="True" Stretch="Uniform" />
-        <StackPanel x:Name="Loading" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <StackPanel x:Name="LoadingPanel" VerticalAlignment="Center" HorizontalAlignment="Center">
             <ProgressBar x:Name="Progress" Width="200" Maximum="100" />
             <TextBlock x:Name="ProgressText" Margin="0,8,0,0" HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
                        Text="Downloading" />

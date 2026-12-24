@@ -26,7 +26,11 @@ namespace RetroTel
                     Content = new ScrollViewer
                     {
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                        Content = new TextBlock { Text = text ?? "", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
+                        Content = new TextBlock
+                        {
+                            Text = text ?? "", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true,
+                            FontFamily = (Windows.UI.Xaml.Media.FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"]
+                        },
                     },
                     PrimaryButtonText = ok,
                 };

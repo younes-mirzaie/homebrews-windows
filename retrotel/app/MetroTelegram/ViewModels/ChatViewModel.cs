@@ -254,6 +254,31 @@ namespace MetroTelegram.ViewModels
 
         public Visibility AuthorVisibility => (!IsOutgoing && !string.IsNullOrEmpty(AuthorName) && !IsService && !GroupAfterFirst) ? Visibility.Visible : Visibility.Collapsed;
 
+        // The sender's picture beside incoming messages in groups (on the last of a run from one person)
+        public long AuthorAccessHash { get; set; }
+        public long AuthorPhotoId { get; set; }
+        public string AuthorInitials { get; set; }
+        private BitmapImage _authorImage;
+        public BitmapImage AuthorImage
+        {
+            get { return _authorImage; }
+            set { _authorImage = value; OnPropertyChanged(); OnPropertyChanged(nameof(AuthorImageVisibility)); }
+        }
+        public Visibility AuthorImageVisibility => AuthorImage != null ? Visibility.Visible : Visibility.Collapsed;
+        private bool _avatarSlot, _showAvatar;
+        public bool AvatarSlot   // incoming in a group: keep the column so bubbles line up
+        {
+            get { return _avatarSlot; }
+            set { if (_avatarSlot == value) return; _avatarSlot = value; OnPropertyChanged(nameof(AvatarSlotVisibility)); }
+        }
+        public bool ShowAvatar
+        {
+            get { return _showAvatar; }
+            set { if (_showAvatar == value) return; _showAvatar = value; OnPropertyChanged(nameof(AvatarVisibility)); }
+        }
+        public Visibility AvatarSlotVisibility => AvatarSlot ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility AvatarVisibility => ShowAvatar ? Visibility.Visible : Visibility.Collapsed;
+
         // Album: messages sharing a grouped_id sit close together with one author line
         public long GroupedId { get; set; }
         private bool _groupAfterFirst, _groupBeforeLast;

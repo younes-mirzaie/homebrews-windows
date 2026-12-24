@@ -28,6 +28,7 @@ namespace RetroTel
     {
         readonly ChatViewModel _chat = new ChatViewModel();
         readonly DispatcherTimer _typingReset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        readonly DispatcherTimer _reactionsPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         string _subtitle = "";
         DateTime _lastTypingSent = DateTime.MinValue;
         MessageItemViewModel _replyTo;
@@ -40,6 +41,7 @@ namespace RetroTel
             InitializeComponent();
             MessagesList.ItemsSource = _chat.Messages;
             _typingReset.Tick += (s, e) => { _typingReset.Stop(); SubtitleText.Text = _subtitle; };
+            _reactionsPoll.Tick += async (s, e) => await RefreshReactionsAsync();
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -53,6 +55,7 @@ namespace RetroTel
             TgSession.PollChanged += OnPoll;
             TgSession.MessagesDeleted += OnDeleted;
 
+            _reactionsPoll.Start();
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
             var args = e.Parameter as ChatArgs;
             if (args == null) return;
@@ -61,6 +64,7 @@ namespace RetroTel
             _chat.PeerType = args.PeerType;
             _chat.Title = args.Title ?? "Chat";
             TitleText.Text = _chat.Title;
+            HeaderInitials.Text = TgApi.Initials(_chat.Title);
             _subtitle = args.PeerType == 3 ? "Channel" : args.PeerType == 2 ? "Group" : "";
             SubtitleText.Text = _subtitle;
 
@@ -68,6 +72,8 @@ namespace RetroTel
             if (row != null) row.UnreadCount = 0;
             _draftAtOpen = row != null ? row.Draft : null;
             if (!string.IsNullOrEmpty(_draftAtOpen)) ComposeBox.Text = _draftAtOpen;
+            if (row != null && row.AvatarImage != null) { HeaderImage.ImageSource = row.AvatarImage; HeaderPicture.Visibility = Visibility.Visible; }
+            _isGroup = row != null ? !row.IsChannel && args.PeerType != 1 : args.PeerType == 2;
 
             await LoadHistoryAsync();
         }
@@ -84,6 +90,7 @@ namespace RetroTel
             Voice.Cancel();
             TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
+            _reactionsPoll.Stop();
             SaveDraft();
             base.OnNavigatedFrom(e);
         }
@@ -212,9 +219,10 @@ namespace RetroTel
             {
                 var m = _chat.Messages.FirstOrDefault(x => x.Id == e.Message.Id);
                 if (m == null) return;
-                m.Entities = e.Message.Entities;
-                m.Text = e.Message.Text;
-                m.IsEdited = true;
+                if (m.Text != e.Message.Text) { m.Entities = e.Message.Entities; m.Text = e.Message.Text; }
+                m.IsEdited = e.Message.IsEdited;
+                m.MyReaction = e.Message.MyReaction;
+                m.ReactionsText = e.Message.ReactionsText;
             });
         }
 
@@ -244,7 +252,7 @@ namespace RetroTel
                 var e = emoji;
                 var b = new Button
                 {
-                    Content = new TextBlock { Text = e, FontSize = 24 },
+                    Content = new TextBlock { Text = e, FontSize = 24, FontFamily = (Windows.UI.Xaml.Media.FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"] },
                     Width = 48, Height = 48, Padding = new Thickness(0), Background = null, BorderThickness = new Thickness(0)
                 };
                 if (msg.MyReaction == e) b.Background = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["SystemControlHighlightListAccentLowBrush"];
@@ -262,8 +270,27 @@ namespace RetroTel
                 await TgSession.EnsureConnectedAsync();
                 var reactions = await Messages.SendReactionAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, emoji);
                 if (reactions != null) TgApi.ApplyReactions(reactions, msg);
+                else await RefreshReactionsAsync();
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't send the reaction.", ex); }
+        }
+
+        // Telegram pushes reaction changes only in some cases, so the open chat asks for the recent messages' reactions
+        async Task RefreshReactionsAsync()
+        {
+            if (_busy || TgSession.RpcEngine == null) return;
+            var recent = _chat.Messages.Where(m => m.Id > 0 && !m.IsService).Skip(Math.Max(0, _chat.Messages.Count - 40)).ToList();
+            if (recent.Count == 0) return;
+            try
+            {
+                var map = await Messages.GetReactionsAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, recent.Select(m => (int)m.Id).ToList());
+                foreach (var m in recent)
+                {
+                    TlObject r;
+                    if (map.TryGetValue((int)m.Id, out r)) TgApi.ApplyReactions(r, m);
+                }
+            }
+            catch { /* try again on the next tick */ }
         }
 
         void Reactions_Tapped(object sender, TappedRoutedEventArgs e)
@@ -452,16 +479,64 @@ namespace RetroTel
             finally { SetBusy(false); }
         }
 
-        /// <summary>Marks neighbors that share an album so they sit together.</summary>
+        bool _isGroup;
+
+        /// <summary>Marks neighbors that share an album so they sit together, and where group senders' pictures go.</summary>
         void RegroupAlbums()
         {
             var list = _chat.Messages;
             for (int i = 0; i < list.Count; i++)
             {
-                long g = list[i].GroupedId;
-                list[i].GroupAfterFirst = g != 0 && i > 0 && list[i - 1].GroupedId == g;
-                list[i].GroupBeforeLast = g != 0 && i + 1 < list.Count && list[i + 1].GroupedId == g;
+                var m = list[i];
+                long g = m.GroupedId;
+                m.GroupAfterFirst = g != 0 && i > 0 && list[i - 1].GroupedId == g;
+                m.GroupBeforeLast = g != 0 && i + 1 < list.Count && list[i + 1].GroupedId == g;
+                var next = i + 1 < list.Count ? list[i + 1] : null;
+                m.AvatarSlot = _isGroup && !m.IsOutgoing && !m.IsService && m.FromId > 0;
+                m.ShowAvatar = m.AvatarSlot && (next == null || next.FromId != m.FromId || next.IsService || next.IsOutgoing);
             }
+            var u = LoadAuthorPicturesAsync();
+        }
+
+        async Task LoadAuthorPicturesAsync()
+        {
+            var media = new MediaService(TgSession.RpcEngine);
+            foreach (var who in _chat.Messages.Where(m => m.ShowAvatar && m.AuthorImage == null && m.AuthorPhotoId != 0)
+                                              .GroupBy(m => m.FromId).ToList())
+            {
+                var first = who.First();
+                try
+                {
+                    byte[] bytes = await media.LoadAvatarBytesAsync(first.FromId, first.AuthorAccessHash, 1, first.AuthorPhotoId);
+                    var image = await Ui.ImageAsync(bytes, 64);
+                    if (image == null) continue;
+                    foreach (var m in _chat.Messages.Where(x => x.FromId == first.FromId)) m.AuthorImage = image;
+                }
+                catch { /* initials stay */ }
+            }
+        }
+
+        // ---------------- profiles ----------------
+
+        void Title_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            if (_chat.PeerId == TgApi.SelfId) return;   // Saved Messages
+            Frame.Navigate(typeof(ProfilePage), new ProfileArgs
+            {
+                Id = _chat.PeerId, AccessHash = _chat.AccessHash, PeerType = _chat.PeerType, Title = _chat.Title,
+                Picture = HeaderPicture.Visibility == Visibility.Visible ? HeaderImage.ImageSource as Windows.UI.Xaml.Media.Imaging.BitmapImage : null
+            });
+        }
+
+        void Avatar_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null || msg.FromId <= 0) return;
+            e.Handled = true;
+            Frame.Navigate(typeof(ProfilePage), new ProfileArgs
+            {
+                Id = msg.FromId, AccessHash = msg.AuthorAccessHash, PeerType = 1, Title = msg.AuthorName, Picture = msg.AuthorImage, CanMessage = true
+            });
         }
 
         async void SendPhoto()
@@ -587,6 +662,7 @@ namespace RetroTel
                         Title = "About this ad",
                         Content = new TextBlock
                         {
+                            FontFamily = (Windows.UI.Xaml.Media.FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"],
                             TextWrapping = TextWrapping.Wrap,
                             Text = "Telegram shows sponsored messages in large public channels. Telegram says they're picked by the channel's topic, not by your personal data." +
                                    (string.IsNullOrEmpty(msg.SponsorInfo) ? "" : "\n\n" + msg.SponsorInfo)

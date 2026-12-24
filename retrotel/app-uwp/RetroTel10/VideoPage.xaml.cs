@@ -68,7 +68,7 @@ namespace RetroTel
                 SaveButton.IsEnabled = true;
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't load the video.", ex); }
-            finally { Loading.Visibility = Visibility.Collapsed; }
+            finally { LoadingPanel.Visibility = Visibility.Collapsed; }
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)

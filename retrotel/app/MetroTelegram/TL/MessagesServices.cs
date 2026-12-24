@@ -153,10 +153,39 @@ namespace MetroTelegram.TL
                 : new List<object> { Tl.New("reactionEmoji", "emoticon", emoticon) };
             if (!string.IsNullOrEmpty(emoticon)) call["add_to_recent"] = true;
             var result = await _rpcEngine.CallObjAsync(call);
-            if (result == null) return null;
-            foreach (var u in result.Objs("updates"))
-                if (u.Is("updateMessageReactions") && u.Int("msg_id") == messageId) return u.Obj("reactions");
-            return null;
+            TlObject found;
+            return ReactionsIn(result).TryGetValue(messageId, out found) ? found : null;
+        }
+
+        /// <summary>Current reactions of these messages. Telegram doesn't push every change, so open chats ask now and then.</summary>
+        public async Task<Dictionary<int, TlObject>> GetReactionsAsync(long peerId, long accessHash, int peerType, List<int> ids)
+        {
+            if (ids == null || ids.Count == 0) return new Dictionary<int, TlObject>();
+            var list = new List<object>();
+            foreach (int id in ids) list.Add(id);
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getMessagesReactions",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "id", list));
+            return ReactionsIn(result);
+        }
+
+        /// <summary>Message id to reactions, from reaction updates and edited messages in an Updates answer.</summary>
+        public static Dictionary<int, TlObject> ReactionsIn(TlObject updates)
+        {
+            var map = new Dictionary<int, TlObject>();
+            if (updates == null) return map;
+            var list = new List<TlObject>(updates.Objs("updates"));
+            var single = updates.Obj("update");
+            if (single != null) list.Add(single);
+            foreach (var u in list)
+            {
+                if (u.Is("updateMessageReactions")) map[u.Int("msg_id")] = u.Obj("reactions") ?? Tl.New("messageReactions", "results", new List<object>());
+                else if (u.Is("updateEditMessage") || u.Is("updateEditChannelMessage"))
+                {
+                    var m = u.Obj("message");
+                    if (m != null) map[m.Int("id")] = m.Obj("reactions") ?? Tl.New("messageReactions", "results", new List<object>());
+                }
+            }
+            return map;
         }
 
         /// <summary>Votes in a poll (no options takes the vote back). Returns the poll's new results, or null.</summary>

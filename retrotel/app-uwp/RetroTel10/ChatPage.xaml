@@ -32,10 +32,20 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
-            <StackPanel Margin="12,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Margin="12,0" VerticalAlignment="Center" Tapped="Title_Tapped" Background="Transparent">
+                <Grid Width="32" Height="32" Margin="0,0,12,0">
+                    <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                    <TextBlock x:Name="HeaderInitials" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Ellipse x:Name="HeaderPicture" Visibility="Collapsed">
+                        <Ellipse.Fill><ImageBrush x:Name="HeaderImage" Stretch="UniformToFill" /></Ellipse.Fill>
+                    </Ellipse>
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="TitleText" Style="{StaticResource BaseTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="SubtitleText" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
                            Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                </StackPanel>
             </StackPanel>
             <Button x:Name="MoreButton" Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center"
                     Click="More_Click" ToolTipService.ToolTip="More">
@@ -67,10 +77,26 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Grid HorizontalAlignment="{Binding BubbleAlignment}" Margin="{Binding BubbleMargin}"
+                    <Grid HorizontalAlignment="{Binding BubbleAlignment}" Margin="{Binding BubbleMargin}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- the sender's picture in groups; tap it for their profile -->
+                    <Grid Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Bottom" Visibility="{Binding AvatarSlotVisibility}">
+                        <Grid Visibility="{Binding AvatarVisibility}" Tapped="Avatar_Tapped" Background="Transparent">
+                            <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                            <TextBlock Text="{Binding AuthorInitials}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse Visibility="{Binding AuthorImageVisibility}">
+                                <Ellipse.Fill><ImageBrush ImageSource="{Binding AuthorImage}" Stretch="UniformToFill" /></Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                    </Grid>
+                    <Grid Grid.Column="1"
                           Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped">
                         <StackPanel>
-                            <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}"
+                            <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}" Tapped="Avatar_Tapped"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
                                        Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
                             <Border Visibility="{Binding ReplyVisibility}" BorderThickness="2,0,0,0" Padding="8,0,0,0" Margin="0,2,0,4"
@@ -180,6 +206,7 @@
                                            Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
                             </StackPanel>
                         </StackPanel>
+                    </Grid>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

@@ -367,7 +367,13 @@ namespace MetroTelegram.TL
             if (!vm.IsOutgoing && vm.FromId != 0 && peers != null)
             {
                 var author = Find(peers, vm.FromId);
-                if (author != null) vm.AuthorName = author.Title;
+                if (author != null)
+                {
+                    vm.AuthorName = author.Title;
+                    vm.AuthorAccessHash = author.AccessHash;
+                    vm.AuthorPhotoId = author.PhotoId;
+                    vm.AuthorInitials = author.Initials;
+                }
             }
             else if (!vm.IsOutgoing && vm.FromId == 0 && m.Has("post_author"))
             {

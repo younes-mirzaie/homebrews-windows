@@ -17,6 +17,8 @@ namespace MetroTelegram.TL
         public string Status { get; set; }
         public string Initials { get; set; }
         public int ParticipantsCount { get; set; }
+        public long PhotoId { get; set; }
+        public bool IsBot { get; set; }
         public List<ContactItemViewModel> Members { get; set; }
 
         public FullProfileResult()
@@ -75,6 +77,9 @@ namespace MetroTelegram.TL
                     p.Username = u.Str("username");
                     p.Phone = u.Has("phone") ? "+" + u.Str("phone") : "";
                     p.Status = u.Flag("bot") ? "bot" : ContactsService.StatusText(u.Obj("status"), "last seen recently");
+                    p.IsBot = u.Flag("bot");
+                    var photo = u.Obj("photo");
+                    if (photo != null) p.PhotoId = photo.Long("photo_id");
                 }
                 return p;
             }
@@ -86,6 +91,8 @@ namespace MetroTelegram.TL
                 broadcast = c.Is("channel") && c.Flag("broadcast");
                 p.Username = c.Str("username");
                 if (c.Has("participants_count")) p.ParticipantsCount = c.Int("participants_count");
+                var photo = c.Obj("photo");
+                if (photo != null) p.PhotoId = photo.Long("photo_id");
             }
             if (full != null && full.Has("participants_count")) p.ParticipantsCount = full.Int("participants_count");
 
