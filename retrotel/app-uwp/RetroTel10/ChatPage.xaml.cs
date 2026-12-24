@@ -91,6 +91,7 @@ namespace RetroTel
             TgSession.ReactionsChanged -= OnReactions;
             TgSession.PollChanged -= OnPoll;
             StopVoice();
+            foreach (var p in _players) p.Stop();
             Voice.Cancel();
             TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
@@ -158,6 +159,7 @@ namespace RetroTel
         {
             if (m.IsSticker)
             {
+                if (m.DocumentMime == "application/x-tgsticker") { var a = LoadAnimatedStickerAsync(media, m); }
                 try
                 {
                     byte[] webp = m.DocumentThumb != null
@@ -167,7 +169,7 @@ namespace RetroTel
                     if (png == null) throw new InvalidOperationException("not a picture");
                     await OnUi(async () => m.PhotoImage = await Ui.ImageAsync(png, 320));
                 }
-                catch { await OnUi(() => { if (string.IsNullOrEmpty(m.Text)) m.Text = m.StickerFallback; }); }
+                catch { await OnUi(() => { if (string.IsNullOrEmpty(m.Text) && m.StickerFrame == null && m.DocumentMime != "application/x-tgsticker") m.Text = m.StickerFallback; }); }
                 return;
             }
             if (m.IsGif && m.DocumentId > 1) { var g = LoadGifAsync(media, m); }
@@ -179,6 +181,31 @@ namespace RetroTel
                 await OnUi(async () => m.PhotoImage = await Ui.ImageAsync(bytes, 560));
             }
             catch { /* the bubble keeps its text */ }
+        }
+
+        readonly List<StickerPlayer> _players = new List<StickerPlayer>();
+
+        // animated stickers play once when they arrive; tap one to play it again
+        async Task LoadAnimatedStickerAsync(MediaService media, MessageItemViewModel m)
+        {
+            try
+            {
+                byte[] tgs = await media.LoadStickerAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference);
+                var anim = await Task.Run(() => Lottie.Load(tgs));
+                if (anim == null) throw new InvalidOperationException("not an animation");
+                await OnUi(() =>
+                {
+                    var player = new StickerPlayer(anim, 160);
+                    _players.Add(player);
+                    m.StickerPlayer = player;
+                    m.StickerFrame = player.Source;
+                    player.Play();
+                });
+            }
+            catch
+            {
+                await OnUi(() => { if (m.PhotoImage == null && string.IsNullOrEmpty(m.Text)) m.Text = m.StickerFallback; });
+            }
         }
 
         // GIFs are small MP4s: keep a copy in the cache and let the chat play it
@@ -1344,6 +1371,8 @@ namespace RetroTel
         void Photo_Tapped(object sender, TappedRoutedEventArgs e)
         {
             var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            var player = msg != null ? msg.StickerPlayer as StickerPlayer : null;
+            if (player != null) { e.Handled = true; player.Play(); return; }
             if (msg != null && msg.IsVideo && msg.DocumentId > 1)
             {
                 e.Handled = true;

@@ -111,6 +111,8 @@
     <Compile Include="Core10\CrashLog.cs" />
     <Compile Include="Core10\Formatted.cs" />
     <Compile Include="Core10\Qr.cs" />
+    <Compile Include="Core10\Lottie.cs" />
+    <Compile Include="Core10\StickerPlayer.cs" />
     <Compile Include="Core10\Voice.cs" />
     <Compile Include="Core10\WebP.cs" />
     <Compile Include="Core10\IsolatedStorageSettings.cs" />

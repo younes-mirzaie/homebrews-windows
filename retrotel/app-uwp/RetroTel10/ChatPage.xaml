@@ -111,6 +111,7 @@
                             <Grid Visibility="{Binding PhotoVisibility}" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" Background="Transparent">
                                 <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="Uniform"
                                        Visibility="{Binding StillVisibility}" />
+                                <Image Source="{Binding StickerFrame}" Visibility="{Binding StickerFrameVisibility}" Width="160" Height="160" />
                                 <!-- GIFs play on their own, silently, on a loop -->
                                 <MediaElement Source="{Binding GifUri}" Visibility="{Binding GifVisibility}" AutoPlay="True" IsLooping="True" IsMuted="True"
                                               AreTransportControlsEnabled="False" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}"

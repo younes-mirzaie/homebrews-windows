@@ -180,7 +180,17 @@ namespace MetroTelegram.ViewModels
             set { _gifUri = value; OnPropertyChanged(); OnPropertyChanged(nameof(GifVisibility)); OnPropertyChanged(nameof(PhotoVisibility)); OnPropertyChanged(nameof(VideoBadgeVisibility)); OnPropertyChanged(nameof(StillVisibility)); }
         }
         public Visibility GifVisibility => GifUri != null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility StillVisibility => GifUri == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility StillVisibility => GifUri == null && StickerFrame == null ? Visibility.Visible : Visibility.Collapsed;
+
+        // an animated sticker's moving picture, and the player behind it (front-end object)
+        private ImageSource _stickerFrame;
+        public ImageSource StickerFrame
+        {
+            get { return _stickerFrame; }
+            set { _stickerFrame = value; OnPropertyChanged(); OnPropertyChanged(nameof(StillVisibility)); OnPropertyChanged(nameof(StickerFrameVisibility)); OnPropertyChanged(nameof(HasPhoto)); OnPropertyChanged(nameof(PhotoVisibility)); }
+        }
+        public Visibility StickerFrameVisibility => StickerFrame != null ? Visibility.Visible : Visibility.Collapsed;
+        public object StickerPlayer { get; set; }
         public string VideoBadge => IsGif ? "GIF" : (VideoSeconds / 60) + ":" + (VideoSeconds % 60).ToString("00");
         public Visibility VideoBadgeVisibility => IsVideo && PhotoImage != null && GifUri == null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -209,7 +219,7 @@ namespace MetroTelegram.ViewModels
         // a disappearing photo or video: the media to open (null once it's gone), and how long it shows
         public MessageItemViewModel SecretMedia { get; set; }
         public int SecretTtl { get; set; }
-        public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifUri != null;
+        public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifUri != null || StickerFrame != null;
         public Visibility PhotoVisibility => HasPhoto ? Visibility.Visible : Visibility.Collapsed;
 
         private BitmapImage _photoImage;
