@@ -1,0 +1,212 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import SwiftUI
+
+@main
+struct RawPhotosSync: App {
+    @NSApplicationDelegateAdaptor(Delegate.self) var delegate
+    @StateObject var core = Core()
+
+    var body: some Scene {
+        Window("Rawzy", id: "main") {
+            Content(core: core)
+        }
+        .windowResizability(.contentSize)
+        Settings {
+            Options(core: core)
+        }
+        MenuBarExtra("Rawzy", systemImage: "photo.on.rectangle.angled",
+                     isInserted: Binding(get: { core.page.background }, set: { _ in })) {
+            MenuItems(core: core)
+        }
+    }
+}
+
+/// In the background, Rawzy is only in the menu bar: it leaves the Dock with its last window.
+final class Delegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ note: Notification) {
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async {
+                if Core.inBackground && !Delegate.hasWindow { NSApp.setActivationPolicy(.accessory) }
+            }
+        }
+        guard Core.startedHidden else { return }
+        for window in NSApp.windows where window.styleMask.contains(.titled) { window.close() }
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    static var hasWindow: Bool {
+        NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !Core.inBackground }
+
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        app.setActivationPolicy(.regular)
+        return true
+    }
+}
+
+struct MenuItems: View {
+    @ObservedObject var core: Core
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Text(core.page.title)
+        if !core.page.button.isEmpty && core.page.ask.isEmpty && !core.page.pick {
+            Button(core.page.button) { core.reply("") }
+        }
+        Divider()
+        Button("Open Rawzy") {
+            NSApp.setActivationPolicy(.regular)
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        Button("Quit Rawzy") { NSApp.terminate(nil) }
+    }
+}
+
+struct Content: View {
+    @ObservedObject var core: Core
+    @State private var answer = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        let page = core.page
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(page.title).font(.title2.weight(.semibold))
+                if !page.detail.isEmpty {
+                    Text(page.detail).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if page.busy {
+                ProgressView().progressViewStyle(.linear)
+            } else if page.progress >= 0 {
+                ProgressView(value: min(page.progress, 1))
+            }
+            HStack(alignment: .top, spacing: 20) {
+                if let code = page.qr.flatMap(NSImage.init(data:)) {
+                    Image(nsImage: code).resizable().interpolation(.none)
+                        .frame(width: 176, height: 176)
+                        .background(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .accessibilityLabel("QR code for the phone")
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    if !page.ask.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(page.ask)
+                            TextField(page.ask, text: $answer, prompt: Text(page.hint))
+                                .textFieldStyle(.roundedBorder)
+                                .labelsHidden()
+                                .frame(maxWidth: 280)
+                                .focused($typing)
+                            if !page.error.isEmpty {
+                                Text(page.error).font(.callout).foregroundStyle(.red)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    if !page.button.isEmpty {
+                        Button(page.button) {
+                            if page.pick { core.chooseFolder() } else { core.reply(page.ask.isEmpty ? "" : answer) }
+                        }
+                        .keyboardShortcut(.defaultAction)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            HStack {
+                if !page.folder.isEmpty {
+                    Text("Photos go to \(FileManager.default.displayName(atPath: page.folder))")
+                        .lineLimit(1).truncationMode(.middle).help(page.folder)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                SettingsButton()
+            }
+        }
+        .padding(20)
+        .frame(width: 460, height: 380, alignment: .topLeading)
+        .onChange(of: page.ask) { _ in
+            answer = ""
+            typing = page.digits
+        }
+    }
+}
+
+struct SettingsButton: View {
+    var body: some View {
+        Group {
+            if #available(macOS 14, *) {
+                SettingsLink { label }
+            } else {
+                Button { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) } label: { label }
+            }
+        }
+        .buttonStyle(.borderless).help("Settings")
+    }
+
+    private var label: some View { Label("Settings", systemImage: "gearshape").labelStyle(.iconOnly) }
+}
+
+struct Options: View {
+    @ObservedObject var core: Core
+    @State private var unlinking = false
+
+    var body: some View {
+        let page = core.page
+        Form {
+            Section {
+                row("Photo folder", page.folder.isEmpty ? "Not chosen yet" : page.folder) {
+                    Button("Change…") { core.chooseFolder() }.accessibilityLabel("Change the photo folder")
+                }
+                row("Linked phone", page.phone.isEmpty ? "None" : "Last found at \(page.phone)") {
+                    if !page.phone.isEmpty { Button("Unlink…") { unlinking = true } }
+                }
+                Toggle(isOn: Binding(get: { page.updates }, set: { core.setUpdates($0) })) {
+                    Text("Update automatically")
+                    Text("Gets new versions from GitHub when the app opens.")
+                }
+                Toggle(isOn: Binding(get: { page.background }, set: { core.setBackground($0) })) {
+                    Text("Sync in the background")
+                    Text("Starts when you log in and stays in the menu bar. Turn it on in Rawzy on the phone too.")
+                    if core.loginRefused {
+                        Text("macOS didn't let Rawzy open at login. Add it in System Settings, General, Login Items.")
+                    }
+                }
+            } footer: {
+                HStack {
+                    Text(page.version.isEmpty ? "" : "Version \(page.version)")
+                    Link("Open source, Mozilla Public License 2.0",
+                         destination: URL(string: "https://github.com/younes-mirzaie/homebrews-windows/tree/main/raw-photos")!)
+                    Spacer()
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+        .confirmationDialog("Unlink this phone?", isPresented: $unlinking) {
+            Button("Unlink phone", role: .destructive) { core.unlink() }
+        } message: {
+            Text("This Mac stops syncing until you link a phone again. Your copied photos stay. It stays in the phone's list until you unlink it there too.")
+        }
+    }
+
+    /// Like LabeledContent, which would have VoiceOver call the button by the row's name.
+    private func row(_ name: String, _ value: String, @ViewBuilder button: () -> some View) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                Text(value).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            button()
+        }
+    }
+}

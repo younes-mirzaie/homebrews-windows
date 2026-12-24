@@ -1,0 +1,6 @@
+RawPhotos/bin/
+RawPhotos/obj/
+RawPhotos/AppPackages/
+RawPhotos/BundleArtifacts/
+*.user
+.vs/

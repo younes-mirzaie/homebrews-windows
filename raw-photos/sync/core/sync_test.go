@@ -1,0 +1,206 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+)
+
+func fakePhone(t *testing.T, short bool) *phone {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if short {
+			w.Header().Set("Content-Length", "10")
+		}
+		fmt.Fprint(w, "12345")
+	}))
+	t.Cleanup(s.Close)
+	return &phone{base: s.URL}
+}
+
+func names(t *testing.T, dir string) (l []string) {
+	e, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range e {
+		l = append(l, f.Name())
+	}
+	return
+}
+
+func TestAddsOnlyWhatIsMissing(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.dng"), []byte("edited here"), 0o644)
+	l := []photo{{ID: "1", Name: "a.dng", Size: 5}, {ID: "2", Name: "b.dng", Size: 5, Date: 1700000000000}, {ID: "3", Name: "../c.dng", Size: 5}}
+	if n, err := syncTo(dir, fakePhone(t, false), l, func(progress) {}); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.dng")); string(b) != "edited here" {
+		t.Fatal("replaced a file that was there")
+	}
+	if n := names(t, dir); len(n) != 2 || n[1] != "b.dng" {
+		t.Fatal(n)
+	}
+	if n := names(t, filepath.Dir(dir)); len(n) != 1 {
+		t.Fatal("wrote outside the folder", n)
+	}
+	if s, _ := os.Stat(filepath.Join(dir, "b.dng")); !s.ModTime().Equal(time.UnixMilli(1700000000000)) {
+		t.Fatal("wrong date")
+	}
+}
+
+func TestBrokenCopyLeavesNothing(t *testing.T) {
+	for _, short := range []bool{true, false} {
+		dir := t.TempDir()
+		size := int64(10)
+		if _, err := syncTo(dir, fakePhone(t, short), []photo{{ID: "1", Name: "a.dng", Size: size}}, func(progress) {}); !errors.Is(err, errStopped) {
+			t.Fatal(err)
+		}
+		if n := names(t, dir); len(n) != 0 {
+			t.Fatal(n)
+		}
+	}
+}
+
+func TestSilentPhone(t *testing.T) {
+	defer func(d time.Duration) { stall = d }(stall)
+	stall = 100 * time.Millisecond
+	quit := make(chan bool)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "10")
+		fmt.Fprint(w, "123")
+		w.(http.Flusher).Flush()
+		<-quit
+	}))
+	defer s.Close()
+	defer close(quit)
+	if _, err := syncTo(t.TempDir(), &phone{base: s.URL}, []photo{{ID: "1", Name: "a.dng", Size: 10}}, func(progress) {}); !errors.Is(err, errStopped) {
+		t.Fatal(err)
+	}
+}
+
+// helloPhone answers like the phone does for one paired token.
+func helloPhone(t *testing.T, address, token string) (sawToken *bool) {
+	l, err := net.Listen("tcp", address)
+	if err != nil {
+		t.Skip("this system has no ", address)
+	}
+	sawToken = new(bool)
+	s := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*sawToken = *sawToken || r.Header.Get("Cookie") != ""
+		key := sha256.Sum256([]byte(token))
+		who := sha256.Sum256(key[:])
+		proof := ""
+		if r.URL.Query().Get("who") == hex.EncodeToString(who[:8]) {
+			m := hmac.New(sha256.New, key[:])
+			m.Write([]byte(r.URL.Query().Get("nonce")))
+			proof = hex.EncodeToString(m.Sum(nil))
+		}
+		fmt.Fprintf(w, `{"app":"Raw Photos","proof":%q}`, proof)
+	})}
+	go s.Serve(l)
+	t.Cleanup(func() { s.Close() })
+	return
+}
+
+func TestScanFindsThePairedPhone(t *testing.T) {
+	_, port, _ := net.SplitHostPort(freeAddress(t))
+	other := helloPhone(t, "127.0.0.21:"+port, "someone else's")
+	helloPhone(t, "127.0.0.22:"+port, "mine")
+	hosts := []string{"127.0.0.20", "127.0.0.21", "127.0.0.22"}
+	var known []string
+	for _, p := range scan(hosts, port, "mine", time.Second) {
+		if p.known {
+			known = append(known, p.base)
+		}
+	}
+	if len(known) != 1 || known[0] != "http://127.0.0.22:"+port {
+		t.Fatal(known)
+	}
+	for _, p := range scan(hosts, port, "", time.Second) {
+		if p.known {
+			t.Fatal("known without a token")
+		}
+	}
+	if *other {
+		t.Fatal("sent the token to another phone")
+	}
+}
+
+func freeAddress(t *testing.T) string {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().String()
+}
+
+func TestAround(t *testing.T) {
+	for in, want := range map[string]int{"192.168.1.20/24": 253, "192.168.4.1/22": 1021, "10.1.2.3/8": 253, "172.20.10.2/28": 13, "10.0.0.1/32": 0} {
+		ip, n, _ := net.ParseCIDR(in)
+		n.IP = ip
+		if got := around(n); len(got) != want {
+			t.Errorf("%s: %d", in, len(got))
+		}
+	}
+}
+
+func TestAddresses(t *testing.T) {
+	for in, want := range map[string]string{
+		"192.168.1.20": "http://192.168.1.20:8096", " 192.168.1.20:9000 ": "http://192.168.1.20:9000",
+		"http://192.168.1.20:8096/": "http://192.168.1.20:8096", "": "", "hello there": "",
+	} {
+		if got, _ := baseURL(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
+func TestClosingMidCopy(t *testing.T) {
+	defer func() { closing, stopCopying = context.WithCancel(context.Background()) }()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(make([]byte, 1000))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer s.Close()
+	dir := t.TempDir()
+	_, err := syncTo(dir, &phone{base: s.URL}, []photo{{ID: "1", Name: "a.dng", Size: 2000}}, func(progress) { stopCopying() })
+	if err == nil || len(names(t, dir)) != 0 {
+		t.Fatal(err, names(t, dir))
+	}
+}
+
+func TestPhotoFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("LocalAppData", home)
+	installed := filepath.Join(home, "Applications", "Rawzy.app")
+	if runtime.GOOS == "windows" {
+		installed = filepath.Join(home, "Programs", "Sync", "Rawzy.exe")
+	}
+	if f := photoFolder(installed, &config{}); f != "" {
+		t.Fatal("photos among the apps", f)
+	}
+	if f := photoFolder(installed, &config{Folder: "chosen"}); f != "chosen" {
+		t.Fatal(f)
+	}
+	if f := photoFolder(filepath.Join(home, "Photos", "x"), &config{}); f != filepath.Join(home, "Photos") {
+		t.Fatal(f)
+	}
+}

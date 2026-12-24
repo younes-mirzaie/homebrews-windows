@@ -1,0 +1,14 @@
+<!-- Runs the shared core on any computer with the .NET SDK: dotnet run (checks), dotnet run serve (see Program.cs) -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <Compile Include="Program.cs" />
+    <Compile Include="..\*.cs" />
+  </ItemGroup>
+</Project>

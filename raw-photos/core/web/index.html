@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+     If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rawzy</title>
+<style>
+:root { color-scheme:light dark; --bg:#fff; --fg:#000; --sub:rgba(0,0,0,.6); --low:rgba(0,0,0,.2); --mid:rgba(0,0,0,.4); --tile:#e6e6e6; --acc:#0078d7; --err:#c50500; --gutter:12px; }
+@media (prefers-color-scheme:dark) { :root { --bg:#000; --fg:#fff; --sub:rgba(255,255,255,.6); --low:rgba(255,255,255,.2); --mid:rgba(255,255,255,.4); --tile:#1f1f1f; --err:#ff6b60; } }
+@media (min-width:641px) { :root { --gutter:24px; } }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--fg); font:400 15px/20px "Segoe UI",Selawik,system-ui,sans-serif; }
+header { position:sticky; top:0; z-index:1; background:var(--bg); padding:12px var(--gutter); }
+.top { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:32px; }
+h1 { font-size:24px; line-height:28px; font-weight:350; margin:0 auto 0 0; }
+button { min-height:32px; padding:4px 12px 5px; border:2px solid transparent; background:var(--low); color:var(--fg); font:inherit; cursor:pointer; }
+button:hover { border-color:var(--mid); }
+button:active { background:var(--mid); }
+button.accent { background:var(--acc); color:#fff; }
+button:disabled { opacity:.4; cursor:default; border-color:transparent; }
+:focus-visible { outline:2px solid var(--fg); outline-offset:1px; }
+#status { color:var(--sub); margin-top:8px; min-height:20px; overflow-wrap:anywhere; }
+#status.err { color:var(--err); }
+main { padding:4px var(--gutter) 48px; }
+#grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:4px; }
+@media (max-width:640px) { #grid { grid-template-columns:repeat(3,1fr); } .size { display:none; } }
+.photo { position:relative; aspect-ratio:1; background:var(--tile); color:var(--fg); text-decoration:none; overflow:hidden; display:block; }
+.photo img { width:100%; height:100%; object-fit:cover; display:block; }
+.photo img.none { visibility:hidden; }
+.cap { position:absolute; left:0; right:0; bottom:0; padding:4px 8px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; line-height:16px; }
+.cap div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mark { position:absolute; top:4px; right:4px; width:24px; height:24px; background:var(--acc); display:none; }
+.mark svg { display:block; width:24px; height:24px; }
+.photo.have .mark { display:block; }
+form { max-width:320px; } form input { width:100%; min-height:40px; margin:4px 0 12px; padding:4px 10px; border:2px solid var(--mid); background:transparent; color:inherit; font:inherit; font-size:20px; letter-spacing:.2em; }
+form input:focus { border-color:var(--acc); outline:0; }
+.note { margin-top:24px; color:var(--sub); } a { color:var(--acc); }
+@media (prefers-color-scheme:dark) { a { color:#429ce3; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Rawzy</h1>
+    <button id="all" class="accent" hidden>Download new</button>
+  </div>
+  <div id="status" role="status"></div>
+</header>
+<main>
+  <form id="pair" hidden>
+    <label for="code">Code shown on the phone, under Web access</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    <button class="accent">Connect</button>
+  </form>
+  <div id="grid"></div>
+  <p class="note">To sync every raw photo to a folder with one double-click, use <a href="https://github.com/younes-mirzaie/homebrews-windows/tree/main/raw-photos/sync">the sync app for Windows and Mac</a>.</p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let photos = [];
+const tiles = new Map();
+
+function status(text, err) { $("status").textContent = text; $("status").className = err ? "err" : ""; }
+function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB"; }
+function count(n) { return n === 1 ? "1 raw photo" : n + " raw photos"; }
+
+// ---- talking to the phone ----
+async function ask(url, options) {
+  let r;
+  try { r = await fetch(url, options); }
+  catch (e) { throw new Error("Can't reach the phone. Check that Rawzy is open there and both are on the same Wi-Fi."); }
+  if (r.status === 401) { const e = new Error(""); e.pair = true; throw e; }
+  if (!r.ok) throw new Error(await r.text() || "The phone couldn't answer. Try again.");
+  return r;
+}
+
+function askForCode() {
+  $("grid").replaceChildren(); tiles.clear();
+  $("all").hidden = true;
+  $("pair").hidden = false; $("code").focus();
+  status("");
+}
+$("pair").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await ask("/api/pair", { method: "POST", body: $("code").value });
+    $("pair").hidden = true; $("code").value = "";
+    await start();
+  } catch (x) { status(x.message, true); $("code").select(); }
+};
+
+// ---- grid ----
+function draw() {
+  const g = $("grid"); g.replaceChildren(); tiles.clear();
+  for (const p of photos) {
+    const a = document.createElement("a");
+    a.className = "photo"; a.href = "/raw/" + p.id; a.download = p.name; a.title = "Download " + p.name;
+    const i = document.createElement("img"); i.loading = "lazy"; i.alt = ""; i.src = "/thumb/" + p.id; i.onerror = () => i.className = "none";
+    const c = document.createElement("div"); c.className = "cap";
+    const n = document.createElement("div"); n.textContent = p.name;
+    const s = document.createElement("div"); s.className = "size"; s.textContent = size(p.size) + ", " + new Date(p.date).toLocaleDateString();
+    const m = document.createElement("div"); m.className = "mark"; m.title = "Downloaded";
+    m.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" role="img" aria-label="Downloaded"><path d="M6 12.5l4 4 8-9"/></svg>';
+    c.append(n, s); a.append(i, c, m); g.append(a); tiles.set(p.id, a);
+    a.addEventListener("click", () => remember(p.id));
+  }
+}
+function mark(p, have) { tiles.get(p.id)?.classList.toggle("have", have); }
+
+// ---- downloads; the browser remembers which photos it already has ----
+function downloaded() { try { return new Set(JSON.parse(localStorage.getItem("downloaded")) || []); } catch (e) { return new Set(); } }
+function remember(id) { const d = downloaded(); d.add(id); localStorage.setItem("downloaded", JSON.stringify([...d])); offer(); }
+function offer() {
+  const d = downloaded(), fresh = photos.filter(p => !d.has(p.id));
+  for (const p of photos) mark(p, d.has(p.id));
+  $("all").hidden = !photos.length; $("all").disabled = !fresh.length;
+  status(count(photos.length) + ", " + fresh.length + " not downloaded yet");
+  return fresh;
+}
+$("all").onclick = async () => {
+  for (const p of offer()) {
+    const a = document.createElement("a"); a.href = "/raw/" + p.id; a.download = p.name; a.click();
+    remember(p.id);
+    await new Promise(r => setTimeout(r, 500));
+  }
+};
+
+// ---- start ----
+async function start() {
+  status("Looking for raw photos");
+  try { photos = await (await ask("/api/list")).json(); }
+  catch (e) { if (e.pair) askForCode(); else status(e.message, true); return; }
+  draw(); offer();
+  if (!photos.length) status("No raw photos on the phone yet");
+}
+start();
+</script>
+</body>
+</html>
