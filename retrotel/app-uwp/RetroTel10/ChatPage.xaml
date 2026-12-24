@@ -127,6 +127,9 @@
                                 <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="Uniform"
                                        Visibility="{Binding StillVisibility}" />
                                 <Image Source="{Binding StickerFrame}" Visibility="{Binding StickerFrameVisibility}" Width="160" Height="160" />
+                                <Ellipse Visibility="{Binding RoundVisibility}" Width="200" Height="200">
+                                    <Ellipse.Fill><ImageBrush ImageSource="{Binding PhotoImage}" Stretch="UniformToFill" /></Ellipse.Fill>
+                                </Ellipse>
                                 <!-- GIFs play on their own, silently, on a loop -->
                                 <MediaPlayerElement Source="{Binding GifSource}" Visibility="{Binding GifVisibility}" AutoPlay="True"
                                                     AreTransportControlsEnabled="False" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}"

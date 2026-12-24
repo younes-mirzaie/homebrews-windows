@@ -611,6 +611,7 @@ namespace RetroTel
                 }
                 menu.Items.Add(sub);
             }
+            AddVideoAttachments(menu);
             Add(menu, "File", () => { var u = SendFileAsync(); });
             Add(menu, "Voice message", () => { var u = RecordVoiceAsync(); });
             Add(menu, "Location", () => { var u = SendLocationAsync(); });

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -93,6 +93,21 @@ namespace MetroTelegram.TL
                     "message", i == 0 ? (caption ?? "") : ""));
             }
             await _rpcEngine.CallAsync(TgApi.InTopic(peerId, Tl.New("messages.sendMultiMedia", "peer", peer, "multi_media", items)), 60000);
+        }
+
+        /// <summary>Sends an MP4 as a video (round = a round video message, square and up to a minute).</summary>
+        public async Task SendVideoAsync(long peerId, long accessHash, int peerType, TlObject file, TlObject thumb,
+            int width, int height, double seconds, bool round, string name, string caption = "")
+        {
+            var video = Tl.New("documentAttributeVideo", "supports_streaming", true, "duration", seconds, "w", width, "h", height);
+            if (round) video["round_message"] = true;
+            var attributes = new List<object> { video };
+            if (!round) attributes.Add(Tl.New("documentAttributeFilename", "file_name", name ?? "video.mp4"));
+            var media = Tl.New("inputMediaUploadedDocument", "file", file, "mime_type", "video/mp4", "attributes", attributes);
+            if (thumb != null) media["thumb"] = thumb;
+            await _rpcEngine.CallAsync(TgApi.InTopic(peerId, Tl.New("messages.sendMedia",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "media", media, "message", round ? "" : (caption ?? ""), "random_id", TgApi.RandomId())), 120000);
         }
 
         /// <summary>Sends an OGG Opus recording as a voice message.</summary>

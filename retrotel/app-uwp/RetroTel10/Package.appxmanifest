@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- RetroTel for Windows 10. A separate app from the Windows Phone 8.1 version (its own package
      name and product ID), so both can be on one phone. The Publisher must match the certificate
      the package is signed with (..\..\build-uwp.ps1). -->
@@ -8,7 +8,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   IgnorableNamespaces="uap mp">
 
-  <Identity Name="RetroTel10" Publisher="CN=RetroTel" Version="0.9.1.0" />
+  <Identity Name="RetroTel10" Publisher="CN=RetroTel" Version="0.9.2.0" />
 
   <mp:PhoneIdentity PhoneProductId="f8aaf068-b4b0-498b-bb38-77ef7913f802" PhonePublisherId="fc2c7642-193a-40b8-80bf-87f061e52456" />
 
@@ -59,6 +59,7 @@
     <Capability Name="internetClient" />
     <!-- voice messages -->
     <DeviceCapability Name="microphone" />
+    <DeviceCapability Name="webcam" />
     <!-- sending your location -->
     <DeviceCapability Name="location" />
   </Capabilities>

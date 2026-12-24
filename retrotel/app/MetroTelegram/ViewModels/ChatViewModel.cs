@@ -186,7 +186,10 @@ namespace MetroTelegram.ViewModels
             set { _gifSource = value; OnPropertyChanged(); OnPropertyChanged(nameof(GifVisibility)); OnPropertyChanged(nameof(PhotoVisibility)); OnPropertyChanged(nameof(VideoBadgeVisibility)); }
         }
         public Visibility GifVisibility => GifSource != null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility StillVisibility => StickerFrame == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility StillVisibility => StickerFrame == null && !IsRound ? Visibility.Visible : Visibility.Collapsed;
+        // a round video message: its preview in a circle; tap to play
+        public bool IsRound { get; set; }
+        public Visibility RoundVisibility => IsRound ? Visibility.Visible : Visibility.Collapsed;
 
         // an animated sticker's moving picture, and the player behind it (front-end object)
         private ImageSource _stickerFrame;

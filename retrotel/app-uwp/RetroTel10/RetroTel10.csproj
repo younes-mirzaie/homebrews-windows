@@ -132,6 +132,7 @@
     <Compile Include="ChatPage.Ai.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Picker.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Compose.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="ChatPage.Video.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="Core10\Qr.cs" />
     <Compile Include="Core10\Lottie.cs" />
     <Compile Include="Core10\StickerPlayer.cs" />

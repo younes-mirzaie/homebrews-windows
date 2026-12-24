@@ -669,6 +669,9 @@ namespace MetroTelegram.TL
                 {
                     vm.IsVideo = true;
                     vm.VideoSeconds = (int)Math.Round(a.Double("duration"));
+                    vm.IsRound = a.Flag("round_message");
+                    // a video without sound loops in the chat like a GIF, as Telegram's apps do
+                    if (a.Flag("nosound") && !vm.IsRound) vm.IsGif = true;
                 }
                 if (a.Is("documentAttributeAnimated")) vm.IsGif = true;
                 if (a.Is("documentAttributeSticker")) vm.IsSticker = true;
