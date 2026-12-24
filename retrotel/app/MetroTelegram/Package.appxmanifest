@@ -22,7 +22,7 @@
 
   <Applications>
     <Application Id="App" Executable="AGHost.exe" EntryPoint="MainPage.xaml">
-      <m3:VisualElements DisplayName="RetroTel" Square150x150Logo="Assets\SquareTile150x150.png" Square44x44Logo="Assets\Logo.png" Description="Telegram client for Windows Phone 8.1" ForegroundText="light" BackgroundColor="#464646">
+      <m3:VisualElements DisplayName="RetroTel" Square150x150Logo="Assets\SquareTile150x150.png" Square44x44Logo="Assets\Logo.png" Description="Telegram client for Windows Phone 8.1" ForegroundText="light" BackgroundColor="#1BA1E2">
         <m3:DefaultTile Square71x71Logo="Assets\SquareTile71x71.png"/>
         <m3:SplashScreen Image="Assets\SplashScreen.png"/>
       </m3:VisualElements>

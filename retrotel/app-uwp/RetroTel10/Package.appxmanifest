@@ -8,7 +8,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   IgnorableNamespaces="uap mp">
 
-  <Identity Name="RetroTel10" Publisher="CN=RetroTel" Version="0.5.0.0" />
+  <Identity Name="RetroTel10" Publisher="CN=RetroTel" Version="0.5.1.0" />
 
   <mp:PhoneIdentity PhoneProductId="f8aaf068-b4b0-498b-bb38-77ef7913f802" PhonePublisherId="fc2c7642-193a-40b8-80bf-87f061e52456" />
 
@@ -29,13 +29,13 @@
 
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="RetroTel.App">
-      <!-- transparent tiles take the user's accent color -->
+      <!-- tiles keep Metro cyan, not the accent color -->
       <uap:VisualElements
         DisplayName="RetroTel"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
         Description="Telegram client"
-        BackgroundColor="transparent">
+        BackgroundColor="#1BA1E2">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png"
                          Square310x310Logo="Assets\Square310x310Logo.png" ShortName="RetroTel">
           <uap:ShowNameOnTiles>
@@ -44,7 +44,7 @@
             <uap:ShowOn Tile="square310x310Logo" />
           </uap:ShowNameOnTiles>
         </uap:DefaultTile>
-        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0099BC" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1BA1E2" />
         <uap:InitialRotationPreference>
           <uap:Rotation Preference="portrait" />
           <uap:Rotation Preference="landscape" />
