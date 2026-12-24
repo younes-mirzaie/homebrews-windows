@@ -248,6 +248,89 @@ namespace MetroTelegram.TL
             await _rpc.CallAsync(call);
         }
 
+        // ---------- Mini Apps ----------
+
+        /// <summary>A Mini App's address, and the query id to keep alive while it's open (0 when there's none).</summary>
+        public class WebApp { public string Url; public long QueryId; public bool Fullscreen; }
+
+        static WebApp ToWebApp(TlObject r)
+        {
+            if (r == null) return null;
+            return new WebApp { Url = r.Str("url"), QueryId = r.Long("query_id"), Fullscreen = r.Flag("fullscreen") };
+        }
+
+        static TlObject Theme(string themeJson)
+        {
+            return string.IsNullOrEmpty(themeJson) ? null : Tl.New("dataJSON", "data", themeJson);
+        }
+
+        /// <summary>Opens a Mini App from a button under a message or the bot's menu button.</summary>
+        public async Task<WebApp> RequestWebViewAsync(long botId, long botAccessHash, long peerId, long accessHash, int peerType,
+            string url, bool fromMenu, string themeJson, string platform, int replyToMsgId)
+        {
+            var call = Tl.New("messages.requestWebView",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "bot", TgApi.InputUser(botId, botAccessHash), "platform", platform);
+            if (!string.IsNullOrEmpty(url)) call["url"] = url;
+            if (fromMenu) call["from_bot_menu"] = true;
+            var theme = Theme(themeJson);
+            if (theme != null) call["theme_params"] = theme;
+            TgApi.SetReplyTo(call, peerId, replyToMsgId);
+            return ToWebApp(await _rpc.CallObjAsync(call, 20000));
+        }
+
+        /// <summary>Opens a Mini App from a reply keyboard button or an inline bot's offer.</summary>
+        public async Task<WebApp> RequestSimpleWebViewAsync(long botId, long botAccessHash, string url, bool fromSwitch, string themeJson, string platform)
+        {
+            var call = Tl.New("messages.requestSimpleWebView", "bot", TgApi.InputUser(botId, botAccessHash), "platform", platform);
+            if (!string.IsNullOrEmpty(url)) call["url"] = url;
+            if (fromSwitch) call["from_switch_webview"] = true;
+            var theme = Theme(themeJson);
+            if (theme != null) call["theme_params"] = theme;
+            return ToWebApp(await _rpc.CallObjAsync(call, 20000));
+        }
+
+        /// <summary>Opens a bot's main Mini App (t.me/bot?startapp=...).</summary>
+        public async Task<WebApp> RequestMainWebViewAsync(long botId, long botAccessHash, long peerId, long accessHash, int peerType,
+            string startParam, string themeJson, string platform)
+        {
+            var call = Tl.New("messages.requestMainWebView",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "bot", TgApi.InputUser(botId, botAccessHash), "platform", platform);
+            if (!string.IsNullOrEmpty(startParam)) call["start_param"] = startParam;
+            var theme = Theme(themeJson);
+            if (theme != null) call["theme_params"] = theme;
+            return ToWebApp(await _rpc.CallObjAsync(call, 20000));
+        }
+
+        /// <summary>Opens a bot's named Mini App (t.me/bot/app?startapp=...).</summary>
+        public async Task<WebApp> RequestAppWebViewAsync(long botId, long botAccessHash, string shortName, long peerId, long accessHash, int peerType,
+            string startParam, string themeJson, string platform)
+        {
+            var call = Tl.New("messages.requestAppWebView",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "app", Tl.New("inputBotAppShortName", "bot_id", TgApi.InputUser(botId, botAccessHash), "short_name", shortName),
+                "platform", platform);
+            if (!string.IsNullOrEmpty(startParam)) call["start_param"] = startParam;
+            var theme = Theme(themeJson);
+            if (theme != null) call["theme_params"] = theme;
+            return ToWebApp(await _rpc.CallObjAsync(call, 20000));
+        }
+
+        /// <summary>Tells Telegram the Mini App is still open (every minute), so the bot can still answer its query.</summary>
+        public async Task ProlongWebViewAsync(long botId, long botAccessHash, long peerId, long accessHash, int peerType, long queryId, int replyToMsgId)
+        {
+            var call = Tl.New("messages.prolongWebView",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "bot", TgApi.InputUser(botId, botAccessHash), "query_id", queryId);
+            TgApi.SetReplyTo(call, peerId, replyToMsgId);
+            await _rpc.CallAsync(call, 15000);
+        }
+
+        /// <summary>Data a Mini App opened from a reply keyboard button sends back to its bot.</summary>
+        public async Task SendWebViewDataAsync(long botId, long botAccessHash, string buttonText, string data)
+        {
+            await _rpc.CallAsync(Tl.New("messages.sendWebViewData", "bot", TgApi.InputUser(botId, botAccessHash),
+                "random_id", TgApi.RandomId(), "button_text", buttonText ?? "", "data", data ?? ""));
+        }
+
         /// <summary>This account's own user object (for its phone number and name).</summary>
         public async Task<TlObject> GetSelfAsync()
         {

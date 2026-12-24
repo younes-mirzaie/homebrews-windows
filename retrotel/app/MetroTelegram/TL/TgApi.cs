@@ -421,6 +421,8 @@ namespace MetroTelegram.TL
             if (m.Has("via_bot_id") && peers != null)
             {
                 var bot = Find(peers, m.Long("via_bot_id"));
+                vm.ViaBotId = m.Long("via_bot_id");
+                if (bot != null) vm.ViaBotAccessHash = bot.AccessHash;
                 vm.ViaBot = bot == null ? "via a bot" : "via @" + (string.IsNullOrEmpty(bot.Username) ? bot.Title : bot.Username);
             }
 

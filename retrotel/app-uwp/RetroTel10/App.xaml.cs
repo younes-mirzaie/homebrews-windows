@@ -1,4 +1,4 @@
-// RetroTel for Windows 10 (UWP). The Telegram code (MTProto 2.0, login, chats, messages, photos)
+﻿// RetroTel for Windows 10 (UWP). The Telegram code (MTProto 2.0, login, chats, messages, photos)
 // is the shared core of the Windows Phone 8.1 app, linked from ..\..\app\MetroTelegram. This
 // project adds the Windows 10 pages. One frame holds the pages; Back goes back a page, then
 // leaves the app.
@@ -47,6 +47,8 @@ namespace RetroTel
                 ApplyTheme();
                 SystemNavigationManager.GetForCurrentView().BackRequested += (s, a) =>
                 {
+                    var page = frame.Content as IBackHandler;
+                    if (!a.Handled && page != null && page.HandleBack()) { a.Handled = true; return; }
                     if (a.Handled || !frame.CanGoBack) return;
                     a.Handled = true;
                     frame.GoBack();

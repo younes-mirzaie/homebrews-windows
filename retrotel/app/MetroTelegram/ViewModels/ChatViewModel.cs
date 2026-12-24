@@ -227,6 +227,8 @@ namespace MetroTelegram.ViewModels
         public BotKeyboard Keyboard { get; set; }
         // "via @bot" when an inline bot made the message
         public string ViaBot { get; set; }
+        public long ViaBotId { get; set; }
+        public long ViaBotAccessHash { get; set; }
         public Visibility ViaBotVisibility => string.IsNullOrEmpty(ViaBot) ? Visibility.Collapsed : Visibility.Visible;
 
         // a disappearing photo or video: the media to open (null once it's gone), and how long it shows

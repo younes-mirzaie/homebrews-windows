@@ -48,7 +48,7 @@ namespace RetroTel
             if (_chat.PeerType == TgApi.PeerChannel && !_isGroup) return;   // channels have no bot menu
             try { _bot = await Bots.GetChatInfoAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType); }
             catch { return; }
-            CommandsButton.Visibility = _bot.Commands.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            CommandsButton.Visibility = _bot.Commands.Count > 0 || _bot.MenuUrl != null ? Visibility.Visible : Visibility.Collapsed;
             bool privateBot = _chat.PeerType == TgApi.PeerUser && _bot.IsBot;
             if (privateBot && (_startParam != null || _chat.Messages.Count == 0)) StartBotButton.Visibility = Visibility.Visible;
             if (privateBot && _subtitle.Length == 0) { _subtitle = "bot"; SubtitleText.Text = _subtitle; }
@@ -99,9 +99,22 @@ namespace RetroTel
 
         void Commands_Click(object sender, RoutedEventArgs e)
         {
-            if (_bot.Commands.Count == 0) return;
+            if (_bot.Commands.Count == 0 && _bot.MenuUrl == null) return;
             bool many = _bot.BotCount > 1;
             var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, MaxHeight = 360, Width = 300 };
+            if (_bot.MenuUrl != null)
+            {
+                // the bot's menu button opens its Mini App
+                var app = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = "menu" };
+                app.Children.Add(new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(_bot.MenuText) ? "Open app" : _bot.MenuText,
+                    Style = (Style)Application.Current.Resources["BaseTextBlockStyle"],
+                    Foreground = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["SystemControlForegroundAccentBrush"]
+                });
+                app.Children.Add(new TextBlock { Text = "Mini App", Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Opacity = 0.7 });
+                list.Items.Add(app);
+            }
             foreach (var c in _bot.Commands)
             {
                 var row = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = c };
@@ -117,8 +130,19 @@ namespace RetroTel
             var flyout = new Flyout { Content = list, Placement = FlyoutPlacementMode.Top };
             list.ItemClick += async (s, a) =>
             {
-                var c = (a.ClickedItem as FrameworkElement)?.Tag as BotCommandItem;
+                var tag = (a.ClickedItem as FrameworkElement)?.Tag;
+                var c = tag as BotCommandItem;
                 flyout.Hide();
+                if (tag as string == "menu")
+                {
+                    Frame.Navigate(typeof(WebAppPage), new WebAppArgs
+                    {
+                        Title = _chat.Title, BotId = _bot.BotId, BotAccessHash = _bot.BotAccessHash,
+                        PeerId = _chat.PeerId, PeerAccessHash = _chat.AccessHash, PeerType = _chat.PeerType,
+                        Url = _bot.MenuUrl, Mode = "menu"
+                    });
+                    return;
+                }
                 if (c != null) await SendQuickTextAsync(c.SendText(many));
             };
             flyout.ShowAt(CommandsButton);
@@ -186,7 +210,7 @@ namespace RetroTel
                     await OpenButtonUrlAsync(b);
                     break;
                 case "webview":
-                    await Ui.AlertAsync("This button opens a Mini App, which RetroTel can't open yet.", b.Text);
+                    OpenWebApp(b, msg);
                     break;
                 case "switch":
                     string bot = BotNameFor(msg);
@@ -222,6 +246,25 @@ namespace RetroTel
                     await Ui.AlertAsync("This button needs your two-step verification password, which RetroTel can't send to bots yet.", b.Text);
                     break;
             }
+        }
+
+        /// <summary>A button that opens a Mini App: under a message (needs the chat) or on a reply keyboard (simple).</summary>
+        void OpenWebApp(BotButton b, MessageItemViewModel msg)
+        {
+            long botId, botHash;
+            if (msg != null && msg.ViaBotId != 0) { botId = msg.ViaBotId; botHash = msg.ViaBotAccessHash; }
+            else if (msg != null && msg.FromId > 0 && msg.FromId != _chat.PeerId && msg.AuthorAccessHash != 0) { botId = msg.FromId; botHash = msg.AuthorAccessHash; }
+            else if (_chat.PeerType == TgApi.PeerUser) { botId = _chat.PeerId; botHash = _chat.AccessHash; }
+            else { botId = _bot.BotId; botHash = _bot.BotAccessHash; }
+            if (botId == 0) return;
+            bool simple = b.Kind == "webview" && msg != null && msg.Keyboard != null && msg.Keyboard.Rows != null
+                && msg.Keyboard.Rows.Any(r => r.Buttons.Contains(b));
+            Frame.Navigate(typeof(WebAppPage), new WebAppArgs
+            {
+                Title = b.Text, BotId = botId, BotAccessHash = botHash,
+                PeerId = _chat.PeerId, PeerAccessHash = _chat.AccessHash, PeerType = _chat.PeerType,
+                Url = b.Url, Mode = simple ? "simple" : "button", ButtonText = b.Text
+            });
         }
 
         async Task CallbackAsync(BotButton b, MessageItemViewModel msg)

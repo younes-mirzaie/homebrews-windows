@@ -1,4 +1,4 @@
-// Opens links. Telegram links to a public user, bot, group or channel (t.me/name,
+﻿// Opens links. Telegram links to a public user, bot, group or channel (t.me/name,
 // t.me/bot?start=..., tg://resolve?domain=...) open in RetroTel; everything else goes to the browser.
 using System;
 using System.Collections.Generic;
@@ -23,21 +23,30 @@ namespace RetroTel
         public static async Task OpenAsync(Uri uri)
         {
             if (uri == null) return;
-            string name, start;
-            if (Parse(uri, out name, out start) && await OpenChatAsync(name, start)) return;
+            string name, start, app, startApp;
+            if (Parse(uri, out name, out start, out app, out startApp) && await OpenChatAsync(name, start, app, startApp)) return;
             await Launcher.LaunchUriAsync(uri);
         }
 
         /// <summary>Reads a username and an optional start parameter from a Telegram link.</summary>
         public static bool Parse(Uri uri, out string name, out string start)
         {
-            name = null; start = null;
+            string app, startApp;
+            return Parse(uri, out name, out start, out app, out startApp);
+        }
+
+        /// <summary>Also reads a Mini App link: t.me/bot?startapp=... or t.me/bot/app?startapp=...</summary>
+        public static bool Parse(Uri uri, out string name, out string start, out string app, out string startApp)
+        {
+            name = null; start = null; app = null; startApp = null;
             string host = (uri.Host ?? "").ToLowerInvariant();
             var query = Query(uri.Query);
             if (uri.Scheme == "tg" && host == "resolve")
             {
                 query.TryGetValue("domain", out name);
                 query.TryGetValue("start", out start);
+                query.TryGetValue("appname", out app);
+                query.TryGetValue("startapp", out startApp);
                 return Valid(name);
             }
             if (uri.Scheme != "https" && uri.Scheme != "http") return false;
@@ -47,6 +56,9 @@ namespace RetroTel
             if (parts.Length == 0 || parts.Length > 2 || Reserved.Contains(parts[0]) || parts[0].StartsWith("+")) return false;
             name = parts[0];
             query.TryGetValue("start", out start);
+            query.TryGetValue("startapp", out startApp);
+            int post;
+            if (parts.Length == 2 && !int.TryParse(parts[1], out post)) app = parts[1];
             return Valid(name);
         }
 
@@ -71,7 +83,12 @@ namespace RetroTel
         }
 
         /// <summary>Opens the chat with a public name in RetroTel. False if Telegram doesn't know the name.</summary>
-        public static async Task<bool> OpenChatAsync(string name, string start)
+        public static Task<bool> OpenChatAsync(string name, string start)
+        {
+            return OpenChatAsync(name, start, null, null);
+        }
+
+        public static async Task<bool> OpenChatAsync(string name, string start, string app, string startApp)
         {
             var frame = Window.Current.Content as Frame;
             if (frame == null) return false;
@@ -83,6 +100,17 @@ namespace RetroTel
             }
             catch { return false; }
             if (peer == null) return false;
+            if (peer.IsBot && (app != null || startApp != null))
+            {
+                // a Mini App link opens the app itself, as if from the bot's own chat
+                frame.Navigate(typeof(WebAppPage), new WebAppArgs
+                {
+                    Title = peer.Title, BotId = peer.Id, BotAccessHash = peer.AccessHash,
+                    PeerId = peer.Id, PeerAccessHash = peer.AccessHash, PeerType = 1,
+                    Mode = app != null ? "app" : "main", ShortName = app, StartParam = startApp
+                });
+                return true;
+            }
             var args = new ChatArgs
             {
                 Id = peer.Id, AccessHash = peer.AccessHash, PeerType = peer.PeerType, Title = peer.Title,

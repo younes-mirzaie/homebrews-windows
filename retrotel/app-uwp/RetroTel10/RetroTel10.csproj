@@ -141,6 +141,7 @@
     <Compile Include="VideoPage.xaml.cs"><DependentUpon>VideoPage.xaml</DependentUpon></Compile>
     <Compile Include="ProfilePage.xaml.cs"><DependentUpon>ProfilePage.xaml</DependentUpon></Compile>
     <Compile Include="SecretChatPage.xaml.cs"><DependentUpon>SecretChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="WebAppPage.xaml.cs"><DependentUpon>WebAppPage.xaml</DependentUpon></Compile>
     <Compile Include="TopicsPage.xaml.cs"><DependentUpon>TopicsPage.xaml</DependentUpon></Compile>
     <Compile Include="StoriesPage.xaml.cs"><DependentUpon>StoriesPage.xaml</DependentUpon></Compile>
     <Compile Include="StoryPage.xaml.cs"><DependentUpon>StoryPage.xaml</DependentUpon></Compile>
@@ -156,6 +157,7 @@
     <Page Include="VideoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ProfilePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="SecretChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="WebAppPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="TopicsPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="StoriesPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="StoryPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
