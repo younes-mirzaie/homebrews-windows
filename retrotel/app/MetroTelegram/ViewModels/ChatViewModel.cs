@@ -16,6 +16,31 @@ using System.Windows.Media.Imaging;
 
 namespace MetroTelegram.ViewModels
 {
+    /// <summary>One answer of a poll, with its share once you've voted or the poll is closed.</summary>
+    public class PollOption : INotifyPropertyChanged
+    {
+        public string Text { get; set; }
+        public byte[] Option { get; set; }
+        public bool Chosen { get; set; }
+        public bool Correct { get; set; }
+        public int Voters { get; set; }
+        public bool ShowResults { get; set; }
+        public int Percent { get; set; }
+        public Brush Fill { get; set; }   // the bubble's text color
+
+        public string PercentText => ShowResults ? Percent + "%" : "";
+        public double BarWidth => ShowResults ? Math.Max(2, Percent * 2.0) : 0;   // up to 200 px
+        public string Mark => Chosen ? "\u2713 " : Correct && ShowResults ? "\u2605 " : "";
+
+        public event PropertyChangedEventHandler PropertyChanged;
+        public void Refresh()
+        {
+            var h = PropertyChanged;
+            if (h == null) return;
+            foreach (var n in new[] { "PercentText", "BarWidth", "Mark", "Text", "Fill" }) h(this, new PropertyChangedEventArgs(n));
+        }
+    }
+
     public class MessageItemViewModel : INotifyPropertyChanged
     {
         public long Id { get; set; }
@@ -97,6 +122,44 @@ namespace MetroTelegram.ViewModels
         public long DocumentSize { get; set; }
         public bool HasDocument => DocumentId != 0;
         public Visibility DocumentVisibility => HasDocument && !IsVoice && !(IsVideo && PhotoImage != null) ? Visibility.Visible : Visibility.Collapsed;
+
+        // Poll
+        public long PollId { get; set; }
+        public string PollQuestion { get; set; }
+        public bool PollClosed { get; set; }
+        public bool PollMultiple { get; set; }
+        public bool PollQuiz { get; set; }
+        public int PollTotal { get; set; }
+        public List<PollOption> PollOptions { get; set; }
+        public bool HasPoll => PollOptions != null;
+        public bool PollVoted => PollOptions != null && PollOptions.Exists(o => o.Chosen);
+        public Visibility PollVisibility => HasPoll ? Visibility.Visible : Visibility.Collapsed;
+        public string PollSummary =>
+            (PollQuiz ? "Quiz" : "Poll") + (PollClosed ? ", closed" : "") + ", " + PollTotal + (PollTotal == 1 ? " vote" : " votes");
+
+        public void RefreshPoll()
+        {
+            if (PollOptions == null) return;
+            bool show = PollClosed || PollVoted;
+            foreach (var o in PollOptions)
+            {
+                o.ShowResults = show;
+                o.Fill = BubbleForeground;
+                o.Percent = PollTotal > 0 ? (int)Math.Round(o.Voters * 100.0 / PollTotal) : 0;
+                o.Refresh();
+            }
+            OnPropertyChanged(nameof(PollSummary));
+            OnPropertyChanged(nameof(PollOptions));
+        }
+
+        // Location or venue
+        public bool HasGeo { get; set; }
+        public double GeoLat { get; set; }
+        public double GeoLong { get; set; }
+        public string GeoTitle { get; set; }
+        public string GeoAddress { get; set; }
+        public Visibility GeoVisibility => HasGeo ? Visibility.Visible : Visibility.Collapsed;
+        public string GeoText => string.IsNullOrEmpty(GeoAddress) ? GeoLat.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture) + ", " + GeoLong.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture) : GeoAddress;
 
         // Video or GIF (Telegram sends GIFs as silent MP4s): a preview picture that opens the player
         public bool IsVideo { get; set; }

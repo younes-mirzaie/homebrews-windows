@@ -46,6 +46,13 @@ namespace MetroTelegram.TL
         public TlObject Reactions { get; set; }
     }
 
+    public class PollChangedEventArgs : EventArgs
+    {
+        public long PollId { get; set; }
+        public TlObject Poll { get; set; }      // null when only the results changed
+        public TlObject Results { get; set; }
+    }
+
     public class OutboxReadEventArgs : EventArgs
     {
         public long PeerId { get; set; }
@@ -72,6 +79,7 @@ namespace MetroTelegram.TL
         public event EventHandler<MessageEditedEventArgs> MessageEdited;
         public event EventHandler<MessagesDeletedEventArgs> MessagesDeleted;
         public event EventHandler<ReactionsChangedEventArgs> ReactionsChanged;
+        public event EventHandler<PollChangedEventArgs> PollChanged;
 
         public UpdatesService(TelegramRpcEngine rpcEngine)
         {
@@ -193,6 +201,9 @@ namespace MetroTelegram.TL
                     {
                         PeerId = TgApi.PeerId(up.Obj("peer")), MessageId = up.Int("msg_id"), Reactions = up.Obj("reactions")
                     });
+                    break;
+                case "updateMessagePoll":
+                    Raise(PollChanged, new PollChangedEventArgs { PollId = up.Long("poll_id"), Poll = up.Obj("poll"), Results = up.Obj("results") });
                     break;
                 case "updateDeleteMessages":
                 case "updateDeleteChannelMessages":

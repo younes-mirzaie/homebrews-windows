@@ -159,6 +159,27 @@ namespace MetroTelegram.TL
             return null;
         }
 
+        /// <summary>Votes in a poll (no options takes the vote back). Returns the poll's new results, or null.</summary>
+        public async Task<TlObject> VoteAsync(long peerId, long accessHash, int peerType, int messageId, IEnumerable<byte[]> options)
+        {
+            var list = new List<object>();
+            if (options != null) foreach (var o in options) list.Add(o);
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.sendVote",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "msg_id", messageId, "options", list));
+            if (result == null) return null;
+            foreach (var u in result.Objs("updates"))
+                if (u.Is("updateMessagePoll")) return u;
+            return null;
+        }
+
+        public async Task SendLocationAsync(long peerId, long accessHash, int peerType, double lat, double lon)
+        {
+            await _rpcEngine.CallAsync(Tl.New("messages.sendMedia",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "media", Tl.New("inputMediaGeoPoint", "geo_point", Tl.New("inputGeoPoint", "lat", lat, "long", lon)),
+                "message", "", "random_id", TgApi.RandomId()));
+        }
+
         public async Task SetMessagePinnedAsync(long peerId, long accessHash, int peerType, int messageId, bool pinned)
         {
             var call = Tl.New("messages.updatePinnedMessage",

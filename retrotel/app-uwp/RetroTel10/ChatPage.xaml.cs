@@ -50,6 +50,7 @@ namespace RetroTel
             TgSession.UserTyping += OnTyping;
             TgSession.MessageEdited += OnEdited;
             TgSession.ReactionsChanged += OnReactions;
+            TgSession.PollChanged += OnPoll;
             TgSession.MessagesDeleted += OnDeleted;
 
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
@@ -78,6 +79,7 @@ namespace RetroTel
             TgSession.UserTyping -= OnTyping;
             TgSession.MessageEdited -= OnEdited;
             TgSession.ReactionsChanged -= OnReactions;
+            TgSession.PollChanged -= OnPoll;
             StopVoice();
             Voice.Cancel();
             TgSession.MessagesDeleted -= OnDeleted;
@@ -345,6 +347,7 @@ namespace RetroTel
             Add(menu, "Photo", () => SendPhoto());
             Add(menu, "File", () => { var u = SendFileAsync(); });
             Add(menu, "Voice message", () => { var u = RecordVoiceAsync(); });
+            Add(menu, "Location", () => { var u = SendLocationAsync(); });
             menu.ShowAt(AttachButton);
         }
 
@@ -529,6 +532,7 @@ namespace RetroTel
             }
             if (msg.Id > 0 && !msg.IsService) Add(menu, "React", () => ShowReactionPicker(element, msg));
             if (msg.Id > 0) Add(menu, "Reply", () => StartReply(msg));
+            if (msg.HasPoll && msg.PollVoted && !msg.PollClosed && !msg.PollQuiz) Add(menu, "Retract vote", () => { var u = VoteAsync(msg, null); });
             if (msg.Id > 0 && msg.IsOutgoing && !msg.IsService && !string.IsNullOrEmpty(msg.Text)) Add(menu, "Edit", () => StartEdit(msg));
             if (msg.Id > 0 && !msg.IsService) Add(menu, "Forward", () => { var u = ForwardAsync(msg); });
             if (msg.Id > 0 && !msg.IsService) Add(menu, msg.IsPinned ? "Unpin" : "Pin", () => { var u = PinAsync(msg); });
@@ -826,6 +830,89 @@ namespace RetroTel
                     await Ui.AlertAsync("Saved " + file.Name + " to Downloads. No app on this phone opens it.", "File saved");
             }
             catch (Exception ex) { SetBusy(false); await Ui.ErrorAsync("Couldn't download the file.", ex); }
+        }
+
+        // ---------------- polls and locations ----------------
+
+        void OnPoll(object sender, PollChangedEventArgs e)
+        {
+            var unused = OnUi(() =>
+            {
+                foreach (var m in _chat.Messages.Where(x => x.PollId == e.PollId))
+                    TgApi.ApplyPoll(e.Poll, e.Results, m);
+            });
+        }
+
+        async void PollOption_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var option = (sender as FrameworkElement)?.DataContext as PollOption;
+            if (option == null) return;
+            var msg = _chat.Messages.FirstOrDefault(m => m.PollOptions != null && m.PollOptions.Contains(option));
+            if (msg == null || msg.Id <= 0 || msg.PollClosed || msg.PollVoted) return;
+            e.Handled = true;
+            if (!msg.PollMultiple) { await VoteAsync(msg, new List<byte[]> { option.Option }); return; }
+
+            // several answers allowed: pick them in a dialog
+            var panel = new StackPanel();
+            var boxes = new List<CheckBox>();
+            foreach (var o in msg.PollOptions)
+            {
+                var box = new CheckBox { Content = o.Text, IsChecked = o == option, Tag = o };
+                boxes.Add(box);
+                panel.Children.Add(box);
+            }
+            var dialog = new ContentDialog { Title = msg.PollQuestion, Content = new ScrollViewer { Content = panel, MaxHeight = 360 },
+                PrimaryButtonText = "Vote", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            var picked = boxes.Where(b => b.IsChecked == true).Select(b => ((PollOption)b.Tag).Option).ToList();
+            if (picked.Count > 0) await VoteAsync(msg, picked);
+        }
+
+        async Task VoteAsync(MessageItemViewModel msg, List<byte[]> options)
+        {
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                var update = await Messages.VoteAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, options);
+                if (update != null) TgApi.ApplyPoll(update.Obj("poll"), update.Obj("results"), msg);
+            }
+            catch (Exception ex) { await Ui.ErrorAsync(options == null ? "Couldn't take back the vote." : "Couldn't vote.", ex); }
+        }
+
+        async void Geo_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null || !msg.HasGeo) return;
+            e.Handled = true;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            string point = msg.GeoLat.ToString(c) + "_" + msg.GeoLong.ToString(c) + "_" + Uri.EscapeDataString(msg.GeoTitle ?? "Location");
+            await Windows.System.Launcher.LaunchUriAsync(new Uri("bingmaps:?collection=point." + point + "&lvl=16"));
+        }
+
+        async Task SendLocationAsync()
+        {
+            var access = await Windows.Devices.Geolocation.Geolocator.RequestAccessAsync();
+            if (access != Windows.Devices.Geolocation.GeolocationAccessStatus.Allowed)
+            {
+                if (await Ui.ConfirmAsync("RetroTel can't use your location. You can turn it on in Settings, Privacy, Location.", "Location is off", "Open Settings"))
+                    await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location"));
+                return;
+            }
+            try
+            {
+                SetBusy(true);
+                var pos = await new Windows.Devices.Geolocation.Geolocator { DesiredAccuracyInMeters = 50 }.GetGeopositionAsync(
+                    TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(20));
+                SetBusy(false);
+                var p = pos.Coordinate.Point.Position;
+                if (!await Ui.ConfirmAsync("Send your current location to " + _chat.Title + "?", "Send location", "Send")) return;
+                SetBusy(true);
+                await TgSession.EnsureConnectedAsync();
+                await Messages.SendLocationAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, p.Latitude, p.Longitude);
+                await LoadHistoryAsync();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't send your location.", ex); }
+            finally { SetBusy(false); }
         }
 
         // ---------------- voice messages ----------------

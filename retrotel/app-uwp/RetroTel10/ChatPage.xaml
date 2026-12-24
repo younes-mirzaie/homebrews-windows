@@ -106,6 +106,48 @@
                                     <TextBlock Text="{Binding DocumentSizeText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" Opacity="0.8" />
                                 </StackPanel>
                             </Grid>
+                            <!-- a poll: tap an answer to vote -->
+                            <StackPanel Visibility="{Binding PollVisibility}" Margin="0,2,0,4" MinWidth="220">
+                                <TextBlock Text="{Binding PollQuestion}" Style="{StaticResource BaseTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
+                                <TextBlock Text="{Binding PollSummary}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}"
+                                           Opacity="0.8" Margin="0,0,0,4" />
+                                <ItemsControl ItemsSource="{Binding PollOptions}" Foreground="{Binding BubbleForeground}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Tapped="PollOption_Tapped" Background="Transparent" Padding="0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Style="{StaticResource BodyTextBlockStyle}">
+                                                    <Run Text="{Binding Mark}" /><Run Text="{Binding Text}" />
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="1" Text="{Binding PercentText}" Margin="8,0,0,0" Style="{StaticResource BodyTextBlockStyle}"
+                                                           />
+                                                <Rectangle Grid.Row="1" Grid.ColumnSpan="2" Height="3" Width="{Binding BarWidth}" HorizontalAlignment="Left"
+                                                           Margin="0,2,0,0" Fill="{Binding Fill}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <!-- a location: tap to open it in Maps -->
+                            <Grid Visibility="{Binding GeoVisibility}" Tapped="Geo_Tapped" Margin="0,2,0,4" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE707;" FontSize="24" Foreground="{Binding BubbleForeground}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding GeoTitle}" Style="{StaticResource BaseTextBlockStyle}" Foreground="{Binding BubbleForeground}"
+                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding GeoText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" Opacity="0.8" />
+                                </StackPanel>
+                            </Grid>
                             <!-- a voice message: tap to play or stop -->
                             <Grid Visibility="{Binding VoiceVisibility}" Tapped="Voice_Tapped" Margin="0,2,0,4" Background="Transparent">
                                 <Grid.ColumnDefinitions>

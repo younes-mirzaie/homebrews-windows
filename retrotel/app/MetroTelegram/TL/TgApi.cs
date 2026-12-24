@@ -320,6 +320,20 @@ namespace MetroTelegram.TL
                 if (media != null && media.Is("messageMediaDocument") && (label == null || !label.EndsWith("[Sticker]")))
                     MapDocument(media.Obj("document"), vm);
                 if (media != null && media.Is("messageMediaWebPage")) MapWebPage(media.Obj("webpage"), vm);
+                if (media != null && media.Is("messageMediaPoll")) { ApplyPoll(media.Obj("poll"), media.Obj("results"), vm); label = null; }
+                if (media != null && (media.Is("messageMediaGeo") || media.Is("messageMediaGeoLive") || media.Is("messageMediaVenue")))
+                {
+                    var geo = media.Obj("geo");
+                    if (geo != null && geo.Is("geoPoint"))
+                    {
+                        vm.HasGeo = true;
+                        vm.GeoLat = geo.Double("lat");
+                        vm.GeoLong = geo.Double("long");
+                        vm.GeoTitle = media.Is("messageMediaVenue") ? media.Str("title") : media.Is("messageMediaGeoLive") ? "Live location" : "Location";
+                        vm.GeoAddress = media.Is("messageMediaVenue") ? media.Str("address") : null;
+                        label = null;
+                    }
+                }
                 // plain files, voice and previewed videos show only their row; the rest also keep a label
                 bool ownRow = vm.HasDocument && label != null && (label.StartsWith("[File]") || vm.IsVoice || (vm.IsVideo && vm.DocumentThumb != null));
                 if (label != null && !ownRow)
@@ -463,6 +477,53 @@ namespace MetroTelegram.TL
             if (vm.IsGif) vm.IsVideo = true;
             if (vm.IsVideo) vm.DocumentThumb = ThumbType(doc);
             vm.DocumentName = !string.IsNullOrEmpty(name) ? name : label.Trim('[', ']');
+        }
+
+        // ---------- polls ----------
+
+        /// <summary>Fills the poll fields; results may be partial (min), so a null keeps what the poll had.</summary>
+        public static void ApplyPoll(TlObject poll, TlObject results, MessageItemViewModel vm)
+        {
+            if (poll != null && poll.Is("poll"))
+            {
+                vm.PollId = poll.Long("id");
+                var q = poll.Obj("question");
+                vm.PollQuestion = q != null ? q.Str("text") : "";
+                vm.PollClosed = poll.Flag("closed");
+                vm.PollMultiple = poll.Flag("multiple_choice");
+                vm.PollQuiz = poll.Flag("quiz");
+                var options = new List<PollOption>();
+                foreach (var a in poll.Objs("answers"))
+                {
+                    var t = a.Obj("text");
+                    options.Add(new PollOption { Text = t != null ? t.Str("text") : "", Option = a.Bytes("option") });
+                }
+                vm.PollOptions = options;
+            }
+            if (results == null || vm.PollOptions == null) { if (vm.PollOptions != null) vm.RefreshPoll(); return; }
+            if (results.Has("total_voters")) vm.PollTotal = results.Int("total_voters");
+            if (results.Has("results"))
+            {
+                foreach (var r in results.Objs("results"))
+                {
+                    byte[] key = r.Bytes("option");
+                    foreach (var o in vm.PollOptions)
+                        if (SameBytes(o.Option, key))
+                        {
+                            o.Chosen = r.Flag("chosen");
+                            o.Correct = r.Flag("correct");
+                            o.Voters = r.Int("voters");
+                        }
+                }
+            }
+            vm.RefreshPoll();
+        }
+
+        static bool SameBytes(byte[] a, byte[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
         }
 
         /// <summary>The largest JPEG preview of a document up to 320 px, or null.</summary>
