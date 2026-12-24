@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="RetroTel.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -21,6 +21,17 @@
                     <Button x:Name="SignOutButton" Content="Sign out" Click="SignOut_Click" />
                 </StackPanel>
 
+                <TextBlock Text="Stars and Premium" Style="{StaticResource SectionHeader}" />
+                <TextBlock x:Name="StarsText" Style="{StaticResource BodyTextBlockStyle}" Text="Telegram Stars: loading" />
+                <TextBlock x:Name="PremiumText" Style="{StaticResource SecondaryText}" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Stars history" Click="StarsHistory_Click" Margin="0,0,8,0" />
+                    <Button Content="My gifts" Click="Gifts_Click" Margin="0,0,8,0" />
+                </StackPanel>
+                <Button Content="Buy Stars or Premium" Click="BuyStars_Click" Margin="0,8,0,0" />
+                <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="RetroTel doesn't sell anything. Buying opens Telegram's own @PremiumBot." />
+
                 <TextBlock Text="Theme" Style="{StaticResource SectionHeader}" />
                 <RadioButton x:Name="ThemeSystem" Content="Use my Windows setting" GroupName="Theme" Checked="Theme_Checked" Tag="" />
                 <RadioButton x:Name="ThemeLight" Content="Light" GroupName="Theme" Checked="Theme_Checked" Tag="light" />
@@ -34,7 +45,7 @@
 
                 <TextBlock Text="Licenses" Style="{StaticResource SectionHeader}" />
                 <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                           Text="RetroTel is based on Amigram by tallfly, MIT License. Copyright (c) tallfly and RetroTel contributors.&#x0a;&#x0a;Uses the Bouncy Castle cryptography library, MIT License. Copyright (c) The Legion of the Bouncy Castle Inc.&#x0a;&#x0a;Uses ZXing.Net for sign-in QR codes, Apache License 2.0. Copyright (c) ZXing authors.&#x0a;&#x0a;Uses Concentus (a C# port of the Opus codec) for voice messages, BSD License. Copyright (c) Xiph.Org Foundation, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Logan Stromberg.&#x0a;&#x0a;Uses SkiaSharp and Skia to show stickers, MIT and BSD Licenses. Copyright (c) Microsoft Corporation and Google Inc.&#x0a;&#x0a;Emoji from Microsoft's Fluent Emoji, MIT License. Copyright (c) Microsoft Corporation. Flags and a few others from Twemoji, graphics licensed CC-BY 4.0. Copyright (c) Twitter, Inc and other contributors.&#x0a;&#x0a;Telegram is a trademark of Telegram FZ-LLC. RetroTel is not made by Telegram." />
+                           Text="RetroTel is based on Amigram by tallfly, MIT License. Copyright (c) tallfly and RetroTel contributors.&#x0a;&#x0a;Uses the Bouncy Castle cryptography library, MIT License. Copyright (c) The Legion of the Bouncy Castle Inc.&#x0a;&#x0a;Uses ZXing.Net for sign-in QR codes, Apache License 2.0. Copyright (c) ZXing authors.&#x0a;&#x0a;Uses Concentus (a C# port of the Opus codec) for voice messages, BSD License. Copyright (c) Xiph.Org Foundation, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Logan Stromberg.&#x0a;&#x0a;Uses SkiaSharp and Skia to show stickers, MIT and BSD Licenses. Copyright (c) Microsoft Corporation and Google Inc.&#x0a;&#x0a;Uses libvpx to play video stickers, BSD License with an additional patent grant. Copyright (c) The WebM project authors.&#x0a;&#x0a;Emoji from Microsoft's Fluent Emoji, MIT License. Copyright (c) Microsoft Corporation. Flags and a few others from Twemoji, graphics licensed CC-BY 4.0. Copyright (c) Twitter, Inc and other contributors.&#x0a;&#x0a;Telegram is a trademark of Telegram FZ-LLC. RetroTel is not made by Telegram." />
             </StackPanel>
         </ScrollViewer>
     </Grid>

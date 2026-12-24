@@ -1,5 +1,8 @@
-using System;
+﻿using System;
+using System.Linq;
+using System.Threading.Tasks;
 using MetroTelegram;
+using MetroTelegram.TL;
 using MetroTelegram.Crypto;
 using Windows.ApplicationModel;
 using Windows.UI.Xaml;
@@ -26,6 +29,60 @@ namespace RetroTel
             string theme = App.ThemeChoice;
             (theme == "light" ? ThemeLight : theme == "dark" ? ThemeDark : ThemeSystem).IsChecked = true;
             _loading = false;
+            var u = LoadStarsAsync();
+        }
+
+        StarsStatus _stars;
+
+        async Task LoadStarsAsync()
+        {
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                var svc = new StarsService(TgSession.RpcEngine);
+                _stars = await svc.GetStatusAsync();
+                StarsText.Text = "Telegram Stars: " + _stars.Balance + " \u2B50";
+                PremiumText.Text = await svc.IsPremiumAsync() ? "Telegram Premium is on." : "No Telegram Premium.";
+            }
+            catch { StarsText.Text = "Telegram Stars: couldn't load"; }
+        }
+
+        async void StarsHistory_Click(object sender, RoutedEventArgs e)
+        {
+            if (_stars == null) return;
+            if (_stars.History.Count == 0) { await Ui.AlertAsync("No Stars spent or received yet.", "Stars history"); return; }
+            var panel = new StackPanel();
+            foreach (var t in _stars.History)
+            {
+                var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+                row.ColumnDefinitions.Add(new ColumnDefinition());
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var left = new StackPanel();
+                left.Children.Add(new TextBlock { Text = t.Title, Style = (Style)Application.Current.Resources["BodyTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
+                left.Children.Add(new TextBlock { Text = t.DateText, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Opacity = 0.7 });
+                var amount = new TextBlock { Text = t.AmountText, Style = (Style)Application.Current.Resources["BaseTextBlockStyle"], Margin = new Thickness(12, 0, 0, 0) };
+                Grid.SetColumn(amount, 1);
+                row.Children.Add(left);
+                row.Children.Add(amount);
+                panel.Children.Add(row);
+            }
+            await new ContentDialog
+            {
+                Title = "Stars history",
+                Content = new ScrollViewer { Content = panel, MaxHeight = 400 },
+                PrimaryButtonText = "Close"
+            }.ShowAsync();
+        }
+
+        async void Gifts_Click(object sender, RoutedEventArgs e)
+        {
+            await ProfilePage.ShowGiftsAsync(TgApi.SelfId, 0, 1, "My gifts");
+        }
+
+        async void BuyStars_Click(object sender, RoutedEventArgs e)
+        {
+            if (!await Links.OpenChatAsync("PremiumBot", null))
+                await Ui.AlertAsync("Couldn't open @PremiumBot. Check your connection and try again.");
         }
 
         bool _loading;

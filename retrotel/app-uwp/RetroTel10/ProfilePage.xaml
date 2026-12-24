@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="RetroTel.ProfilePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -25,6 +25,7 @@
 
                 <Button x:Name="MessageButton" Content="Send message" Margin="0,16,0,0" Visibility="Collapsed" Click="Message_Click" />
                 <Button x:Name="SecretButton" Content="Start secret chat" Margin="0,8,0,0" Visibility="Collapsed" Click="Secret_Click" />
+                <Button x:Name="GiftsButton" Content="Gifts" Margin="0,8,0,0" Visibility="Collapsed" Click="Gifts_Click" />
 
                 <StackPanel x:Name="UsernamePanel" Visibility="Collapsed" Margin="0,24,0,0">
                     <TextBlock Text="Username" Style="{StaticResource CaptionTextBlockStyle}"

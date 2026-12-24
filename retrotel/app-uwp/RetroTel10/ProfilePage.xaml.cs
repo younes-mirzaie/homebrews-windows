@@ -1,6 +1,7 @@
-// The profile of a person, group or channel, opened from a chat's title or a sender's picture.
+﻿// The profile of a person, group or channel, opened from a chat's title or a sender's picture.
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using MetroTelegram;
 using MetroTelegram.TL;
 using MetroTelegram.ViewModels;
@@ -44,6 +45,7 @@ namespace RetroTel
                 Initials.Text = p.Initials ?? "";
                 StatusText.Text = p.Status ?? "";
                 SecretButton.Visibility = _args.PeerType == 1 && _args.Id != TgApi.SelfId && !p.IsBot ? Visibility.Visible : Visibility.Collapsed;
+                GiftsButton.Visibility = _args.PeerType == 1 || _args.PeerType == TgApi.PeerChannel ? Visibility.Visible : Visibility.Collapsed;
                 Show(UsernamePanel, UsernameText, string.IsNullOrEmpty(p.Username) ? null : "@" + p.Username);
                 Show(PhonePanel, PhoneText, p.Phone);
                 AboutLabel.Text = _args.PeerType == 1 ? "Bio" : "Description";
@@ -95,6 +97,74 @@ namespace RetroTel
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't start a secret chat.", ex); }
             finally { SecretButton.IsEnabled = true; }
+        }
+
+        async void Gifts_Click(object sender, RoutedEventArgs e)
+        {
+            await ShowGiftsAsync(_args.Id, _args.AccessHash, _args.PeerType, "Gifts for " + NameText.Text);
+        }
+
+        /// <summary>The gifts on a profile, in a dialog: the gift's picture, name, who sent it and its value.</summary>
+        internal static async Task ShowGiftsAsync(long id, long accessHash, int peerType, string title)
+        {
+            GiftList gifts;
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                gifts = await new StarsService(TgSession.RpcEngine).GetGiftsAsync(id, accessHash, peerType);
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't load the gifts.", ex); return; }
+            if (gifts.Gifts.Count == 0) { await Ui.AlertAsync("No gifts to show.", title); return; }
+            var panel = new StackPanel();
+            var pictures = new System.Collections.Generic.List<Tuple<Image, MessageItemViewModel>>();
+            foreach (var g in gifts.Gifts)
+            {
+                var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+                row.ColumnDefinitions.Add(new ColumnDefinition());
+                var image = new Image { Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Top };
+                if (g.Sticker != null) pictures.Add(Tuple.Create(image, g.Sticker));
+                var text = new StackPanel();
+                Grid.SetColumn(text, 1);
+                text.Children.Add(new TextBlock { Text = g.Title, Style = (Style)Application.Current.Resources["BaseTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
+                string line = (string.IsNullOrEmpty(g.From) ? "" : "From " + g.From + ", ") + g.Date.ToString("d") + (g.Stars > 0 ? ", " + g.Stars + " Stars" : "");
+                text.Children.Add(new TextBlock { Text = line, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+                if (!string.IsNullOrEmpty(g.Message))
+                    text.Children.Add(new TextBlock { Text = g.Message, Style = (Style)Application.Current.Resources["BodyTextBlockStyle"], TextWrapping = TextWrapping.Wrap });
+                row.Children.Add(image);
+                row.Children.Add(text);
+                panel.Children.Add(row);
+            }
+            var dialog = new ContentDialog
+            {
+                Title = gifts.Count > gifts.Gifts.Count ? title + " (" + gifts.Count + ")" : title,
+                Content = new ScrollViewer { Content = panel, MaxHeight = 420 },
+                PrimaryButtonText = "Close"
+            };
+            var load = LoadGiftPicturesAsync(pictures);
+            await dialog.ShowAsync();
+        }
+
+        static async Task LoadGiftPicturesAsync(System.Collections.Generic.List<Tuple<Image, MessageItemViewModel>> pictures)
+        {
+            var media = new MediaService(TgSession.RpcEngine);
+            foreach (var p in pictures)
+            {
+                var s = p.Item2;
+                if (s.DocumentThumb == null) continue;
+                try
+                {
+                    byte[] bytes = await media.LoadDocumentThumbAsync(s.DocumentId, s.DocumentAccessHash, s.DocumentFileReference, s.DocumentThumb);
+                    var image = await Ui.ImageAsync(bytes, 96);
+                    if (image == null)
+                    {
+                        byte[] png = await Task.Run(() => WebP.ToPng(bytes));
+                        if (png != null) image = await Ui.ImageAsync(png, 96);
+                    }
+                    if (image != null) p.Item1.Source = image;
+                }
+                catch { }
+            }
         }
 
         void Member_Click(object sender, ItemClickEventArgs e)

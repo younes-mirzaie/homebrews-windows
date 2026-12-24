@@ -861,6 +861,12 @@ namespace RetroTel
                 OpenSecret(msg);
                 return;
             }
+            if (msg != null && msg.IsPaidLocked && !msg.IsOutgoing && msg.Id > 0)
+            {
+                e.Handled = true;
+                var paid = UnlockPaidAsync(msg);
+                return;
+            }
             if (msg == null || !msg.IsSponsored) return;
             e.Handled = true;
             var unused = OpenSponsoredAsync(msg);
@@ -896,6 +902,8 @@ namespace RetroTel
             }
             if (msg.Id > 0 && !msg.IsService) Add(menu, "React", () => ShowReactionPicker(element, msg));
             if (msg.Id > 0) Add(menu, "Reply", () => StartReply(msg));
+            if (msg.Id > 0 && !msg.IsService && _chat.PeerType == TgApi.PeerChannel && !_isGroup)
+                Add(menu, "Send a Star", () => { var u = SendStarAsync(msg); });
             if (msg.HasPoll && msg.PollVoted && !msg.PollClosed && !msg.PollQuiz) Add(menu, "Retract vote", () => { var u = VoteAsync(msg, null); });
             if (msg.Id > 0 && msg.IsOutgoing && !msg.IsService && !string.IsNullOrEmpty(msg.Text)) Add(menu, "Edit", () => StartEdit(msg));
             if (msg.Id > 0 && !msg.IsService) Add(menu, "Forward", () => { var u = ForwardAsync(msg); });

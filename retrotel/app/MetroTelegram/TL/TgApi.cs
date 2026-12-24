@@ -324,6 +324,33 @@ namespace MetroTelegram.TL
 
             string text = m.Str("message");
             var media = m.Obj("media");
+            // a paid post: once bought, its first photo or video shows like any other; until then, its price
+            if (media != null && media.Is("messageMediaPaidMedia"))
+            {
+                vm.PaidStars = media.Long("stars_amount");
+                TlObject inner = null;
+                int count = 0;
+                foreach (var x in media.Objs("extended_media"))
+                {
+                    count++;
+                    if (inner == null && x.Is("messageExtendedMedia")) inner = x.Obj("media");
+                }
+                if (inner != null)
+                {
+                    vm.PaidUnlocked = true;
+                    media = inner;
+                }
+                else
+                {
+                    vm.Entities = MapEntities(m, 0);
+                    FinishMessage(m, vm, peers);
+                    string what = count > 1 ? count + " photos or videos" : "A photo or video";
+                    string label = "\u2B50 " + what + " for " + vm.PaidStars + " Stars." + (vm.IsOutgoing ? "" : " Tap to unlock.");
+                    vm.Entities = ShiftEntities(vm.Entities, string.IsNullOrEmpty(text) ? 0 : label.Length + 1);
+                    vm.Text = string.IsNullOrEmpty(text) ? label : label + "\n" + text;
+                    return vm;
+                }
+            }
             // a photo or video that disappears: nothing shows in the chat until it is opened
             if (media != null && (media.Is("messageMediaPhoto") || media.Is("messageMediaDocument")) && media.Has("ttl_seconds"))
             {
@@ -409,6 +436,13 @@ namespace MetroTelegram.TL
             vm.Text = text;
             FinishMessage(m, vm, peers);
             return vm;
+        }
+
+        static List<TextSpan> ShiftEntities(List<TextSpan> spans, int shift)
+        {
+            if (spans == null || shift == 0) return spans;
+            foreach (var x in spans) x.Offset += shift;
+            return spans;
         }
 
         static void FinishMessage(TlObject m, MessageItemViewModel vm, Dictionary<long, PeerInfo> peers)

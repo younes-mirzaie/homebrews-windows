@@ -228,6 +228,10 @@ namespace MetroTelegram.ViewModels
         // "via @bot" when an inline bot made the message
         public string ViaBot { get; set; }
         public long ViaBotId { get; set; }
+        // a paid post: its price in Stars, and whether this account has bought it
+        public long PaidStars { get; set; }
+        public bool PaidUnlocked { get; set; }
+        public bool IsPaidLocked => PaidStars > 0 && !PaidUnlocked;
         public long ViaBotAccessHash { get; set; }
         public Visibility ViaBotVisibility => string.IsNullOrEmpty(ViaBot) ? Visibility.Collapsed : Visibility.Visible;
 
