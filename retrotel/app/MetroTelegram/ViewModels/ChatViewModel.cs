@@ -172,15 +172,16 @@ namespace MetroTelegram.ViewModels
         public bool IsGif { get; set; }
         public int VideoSeconds { get; set; }
         public string DocumentThumb { get; set; }   // preview size type, null if none
-        // a GIF that plays in the chat once downloaded (a local file address)
-        private Uri _gifUri;
-        public Uri GifUri
+        // a GIF that plays in the chat once downloaded: a looping playback source over the
+        // still preview, which stays underneath so the bubble keeps its size while the video starts
+        private object _gifSource;
+        public object GifSource
         {
-            get { return _gifUri; }
-            set { _gifUri = value; OnPropertyChanged(); OnPropertyChanged(nameof(GifVisibility)); OnPropertyChanged(nameof(PhotoVisibility)); OnPropertyChanged(nameof(VideoBadgeVisibility)); OnPropertyChanged(nameof(StillVisibility)); }
+            get { return _gifSource; }
+            set { _gifSource = value; OnPropertyChanged(); OnPropertyChanged(nameof(GifVisibility)); OnPropertyChanged(nameof(PhotoVisibility)); OnPropertyChanged(nameof(VideoBadgeVisibility)); }
         }
-        public Visibility GifVisibility => GifUri != null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility StillVisibility => GifUri == null && StickerFrame == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility GifVisibility => GifSource != null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility StillVisibility => StickerFrame == null ? Visibility.Visible : Visibility.Collapsed;
 
         // an animated sticker's moving picture, and the player behind it (front-end object)
         private ImageSource _stickerFrame;
@@ -192,7 +193,7 @@ namespace MetroTelegram.ViewModels
         public Visibility StickerFrameVisibility => StickerFrame != null ? Visibility.Visible : Visibility.Collapsed;
         public object StickerPlayer { get; set; }
         public string VideoBadge => IsGif ? "GIF" : (VideoSeconds / 60) + ":" + (VideoSeconds % 60).ToString("00");
-        public Visibility VideoBadgeVisibility => IsVideo && PhotoImage != null && GifUri == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility VideoBadgeVisibility => IsVideo && PhotoImage != null && GifSource == null ? Visibility.Visible : Visibility.Collapsed;
 
         // Voice message (Opus in OGG); the play row replaces the file row
         public bool IsVoice { get; set; }
@@ -241,7 +242,7 @@ namespace MetroTelegram.ViewModels
         // a disappearing photo or video: the media to open (null once it's gone), and how long it shows
         public MessageItemViewModel SecretMedia { get; set; }
         public int SecretTtl { get; set; }
-        public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifUri != null || StickerFrame != null;
+        public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifSource != null || StickerFrame != null;
         public Visibility PhotoVisibility => HasPhoto ? Visibility.Visible : Visibility.Collapsed;
 
         private BitmapImage _photoImage;

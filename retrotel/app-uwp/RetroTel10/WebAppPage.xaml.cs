@@ -241,7 +241,7 @@ namespace RetroTel
                         break;
                 }
             }
-            catch (Exception ex) { CrashLog.Write("webapp " + type, ex); }
+            catch { /* a Mini App asking for something odd gets no answer */ }
         }
 
         static string Str(JsonObject o, string key)

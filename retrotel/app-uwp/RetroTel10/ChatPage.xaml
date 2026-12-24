@@ -128,9 +128,9 @@
                                        Visibility="{Binding StillVisibility}" />
                                 <Image Source="{Binding StickerFrame}" Visibility="{Binding StickerFrameVisibility}" Width="160" Height="160" />
                                 <!-- GIFs play on their own, silently, on a loop -->
-                                <MediaElement Source="{Binding GifUri}" Visibility="{Binding GifVisibility}" AutoPlay="True" IsLooping="True" IsMuted="True"
-                                              AreTransportControlsEnabled="False" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}"
-                                              Stretch="Uniform" AudioCategory="Other" />
+                                <MediaPlayerElement Source="{Binding GifSource}" Visibility="{Binding GifVisibility}" AutoPlay="True"
+                                                    AreTransportControlsEnabled="False" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}"
+                                                    Stretch="Uniform" IsHitTestVisible="False" />
                                 <!-- videos and GIFs: a play badge with the length -->
                                 <Border Visibility="{Binding VideoBadgeVisibility}" Background="#99000000" Padding="6,2" Margin="6"
                                         HorizontalAlignment="Left" VerticalAlignment="Bottom">
@@ -282,6 +282,32 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+            <!-- stickers and GIFs to send: tabs on top (recent, favorites, GIFs, each sticker set), pictures below -->
+            <Grid x:Name="PickerPanel" Visibility="Collapsed" Height="300">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                    <StackPanel x:Name="PickerTabs" Orientation="Horizontal" Padding="8,0" />
+                </ScrollViewer>
+                <AutoSuggestBox x:Name="GifSearch" Grid.Row="1" Visibility="Collapsed" PlaceholderText="Search GIFs" QueryIcon="Find"
+                                Margin="12,0,12,4" QuerySubmitted="GifSearch_QuerySubmitted" />
+                <GridView x:Name="PickerGrid" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True" ItemClick="PickerItem_Click"
+                          Padding="8,0">
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Width="{Binding Size}" Height="{Binding Size}">
+                                <Image Source="{Binding Image}" Stretch="Uniform" />
+                                <TextBlock Text="{Binding Label}" Visibility="{Binding LabelVisibility}" Style="{StaticResource CaptionTextBlockStyle}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+                <TextBlock x:Name="PickerEmpty" Grid.Row="2" Visibility="Collapsed" Margin="12" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" />
+            </Grid>
             <!-- an inline bot's answers to "@bot query" -->
             <ListView x:Name="InlineList" Visibility="Collapsed" MaxHeight="280" SelectionMode="None" IsItemClickEnabled="True"
                       ItemClick="InlineResult_Click">
@@ -319,6 +345,10 @@
             <TextBox x:Name="ComposeBox" Grid.Column="1" PlaceholderText="Type a message" AcceptsReturn="True" TextWrapping="Wrap"
                      MaxHeight="120" Margin="0,8" VerticalAlignment="Center" InputScope="Chat" TextChanged="ComposeBox_TextChanged" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button x:Name="PickerButton" Style="{StaticResource ComposeButton}" Click="PickerToggle_Click"
+                        ToolTipService.ToolTip="Stickers and GIFs">
+                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE76E;" FontSize="20" />
+                </Button>
                 <Button x:Name="CommandsButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="Commands_Click"
                         ToolTipService.ToolTip="Commands and quick replies">
                     <TextBlock Text="/" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />

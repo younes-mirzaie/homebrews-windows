@@ -99,10 +99,10 @@ namespace RetroTel
                 KeyboardPanel.Visibility = Visibility.Collapsed;
                 await LoadInlineThumbsAsync(items, gen);
             }
-            catch (Exception ex)
+            catch
             {
                 // a bot that doesn't answer just shows nothing; the text can still be sent as a message
-                CrashLog.Write("inline", ex);
+
                 if (gen == _inlineGen) HideInline();
             }
         }

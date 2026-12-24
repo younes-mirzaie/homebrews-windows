@@ -29,7 +29,11 @@ namespace RetroTel
 
         void InitBots()
         {
-            ComposeBox.GotFocus += (s, e) => { if (KeyboardPanel.Visibility == Visibility.Visible) KeyboardPanel.Visibility = Visibility.Collapsed; };
+            ComposeBox.GotFocus += (s, e) =>
+            {
+                if (KeyboardPanel.Visibility == Visibility.Visible) KeyboardPanel.Visibility = Visibility.Collapsed;
+                HidePicker();
+            };
         }
 
         void ResetBots(string startParam)
@@ -44,6 +48,7 @@ namespace RetroTel
             StartBotButton.Visibility = Visibility.Collapsed;
             ComposeBox.PlaceholderText = "Type a message";
             HideInline();
+            HidePicker();
         }
 
         /// <summary>Loads the chat's bots and their commands; a private chat with a bot gets a Start button until it's used.</summary>

@@ -65,6 +65,8 @@ namespace RetroTel
             _reactionsPoll.Start();
             Formatted.CommandTapped = OnCommandTapped;
             TgApi.TopicPeerId = _chat.PeerId; TgApi.TopicId = _topicId;   // back from another page
+            foreach (var g in _pausedGifs) g.Item1.GifSource = g.Item2;
+            _pausedGifs.Clear();
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
             var args = e.Parameter as ChatArgs;
             if (args == null) return;
@@ -93,6 +95,7 @@ namespace RetroTel
         }
 
         int _polls;
+        readonly List<Tuple<MessageItemViewModel, object>> _pausedGifs = new List<Tuple<MessageItemViewModel, object>>();
 
         // a person's chat shows when they were last online, under their name
         async Task RefreshLastSeenAsync()
@@ -119,6 +122,10 @@ namespace RetroTel
             TgSession.PollChanged -= OnPoll;
             StopVoice();
             foreach (var p in _players) p.Stop();
+            // GIFs stop while the chat is out of sight and start again on the way back
+            _pausedGifs.Clear();
+            foreach (var m in _chat.Messages)
+                if (m.GifSource != null) { _pausedGifs.Add(Tuple.Create(m, m.GifSource)); m.GifSource = null; }
             Voice.Cancel();
             TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
@@ -173,7 +180,7 @@ namespace RetroTel
                 await ShowSponsoredAsync();
 
                 var media = new MediaService(TgSession.RpcEngine);
-                foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null || x.IsSticker).Reverse())
+                foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null || x.IsSticker || x.IsGif).Reverse())
                     await LoadPhotoAsync(media, m);
             }
             catch (Exception ex)
@@ -272,7 +279,13 @@ namespace RetroTel
                     file = await cache.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
                     await FileIO.WriteBytesAsync(file, bytes);
                 }
-                await OnUi(() => m.GifUri = new Uri("ms-appdata:///localcache/" + name));
+                // a looping playlist of one: MediaPlayerElement plays it on its own, with no sound track to mute
+                await OnUi(() =>
+                {
+                    var list = new Windows.Media.Playback.MediaPlaybackList { AutoRepeatEnabled = true };
+                    list.Items.Add(new Windows.Media.Playback.MediaPlaybackItem(Windows.Media.Core.MediaSource.CreateFromStorageFile(file)));
+                    m.GifSource = list;
+                });
             }
             catch { /* the preview picture stays */ }
         }
@@ -314,7 +327,7 @@ namespace RetroTel
                 if (msg.Keyboard != null) UpdateKeyboard();
                 if (!e.IsOut) StartBotButton.Visibility = Visibility.Collapsed;
                 ScrollToEnd();
-                if (msg.PhotoId != 0 || msg.DocumentThumb != null || msg.IsSticker) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
+                if (msg.PhotoId != 0 || msg.DocumentThumb != null || msg.IsSticker || msg.IsGif) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)e.MsgId);
             });
