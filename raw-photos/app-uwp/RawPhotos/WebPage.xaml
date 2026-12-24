@@ -15,18 +15,26 @@
                 <ToggleSwitch x:Name="Switch" Margin="0,12,0,0" Toggled="Switch_Toggled" AutomationProperties.Name="Web access" />
 
                 <StackPanel x:Name="Details" Visibility="Collapsed">
-                    <TextBlock Text="Address" Style="{StaticResource Note}" Margin="0,12,0,0" />
+                    <TextBlock Text="Raw Photos Sync" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,8" />
+                    <TextBlock Style="{StaticResource Note}"
+                               Text="Copies new photos to a folder on your computer. Open it there and scan the code it shows. Keep this app open while copying." />
+                    <Button x:Name="Scan" Content="Scan QR code" Margin="0,12,0,0" Click="Scan_Click" />
+
+                    <TextBlock Text="Browser" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,24,0,8" />
+                    <TextBlock Text="Address" Style="{StaticResource Note}" />
                     <TextBlock x:Name="AddressText" Style="{StaticResource TitleTextBlockStyle}" IsTextSelectionEnabled="True" />
-                    <TextBlock Text="Code, asked once on each computer" Style="{StaticResource Note}" Margin="0,16,0,0" />
+                    <TextBlock Text="Code, asked once on each computer" Style="{StaticResource Note}" Margin="0,12,0,0" />
                     <TextBlock x:Name="CodeText" Style="{StaticResource TitleTextBlockStyle}" CharacterSpacing="100" />
-                    <TextBlock Style="{StaticResource Note}" Margin="0,16,0,0"
-                               Text="Open the address in a browser, or start Raw Photos Sync on the computer: it finds this phone by itself and copies new photos into its own folder. Keep this app open while copying." />
-                    <Button x:Name="Forget" Content="Disconnect all computers" Margin="0,16,0,0" Click="Forget_Click" />
+                </StackPanel>
+
+                <StackPanel x:Name="Linked" Visibility="Collapsed">
+                    <TextBlock Text="Linked devices" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,24,0,8" />
+                    <StackPanel x:Name="Devices" />
                 </StackPanel>
 
                 <TextBlock Text="About" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,32,0,8" />
                 <TextBlock x:Name="VersionText" Style="{StaticResource Note}" />
-                <TextBlock Style="{StaticResource Note}" Text="Open source under the Mozilla Public License 2.0." />
+                <TextBlock Style="{StaticResource Note}" Text="Open source under the Mozilla Public License 2.0. Reads QR codes with ZXing.Net (Apache License 2.0)." />
                 <HyperlinkButton Content="Source code and Raw Photos Sync" NavigateUri="https://github.com/younes-mirzaie/homebrews-windows/tree/main/raw-photos" />
             </StackPanel>
         </ScrollViewer>

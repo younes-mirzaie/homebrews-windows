@@ -60,20 +60,29 @@ try {
     WaitFor 'the new version' { Find Text "Version $version" } | Out-Null
     WaitFor 'removing the old version' { !(Test-Path "$app.old") } | Out-Null
     "updated after $([int]$clock.Elapsed.TotalSeconds) s"
-    WaitFor 'not finding the phone' { Find Button 'Look again' } | Out-Null
+    WaitFor 'the QR code' { Find Image 'QR code for the phone' } | Out-Null
+    WaitFor 'the address box' { Find Button 'Connect' } | Out-Null
     WaitFor "removing the old version's unpacked files" { @(Get-ChildItem "$env:TEMP\.net\My photos").Count -eq 1 } | Out-Null
-    Shot 'windows-not-found'
-    Answer '127.0.0.1' 'Look again'
-    WaitFor 'the code' { Find Button 'Connect' } | Out-Null
-    Answer '111111' 'Connect'
+    Shot 'windows-qr'
+    Answer '127.0.0.1' 'Connect'
+    WaitFor 'the code' { Find Button 'Link' } | Out-Null
+    Answer '111111' 'Link'
     WaitFor 'the wrong code message' { Find Text "That code isn't right*" } | Out-Null
     Shot 'windows-code'
-    Answer '123456' 'Connect'
+    Answer '123456' 'Link'
     WaitFor 'the photos' { Find Button 'Sync again' } | Out-Null
     Shot 'windows-done'
     1..3 | ForEach-Object { if ((Get-FileHash "$work\phone\WP_${_}_Raw.dng").Hash -ne (Get-FileHash "$work\photos\WP_${_}_Raw.dng").Hash) { throw "photo $_ differs" } }
     if ((Get-ChildItem "$work\photos").Count -ne 4) { throw 'something else was left in the folder' }
     Get-Process 'My photos' | ForEach-Object { $_.CloseMainWindow() | Out-Null }
     WaitFor 'the core to end with the window' { !(Get-Process sync-core -ErrorAction SilentlyContinue) } | Out-Null
+    # an app kept among the programs asks where the photos go
+    New-Item "$work\Programs\Sync" -ItemType Directory | Out-Null
+    Copy-Item $app "$work\Programs\Sync\My photos.exe"
+    $env:LOCALAPPDATA = $work
+    Start-Process "$work\Programs\Sync\My photos.exe"
+    WaitFor 'the folder question' { Find Button 'Choose folder' } | Out-Null
+    Shot 'windows-folder'
+    Get-Process 'My photos' | ForEach-Object { $_.CloseMainWindow() | Out-Null }
     'OK'
 } finally { $jobs | Stop-Process -ErrorAction SilentlyContinue }

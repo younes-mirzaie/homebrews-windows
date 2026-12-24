@@ -4,7 +4,9 @@
 //   dotnet run -- develop <in.dng> <long side> <out.ppm>    prints the time taken
 //   DNG=<in.dng> dotnet run -- checks                       turning, names, damaged files
 //   dotnet run -- preview <in.dng> <long side> <out.jpg>
-//   dotnet run -- serve <folder> <port>                     the web side over a folder; code 123456
+//   dotnet run -- serve <folder> <port>                     the web side over a folder; code 123456;
+//                                                           a line of input is taken as a scanned QR code
+//   dotnet run -- qr <in.ppm>                               the text of the QR code in a picture
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -46,9 +48,27 @@ static class Program
                 if (p != null) File.WriteAllBytes(a[3], p.Data);
                 return 0;
             }
+        if (a.Length == 2 && a[0] == "qr")
+        {
+            var ppm = File.ReadAllBytes(a[1]);   // P6, width and height, 255, each on a line
+            int at = 0;
+            var head = new List<string>();
+            while (head.Count < 3) { int end = Array.IndexOf(ppm, (byte)'\n', at); head.Add(System.Text.Encoding.ASCII.GetString(ppm, at, end - at)); at = end + 1; }
+            int w = int.Parse(head[1].Split(' ')[0]), h = int.Parse(head[1].Split(' ')[1]);
+            var bgra = new byte[w * h * 4];
+            for (int i = 0; i < w * h; i++) for (int c = 0; c < 3; c++) bgra[i * 4 + 2 - c] = ppm[at + i * 3 + c];
+            var clock = Stopwatch.StartNew();
+            string text = QrReader.Read(bgra, w, h);
+            Console.WriteLine(text ?? "none");
+            Console.Error.WriteLine(clock.ElapsedMilliseconds + " ms");
+            return text == null ? 1 : 0;
+        }
         if (a.Length == 3 && a[0] == "serve")
         {
-            var server = new WebServer(new Folder(a[1]), new Pairing("123456"), File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../web/index.html")));
+            var pairing = new Pairing("123456");
+            pairing.Changed += () => Console.WriteLine("linked: " + string.Join(", ", pairing.Devices.Select(d => d.Name)));
+            new Thread(() => { string line; while ((line = Console.ReadLine()) != null) Console.WriteLine("scanned: " + pairing.Link(line)); }) { IsBackground = true }.Start();
+            var server = new WebServer(new Folder(a[1]), pairing, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../web/index.html")));
             var l = new TcpListener(IPAddress.Loopback, int.Parse(a[2]));
             l.Start();
             Console.WriteLine("ready");
@@ -76,6 +96,16 @@ static class Program
         var l = new List<PhotoInfo> { new PhotoInfo { Id = "bbbbbbbb", Name = "a.dng" }, new PhotoInfo { Id = "aaaaaaaa", Name = "A.dng" } };
         PhotoInfo.MakeNamesUnique(l);
         if (l[1].Name != "A.dng" || l[0].Name != "a_bbbbbb.dng") { Console.WriteLine("names: " + l[0].Name); return 1; }
+        // linked devices: stored by 0.3, scanned, unlinked
+        var old = new Pairing("123456\nQUJD");
+        string key = new string('a', 48);
+        if (old.Devices.Count != 1 || !old.Link("rawphotos:link?key=" + key + "&name=My%20Mac%09") || old.Link("rawphotos:link?key=abc") || old.Link("https://example.com")
+            || !old.Link("rawphotos:link?key=" + key + "&name=My%20Mac")) { Console.WriteLine("link"); return 1; }
+        var again = new Pairing(old.State);
+        if (again.Code != "123456" || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "QUJD")
+        { Console.WriteLine("stored devices: " + again.State); return 1; }
+        again.Unlink("QUJD");
+        if (again.Devices.Count != 1 || again.Devices[0].Name != "My Mac") { Console.WriteLine("unlink"); return 1; }
         // a preview stored as plain RGB: 4x2, little-endian, two strips of one row
         var rgb = Enumerable.Range(1, 24).Select(i => (byte)i).ToArray();
         var tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
