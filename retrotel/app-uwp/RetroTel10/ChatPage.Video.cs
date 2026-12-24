@@ -1,4 +1,4 @@
-// Recording or picking a video to send, and round video messages (square, up to a minute).
+﻿// Recording or picking a video to send, and round video messages (square, up to a minute).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -68,7 +68,8 @@ namespace RetroTel
 
         async Task SendVideoFileAsync(StorageFile file, bool round)
         {
-            string caption = round ? "" : (ComposeBox.Text ?? "").Trim();
+            string caption = round ? "" : await AskCaptionAsync(new List<StorageFile> { file });
+            if (caption == null) return;
             MessageItemViewModel local = null;
             try
             {

@@ -647,7 +647,8 @@ namespace RetroTel
                 await Ui.AlertAsync("RetroTel can send files up to 100 MB for now.", "File too big");
                 return;
             }
-            string caption = (ComposeBox.Text ?? "").Trim();
+            string caption = await AskCaptionAsync(new List<StorageFile> { file });
+            if (caption == null) return;
             MessageItemViewModel local = null;
             try
             {
@@ -686,7 +687,8 @@ namespace RetroTel
         // several photos at once go out as an album (Telegram allows up to 10)
         async Task SendAlbumAsync(List<StorageFile> files)
         {
-            string caption = (ComposeBox.Text ?? "").Trim();
+            string caption = await AskCaptionAsync(files);
+            if (caption == null) return;
             var locals = new List<MessageItemViewModel>();
             try
             {
@@ -825,7 +827,8 @@ namespace RetroTel
             if (files.Count > 1 && ttl == 0) { await SendAlbumAsync(files.Take(10).ToList()); return; }
             StorageFile file = files[0];
 
-            string caption = (ComposeBox.Text ?? "").Trim();
+            string caption = await AskCaptionAsync(new List<StorageFile> { file });
+            if (caption == null) return;
             MessageItemViewModel local = null;
             try
             {

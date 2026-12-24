@@ -22,6 +22,57 @@ namespace RetroTel
             Add(menu, "Checklist", () => { var u = MakeChecklistAsync(); });
         }
 
+        /// <summary>
+        /// Shows what's about to be sent (pictures as thumbnails, other files by name) with a caption box,
+        /// filled from the text box. Returns the caption, or null if canceled.
+        /// </summary>
+        async Task<string> AskCaptionAsync(IList<Windows.Storage.StorageFile> files)
+        {
+            var panel = new StackPanel();
+            var thumbs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            foreach (var f in files.Take(4))
+            {
+                bool picture = f.ContentType.StartsWith("image/") || f.ContentType.StartsWith("video/");
+                if (picture)
+                {
+                    var image = new Image { Height = files.Count == 1 ? 200 : 80, MaxWidth = files.Count == 1 ? 300 : 80, Stretch = Windows.UI.Xaml.Media.Stretch.UniformToFill, Margin = new Thickness(0, 0, 4, 0) };
+                    thumbs.Children.Add(image);
+                    var load = LoadThumbAsync(f, image);
+                }
+                else
+                {
+                    long size = 0;
+                    try { size = (long)(await f.GetBasicPropertiesAsync()).Size; } catch { }
+                    panel.Children.Add(new TextBlock { Text = f.Name + (size > 0 ? ", " + (size >= 1048576 ? (size / 1048576.0).ToString("0.0") + " MB" : Math.Max(1, size / 1024) + " KB") : ""),
+                        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+                }
+            }
+            if (files.Count > 4) thumbs.Children.Add(new TextBlock { Text = "+" + (files.Count - 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
+            if (thumbs.Children.Count > 0) panel.Children.Insert(0, thumbs);
+            var caption = new TextBox { PlaceholderText = "Add a caption", Text = (ComposeBox.Text ?? "").Trim(), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 120 };
+            panel.Children.Add(caption);
+            string title = files.Count > 1 ? "Send " + files.Count + " photos" : files[0].ContentType.StartsWith("image/") ? "Send photo" : files[0].ContentType.StartsWith("video/") ? "Send video" : "Send file";
+            var dialog = new ContentDialog { Title = title, Content = new ScrollViewer { Content = panel, MaxHeight = 460 }, PrimaryButtonText = "Send", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;
+            ComposeBox.Text = "";   // the text moved into the caption
+            return (caption.Text ?? "").Trim();
+        }
+
+        static async Task LoadThumbAsync(Windows.Storage.StorageFile file, Image image)
+        {
+            try
+            {
+                using (var thumb = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.PicturesView, 300))
+                {
+                    if (thumb == null) return;
+                    var bmp = new Windows.UI.Xaml.Media.Imaging.BitmapImage();
+                    await bmp.SetSourceAsync(thumb);
+                    image.Source = bmp;
+                }
+            }
+            catch { }
+        }
+
         static List<string> Lines(string text)
         {
             return (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')
