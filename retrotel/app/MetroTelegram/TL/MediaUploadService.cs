@@ -74,6 +74,27 @@ namespace MetroTelegram.TL
                 "media", media, "message", caption ?? "", "random_id", TgApi.RandomId()), 60000);
         }
 
+        /// <summary>Sends 2 to 10 photos as one album; the caption goes on the first.</summary>
+        public async Task SendAlbumAsync(long peerId, long accessHash, int peerType, IList<byte[]> jpegs, string caption = "")
+        {
+            var peer = TgApi.InputPeer(peerId, accessHash, peerType);
+            var items = new List<object>();
+            for (int i = 0; i < jpegs.Count; i++)
+            {
+                var file = await UploadFileAsync(jpegs[i], "photo" + i + ".jpg");
+                var media = await _rpcEngine.CallObjAsync(Tl.New("messages.uploadMedia",
+                    "peer", peer, "media", Tl.New("inputMediaUploadedPhoto", "file", file)), 60000);
+                var photo = media != null ? media.Obj("photo") : null;
+                if (photo == null || !photo.Is("photo")) throw new InvalidOperationException("Telegram didn't accept one of the photos.");
+                items.Add(Tl.New("inputSingleMedia",
+                    "media", Tl.New("inputMediaPhoto", "id", Tl.New("inputPhoto",
+                        "id", photo.Long("id"), "access_hash", photo.Long("access_hash"), "file_reference", photo.Bytes("file_reference"))),
+                    "random_id", TgApi.RandomId(),
+                    "message", i == 0 ? (caption ?? "") : ""));
+            }
+            await _rpcEngine.CallAsync(Tl.New("messages.sendMultiMedia", "peer", peer, "multi_media", items), 60000);
+        }
+
         /// <summary>Sends an OGG Opus recording as a voice message.</summary>
         public async Task SendVoiceAsync(long peerId, long accessHash, int peerType, byte[] ogg, int seconds)
         {

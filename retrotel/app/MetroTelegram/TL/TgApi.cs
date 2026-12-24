@@ -356,6 +356,7 @@ namespace MetroTelegram.TL
         {
             vm.IsEdited = m.Has("edit_date") && !m.Flag("edit_hide");
             vm.IsPinned = m.Flag("pinned");
+            vm.GroupedId = m.Long("grouped_id");
             ApplyReactions(m.Obj("reactions"), vm);
 
             if (!vm.IsOutgoing && vm.FromId != 0 && peers != null)

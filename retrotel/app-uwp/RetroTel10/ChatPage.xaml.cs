@@ -118,6 +118,7 @@ namespace RetroTel
                 List<MessageItemViewModel> history = await Messages.GetHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, 50);
                 _chat.Messages.Clear();
                 foreach (var m in history) _chat.Messages.Add(m);
+                RegroupAlbums();
                 ScrollToEnd();
                 SetBusy(false);
 
@@ -182,6 +183,7 @@ namespace RetroTel
                 var mine = e.IsOut ? _chat.Messages.LastOrDefault(m => m.Id == 0 && m.IsOutgoing && m.Text == e.Text) : null;
                 if (mine != null) { mine.Id = e.MsgId; mine.DeliveryStatus = 1; return; }
                 _chat.Messages.Add(msg);
+                RegroupAlbums();
                 ScrollToEnd();
                 if (msg.PhotoId != 0 || msg.DocumentThumb != null) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
@@ -399,6 +401,55 @@ namespace RetroTel
             finally { SetBusy(false); }
         }
 
+        // several photos at once go out as an album (Telegram allows up to 10)
+        async Task SendAlbumAsync(List<StorageFile> files)
+        {
+            string caption = (ComposeBox.Text ?? "").Trim();
+            var locals = new List<MessageItemViewModel>();
+            try
+            {
+                SetBusy(true);
+                var jpegs = new List<byte[]>();
+                foreach (var f in files) jpegs.Add(await ShrinkAsync(f));
+                ComposeBox.Text = "";
+                long group = TgApi.RandomId();
+                for (int i = 0; i < jpegs.Count; i++)
+                {
+                    var local = new MessageItemViewModel
+                    {
+                        Id = 0, Text = i == 0 ? caption : "", Date = DateTime.Now, IsOutgoing = true, DeliveryStatus = 0,
+                        PhotoId = 1, PhotoImage = await Ui.ImageAsync(jpegs[i], 560), GroupedId = group
+                    };
+                    locals.Add(local);
+                    _chat.Messages.Add(local);
+                }
+                RegroupAlbums();
+                ScrollToEnd();
+                await TgSession.EnsureConnectedAsync();
+                await new MediaUploadService(TgSession.RpcEngine).SendAlbumAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, jpegs, caption);
+                foreach (var l in locals) _chat.Messages.Remove(l);
+                await LoadHistoryAsync();
+            }
+            catch (Exception ex)
+            {
+                foreach (var l in locals) _chat.Messages.Remove(l);
+                await Ui.ErrorAsync("Couldn't send the photos.", ex);
+            }
+            finally { SetBusy(false); }
+        }
+
+        /// <summary>Marks neighbors that share an album so they sit together.</summary>
+        void RegroupAlbums()
+        {
+            var list = _chat.Messages;
+            for (int i = 0; i < list.Count; i++)
+            {
+                long g = list[i].GroupedId;
+                list[i].GroupAfterFirst = g != 0 && i > 0 && list[i - 1].GroupedId == g;
+                list[i].GroupBeforeLast = g != 0 && i + 1 < list.Count && list[i + 1].GroupedId == g;
+            }
+        }
+
         async void SendPhoto()
         {
             if (_busy) return;
@@ -406,8 +457,10 @@ namespace RetroTel
             picker.FileTypeFilter.Add(".jpg");
             picker.FileTypeFilter.Add(".jpeg");
             picker.FileTypeFilter.Add(".png");
-            StorageFile file = await picker.PickSingleFileAsync();
-            if (file == null) return;
+            var files = await picker.PickMultipleFilesAsync();
+            if (files == null || files.Count == 0) return;
+            if (files.Count > 1) { await SendAlbumAsync(files.Take(10).ToList()); return; }
+            StorageFile file = files[0];
 
             string caption = (ComposeBox.Text ?? "").Trim();
             MessageItemViewModel local = null;

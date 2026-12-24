@@ -246,7 +246,21 @@ namespace MetroTelegram.ViewModels
             }
         }
 
-        public Visibility AuthorVisibility => (!IsOutgoing && !string.IsNullOrEmpty(AuthorName) && !IsService) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility AuthorVisibility => (!IsOutgoing && !string.IsNullOrEmpty(AuthorName) && !IsService && !GroupAfterFirst) ? Visibility.Visible : Visibility.Collapsed;
+
+        // Album: messages sharing a grouped_id sit close together with one author line
+        public long GroupedId { get; set; }
+        private bool _groupAfterFirst, _groupBeforeLast;
+        public bool GroupAfterFirst
+        {
+            get { return _groupAfterFirst; }
+            set { if (_groupAfterFirst == value) return; _groupAfterFirst = value; OnPropertyChanged(nameof(AuthorVisibility)); }
+        }
+        public bool GroupBeforeLast
+        {
+            get { return _groupBeforeLast; }
+            set { if (_groupBeforeLast == value) return; _groupBeforeLast = value; OnPropertyChanged(nameof(BubbleMargin)); }
+        }
 
         private string _text;
         public string Text
@@ -287,7 +301,7 @@ namespace MetroTelegram.ViewModels
         }
 
         public HorizontalAlignment BubbleAlignment => IsOutgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        public Thickness BubbleMargin => IsOutgoing ? new Thickness(48, 0, 0, 10) : new Thickness(0, 0, 48, 10);
+        public Thickness BubbleMargin => IsOutgoing ? new Thickness(48, 0, 0, GroupBeforeLast ? 2 : 10) : new Thickness(0, 0, 48, GroupBeforeLast ? 2 : 10);
 
         public Brush BubbleBackground
         {
