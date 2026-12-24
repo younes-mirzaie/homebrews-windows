@@ -162,6 +162,41 @@ namespace Unesbrews
             return img;
         }
 
+        // ---- platform marks ----
+        // Apps made for an older phone OS carry its logo in the lists and on the details page:
+        // the purple Windows 8 logo for Windows Phone 8 and 8.1 apps, the red Windows Phone 7 logo
+        // for Windows Phone 7 apps. Windows 10 apps carry none. Read from the release's min_os.
+
+        static int OsMajor(CatalogRelease r)
+        {
+            Version v;
+            if (!string.IsNullOrEmpty(r.MinOs) && Version.TryParse(r.MinOs, out v)) return v.Major;
+            return r.Kind == "xap80" || r.Kind == "xap81" ? 8 : 10;
+        }
+
+        static ImageSource _win8, _wp7;
+
+        /// <summary>The logo of the older OS this release was made for, or null for a Windows 10 app.</summary>
+        public static ImageSource PlatformLogo(CatalogRelease r)
+        {
+            int major = OsMajor(r);
+            if (major == 7) return _wp7 ?? (_wp7 = new BitmapImage(new Uri("ms-appx:///Assets/PlatformWP7.png")));
+            if (major == 8) return _win8 ?? (_win8 = new BitmapImage(new Uri("ms-appx:///Assets/PlatformWin8.png")));
+            return null;
+        }
+
+        /// <summary>"Made for Windows Phone 8.1" and the like, or null for a Windows 10 app.</summary>
+        public static string PlatformText(CatalogRelease r)
+        {
+            int major = OsMajor(r);
+            if (major == 7) return "Made for Windows Phone 7";
+            if (major != 8) return null;
+            Version v;
+            bool is81 = r.Kind == "xap81" || r.Kind == "appx" || r.Kind == "appxbundle" ||
+                        (Version.TryParse(r.MinOs ?? "", out v) && v.Minor >= 10);
+            return is81 ? "Made for Windows Phone 8.1" : "Made for Windows Phone 8";
+        }
+
         // ---- installs ----
 
         /// <summary>Installs a package file found on the phone, after asking.</summary>

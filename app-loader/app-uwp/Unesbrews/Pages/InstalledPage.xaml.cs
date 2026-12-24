@@ -18,6 +18,10 @@ namespace Unesbrews.Pages
         public ImageSource Icon { get; set; }
         public string Name { get; set; }
         public string Detail { get; set; }
+        public ImageSource Platform { get; set; }
+        // the letter stands in only for an app with no icon (icons may be transparent)
+        public Visibility LetterShown { get { return Icon == null ? Visibility.Visible : Visibility.Collapsed; } }
+        public Visibility PlatformShown { get { return Platform != null ? Visibility.Visible : Visibility.Collapsed; } }
     }
 
     /// <summary>The apps installed with Unesbrews (catalog or Sideload), updates first.</summary>
@@ -63,6 +67,7 @@ namespace Unesbrews.Pages
                         Name = name,
                         Letter = string.IsNullOrEmpty(name) ? "?" : name.Substring(0, 1).ToUpperInvariant(),
                         Icon = entry != null ? AppState.Icon(entry.App) : null,
+                        Platform = entry != null ? AppState.PlatformLogo(entry.App.Latest) : null,
                         Detail = update ? "Update to " + entry.App.Latest.Version + " · you have " + have
                                         : (string.IsNullOrEmpty(have) ? "Installed" : "Version " + have) + (entry == null ? " · sideloaded" : ""),
                     };
@@ -114,6 +119,16 @@ namespace Unesbrews.Pages
                 "Update " + (todo.Count == 1 ? todo[0].App.Name : todo.Count + " apps") + "?",
                 string.Join(", ", todo.Select(x => x.App.Name + " " + x.App.Latest.Version)) + " (" + AppState.Size(total) + "). Close these apps first.",
                 "Update");
+        }
+
+        // an icon that can't be loaded falls back to the letter
+        void Icon_ImageFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            var img = (Image)sender;
+            var box = img.Parent as Panel;
+            if (box == null) return;
+            img.Visibility = Visibility.Collapsed;
+            foreach (var t in box.Children.OfType<TextBlock>()) t.Visibility = Visibility.Visible;
         }
     }
 }

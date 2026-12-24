@@ -17,6 +17,10 @@ namespace Unesbrews.Pages
         public ImageSource Icon { get; set; }
         public string Name { get; set; }
         public string Detail { get; set; }
+        public ImageSource Platform { get; set; }
+        // the letter stands in only for an app with no icon (icons may be transparent)
+        public Visibility LetterShown { get { return Icon == null ? Visibility.Visible : Visibility.Collapsed; } }
+        public Visibility PlatformShown { get { return Platform != null ? Visibility.Visible : Visibility.Collapsed; } }
     }
 
     public sealed partial class CatalogPage : Page, ITitled
@@ -65,6 +69,7 @@ namespace Unesbrews.Pages
                 Icon = AppState.Icon(x.App),
                 Name = x.App.Name,
                 Detail = AppState.StateText(x) + " · " + x.App.Latest.Version,
+                Platform = AppState.PlatformLogo(x.App.Latest),
             }).ToList();
         }
 
@@ -82,5 +87,15 @@ namespace Unesbrews.Pages
         }
 
         async void Refresh_Click(object sender, RoutedEventArgs e) { await AppState.RefreshAsync(); }
+
+        // an icon that can't be loaded falls back to the letter
+        void Icon_ImageFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            var img = (Image)sender;
+            var box = img.Parent as Panel;
+            if (box == null) return;
+            img.Visibility = Visibility.Collapsed;
+            foreach (var t in box.Children.OfType<TextBlock>()) t.Visibility = Visibility.Visible;
+        }
     }
 }

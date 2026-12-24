@@ -121,7 +121,10 @@ def _read_manifest(path):
         if "wmappmanifest.xml" in names:  # WP 8.0 / 7.x .xap
             root = ET.fromstring(zread(z, names["wmappmanifest.xml"]))
             app = find(root, "App")
-            return {"kind": "xap80", "package_name": guid(app.get("ProductID")),
+            # Windows Phone 7 xaps say AppPlatformVersion 7.0 or 7.1, Windows Phone 8.0 ones 8.0
+            plat = root.get("AppPlatformVersion") or "8.0"
+            return {"kind": "xap80", "min_os": "7.0.0.0" if plat.startswith("7") else "8.0.0.0",
+                    "package_name": guid(app.get("ProductID")),
                     "product_id": guid(app.get("ProductID")),
                     "publisher": app.get("Publisher"), "version": app.get("Version"),
                     "arch": "neutral", "title": app.get("Title")}
@@ -326,7 +329,7 @@ def cmd_add(a):
     rel = {"version": m["version"], "kind": m["kind"], "arch": m["arch"],
            "package_name": m["package_name"], "product_id": m["product_id"], "publisher": m["publisher"],
            "url": a.url, "sha256": sha256_file(a.package), "size": os.path.getsize(a.package),
-           "min_os": a.min_os, "notes": a.notes or "",
+           "min_os": a.min_os or m.get("min_os") or "8.10.0.0", "notes": a.notes or "",
            "added": datetime.date.today().isoformat()}
     for field in ("name", "author", "description", "license", "source"):
         v = getattr(a, field, None)
@@ -417,7 +420,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     k = sub.add_parser("keygen"); k.add_argument("--out", required=True); k.set_defaults(fn=cmd_keygen)
     d = sub.add_parser("add"); d.add_argument("package"); d.add_argument("--url", required=True)
-    d.add_argument("--id"); d.add_argument("--notes"); d.add_argument("--min-os", default="8.10.0.0")
+    d.add_argument("--id"); d.add_argument("--notes"); d.add_argument("--min-os", default=None, help="default: 7.0/8.0 for WP7/WP8 xaps, else 8.10.0.0")
     for field in ("name", "author", "description", "license", "source"):
         d.add_argument("--" + field, help="set the app's %s (kept for later releases)" % field)
     d.add_argument("--icons-dir", help="write the app's icon here (taken from the package, or --icon-file)")

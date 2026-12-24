@@ -38,12 +38,17 @@
                     <Grid Width="96" Height="96" VerticalAlignment="Top" Background="{ThemeResource SystemControlBackgroundAccentBrush}">
                         <TextBlock x:Name="AppLetter" Foreground="White" FontSize="46" FontWeight="Light"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Image x:Name="AppIcon" Stretch="UniformToFill" />
+                        <Image x:Name="AppIcon" Stretch="UniformToFill" ImageFailed="AppIcon_ImageFailed" />
                     </Grid>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Top">
                         <TextBlock x:Name="AppName" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
                         <TextBlock x:Name="AppBy" Style="{StaticResource CaptionTextBlockStyle}" Margin="0,4,0,0"
                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                        <StackPanel x:Name="PlatformLine" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
+                            <Image x:Name="PlatformIcon" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PlatformLabel" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                        </StackPanel>
                         <TextBlock x:Name="StateLine" Style="{StaticResource BodyTextBlockStyle}" Margin="0,8,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>

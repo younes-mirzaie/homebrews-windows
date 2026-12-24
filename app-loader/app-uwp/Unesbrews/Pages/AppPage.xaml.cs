@@ -68,8 +68,12 @@ namespace Unesbrews.Pages
             var latest = app.Latest;
             AppName.Text = app.Name;
             AppBy.Text = string.IsNullOrEmpty(app.Author) ? "" : "by " + app.Author;
+            PlatformIcon.Source = AppState.PlatformLogo(latest);
+            PlatformLabel.Text = AppState.PlatformText(latest) ?? "";
+            PlatformLine.Visibility = PlatformIcon.Source != null ? Visibility.Visible : Visibility.Collapsed;
             var icon = AppState.Icon(app);
             AppIcon.Source = icon;
+            AppIcon.Visibility = Visibility.Visible;
             AppLetter.Text = icon == null ? app.Name.Substring(0, 1).ToUpperInvariant() : "";
             Description.Text = string.IsNullOrEmpty(app.Description) ? "No description." : app.Description;
 
@@ -183,6 +187,13 @@ namespace Unesbrews.Pages
             if (_installed == null) return;
             if (!await AppPackages.LaunchAsync(_installed))
                 await Dialogs.TellAsync("Couldn't open it", _entry.App.Name + " didn't open. Open it from the app list instead.");
+        }
+
+        // an icon that can't be loaded falls back to the letter
+        void AppIcon_ImageFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            AppIcon.Visibility = Visibility.Collapsed;
+            if (_entry != null) AppLetter.Text = _entry.App.Name.Substring(0, 1).ToUpperInvariant();
         }
     }
 }
