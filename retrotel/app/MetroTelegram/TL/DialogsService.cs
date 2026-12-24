@@ -23,6 +23,20 @@ namespace MetroTelegram.TL
         public bool IsForum { get; set; }
     }
 
+    /// <summary>Someone (a person or channel) with active stories.</summary>
+    public class StoryPeer
+    {
+        public long Id { get; set; }
+        public long AccessHash { get; set; }
+        public int PeerType { get; set; }
+        public string Title { get; set; }
+        public string Initials { get; set; }
+        public long PhotoId { get; set; }
+        public int Count { get; set; }
+        public bool Unseen { get; set; }
+        public string Subtitle => Count + (Count == 1 ? " story" : " stories") + (Unseen ? ", new" : "");
+    }
+
     /// <summary>A topic of a forum group.</summary>
     public class ForumTopic
     {
@@ -214,6 +228,69 @@ namespace MetroTelegram.TL
                 IsChannel = info != null && info.IsChannel,
                 IsSelf = isSelf
             };
+        }
+
+        // ---------------- stories ----------------
+
+        /// <summary>People and channels with active stories, unseen first.</summary>
+        public async Task<List<StoryPeer>> GetStoryPeersAsync()
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("stories.getAllStories"));
+            return MapStoryPeers(result);
+        }
+
+        public static List<StoryPeer> MapStoryPeers(TlObject result)
+        {
+            var list = new List<StoryPeer>();
+            if (result == null || !result.Is("stories.allStories")) return list;
+            var peers = TgApi.IndexPeers(result);
+            foreach (var ps in result.Objs("peer_stories"))
+            {
+                int type;
+                long id = TgApi.PeerId(ps.Obj("peer"), out type);
+                var info = TgApi.Find(peers, id);
+                var items = ps.Objs("stories").ToList();
+                if (items.Count == 0 || info == null) continue;
+                int maxId = items.Max(s => s.Int("id"));
+                list.Add(new StoryPeer
+                {
+                    Id = id, AccessHash = info.AccessHash, PeerType = type, Title = info.Title, Initials = info.Initials,
+                    PhotoId = info.PhotoId, Count = items.Count, Unseen = maxId > ps.Int("max_read_id")
+                });
+            }
+            return list.OrderByDescending(p => p.Unseen).ToList();
+        }
+
+        /// <summary>One peer's active stories, oldest first, as message view models (photo or video, caption as text).</summary>
+        public async Task<List<MessageItemViewModel>> GetStoriesAsync(StoryPeer peer)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("stories.getPeerStories",
+                "peer", TgApi.InputPeer(peer.Id, peer.AccessHash, peer.PeerType)));
+            return MapStories(result);
+        }
+
+        public static List<MessageItemViewModel> MapStories(TlObject result)
+        {
+            var list = new List<MessageItemViewModel>();
+            var ps = result != null ? result.Obj("stories") : null;
+            if (ps == null) return list;
+            foreach (var s in ps.Objs("stories"))
+            {
+                if (!s.Is("storyItem")) continue;
+                // a story is shaped like a message, so the message mapping reads its photo or video
+                var fake = Tl.New("message", "id", s.Int("id"), "peer_id", ps.Obj("peer"), "date", s.Int("date"),
+                    "message", s.Has("caption") ? s.Str("caption") : "", "media", s.Obj("media"));
+                if (s.Has("entities")) fake["entities"] = s["entities"];
+                var vm = TgApi.MapMessage(fake, null);
+                if (vm != null) list.Add(vm);
+            }
+            return list.OrderBy(m => m.Id).ToList();
+        }
+
+        public async Task ReadStoriesAsync(StoryPeer peer, int maxId)
+        {
+            await _rpcEngine.CallAsync(Tl.New("stories.readStories",
+                "peer", TgApi.InputPeer(peer.Id, peer.AccessHash, peer.PeerType), "max_id", maxId));
         }
 
         /// <summary>The topics of a forum group, pinned first.</summary>

@@ -75,6 +75,8 @@ namespace RetroTel
             Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = self, PeerType = 1, Title = "Saved Messages" });
         }
 
+        void Stories_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(StoriesPage)); }
+
         // Telegram chat folders as pivot pages after "Chats", filled from the loaded chat list
         void ShowFolders(List<ChatFolder> folders)
         {

@@ -17,6 +17,7 @@
                 <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" /></AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
+                <AppBarButton Label="Stories" Click="Stories_Click" />
                 <AppBarButton Label="Saved Messages" Click="Saved_Click" />
                 <AppBarButton Label="Archived chats" Click="Archive_Click" />
                 <AppBarButton Label="Settings" Click="Settings_Click" />
