@@ -57,6 +57,10 @@
     <SDKReference Include="WindowsMobile, Version=10.0.17763.0">
       <Name>Windows Mobile Extensions for the UWP</Name>
     </SDKReference>
+    <!-- the C runtime the native VP9 decoder uses (vpxwrap.dll, built with /MD for apps) -->
+    <SDKReference Include="Microsoft.VCLibs, Version=14.0" Condition="Exists('..\..\native\vpx\bin\ARM\vpxwrap.dll')">
+      <Name>Visual C++ 2015-2019 UWP Runtime for Desktop Apps</Name>
+    </SDKReference>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
@@ -64,6 +68,13 @@
     <Content Include="Assets\*.png" />
     <Content Include="Assets\Fonts\RetroTelEmoji.ttf" />
     <Content Include="Assets\Fonts\*.txt" />
+    <!-- the VP9 decoder for video stickers, built by native\vpx\build-vpx.ps1 -->
+    <Content Include="..\..\native\vpx\bin\ARM\vpxwrap.dll" Condition="Exists('..\..\native\vpx\bin\ARM\vpxwrap.dll') And '$(Platform)' == 'ARM'">
+      <Link>vpxwrap.dll</Link>
+    </Content>
+    <Content Include="..\..\native\vpx\bin\ARM\*-libvpx.txt" Condition="'$(Platform)' == 'ARM'">
+      <Link>Licenses\%(Filename)%(Extension)</Link>
+    </Content>
   </ItemGroup>
 
   <!-- the shared core, linked from the Windows Phone 8.1 app (not copied) -->
@@ -114,6 +125,7 @@
     <Compile Include="Core10\Qr.cs" />
     <Compile Include="Core10\Lottie.cs" />
     <Compile Include="Core10\StickerPlayer.cs" />
+    <Compile Include="Core10\WebM.cs" />
     <Compile Include="Core10\Voice.cs" />
     <Compile Include="Core10\WebP.cs" />
     <Compile Include="Core10\IsolatedStorageSettings.cs" />

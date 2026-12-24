@@ -182,6 +182,7 @@ namespace RetroTel
             if (m.IsSticker)
             {
                 if (m.DocumentMime == "application/x-tgsticker") { var a = LoadAnimatedStickerAsync(media, m); }
+                if (m.DocumentMime == "video/webm" && VideoStickerDecoder.Available) { var v = LoadVideoStickerAsync(media, m); }
                 try
                 {
                     byte[] webp = m.DocumentThumb != null
@@ -205,7 +206,26 @@ namespace RetroTel
             catch { /* the bubble keeps its text */ }
         }
 
-        readonly List<StickerPlayer> _players = new List<StickerPlayer>();
+        readonly List<IStickerPlayer> _players = new List<IStickerPlayer>();
+
+        async Task LoadVideoStickerAsync(MediaService media, MessageItemViewModel m)
+        {
+            try
+            {
+                byte[] webm = await media.LoadStickerAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference);
+                var video = await Task.Run(() => WebM.Read(webm));
+                if (video == null) return;
+                await OnUi(() =>
+                {
+                    var player = new VideoStickerPlayer(new VideoStickerDecoder(video));
+                    _players.Add(player);
+                    m.StickerPlayer = player;
+                    m.StickerFrame = player.Source;
+                    player.Play();
+                });
+            }
+            catch { /* the still preview stays */ }
+        }
 
         // animated stickers play once when they arrive; tap one to play it again
         async Task LoadAnimatedStickerAsync(MediaService media, MessageItemViewModel m)
@@ -1396,7 +1416,7 @@ namespace RetroTel
         void Photo_Tapped(object sender, TappedRoutedEventArgs e)
         {
             var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
-            var player = msg != null ? msg.StickerPlayer as StickerPlayer : null;
+            var player = msg != null ? msg.StickerPlayer as IStickerPlayer : null;
             if (player != null) { e.Handled = true; player.Play(); return; }
             if (msg != null && msg.IsVideo && msg.DocumentId > 1)
             {

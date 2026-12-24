@@ -10,7 +10,14 @@ using Windows.UI.Xaml.Media.Imaging;
 
 namespace RetroTel
 {
-    public sealed class StickerPlayer
+    public interface IStickerPlayer
+    {
+        ImageSource Source { get; }
+        void Play();
+        void Stop();
+    }
+
+    public sealed class StickerPlayer : IStickerPlayer
     {
         readonly Lottie _anim;
         readonly int _px;
@@ -56,6 +63,16 @@ namespace RetroTel
 
         public void Stop() { if (_timer != null) _timer.Stop(); }
 
+        internal static void Copy(byte[] pixels, WriteableBitmap bmp)
+        {
+            using (var stream = bmp.PixelBuffer.AsStream())
+            {
+                stream.Seek(0, SeekOrigin.Begin);
+                stream.Write(pixels, 0, pixels.Length);
+            }
+            bmp.Invalidate();
+        }
+
         void Draw()
         {
             try
@@ -66,14 +83,61 @@ namespace RetroTel
                     _anim.Render(canvas, _frame, _px);
                 }
                 Marshal.Copy(_sk.GetPixels(), _buffer, 0, _buffer.Length);
-                using (var stream = _bmp.PixelBuffer.AsStream())
-                {
-                    stream.Seek(0, SeekOrigin.Begin);
-                    stream.Write(_buffer, 0, _buffer.Length);
-                }
-                _bmp.Invalidate();
+                Copy(_buffer, _bmp);
             }
             catch { Stop(); }
         }
+    }
+
+    /// <summary>Plays a video sticker (VP9 WebM) once; see WebM.cs.</summary>
+    public sealed class VideoStickerPlayer : IStickerPlayer
+    {
+        readonly VideoStickerDecoder _decoder;
+        readonly WriteableBitmap _bmp;
+        DispatcherTimer _timer;
+        int _frame;
+
+        public ImageSource Source { get { return _bmp; } }
+
+        /// <summary>Call on the UI thread.</summary>
+        public VideoStickerPlayer(VideoStickerDecoder decoder)
+        {
+            _decoder = decoder;
+            _bmp = new WriteableBitmap(decoder.Width, decoder.Height);
+            if (_decoder.Next()) StickerPlayer.Copy(_decoder.Pixels, _bmp);
+        }
+
+        public void Play()
+        {
+            _decoder.Restart();
+            _frame = 0;
+            if (_timer == null)
+            {
+                _timer = new DispatcherTimer();
+                _timer.Tick += (s, e) => Step();
+            }
+            Step();
+            _timer.Start();
+        }
+
+        void Step()
+        {
+            try
+            {
+                if (!_decoder.Next())
+                {
+                    // back to the first picture when it's done
+                    _timer.Stop();
+                    _decoder.Restart();
+                    if (_decoder.Next()) StickerPlayer.Copy(_decoder.Pixels, _bmp);
+                    return;
+                }
+                StickerPlayer.Copy(_decoder.Pixels, _bmp);
+                _timer.Interval = TimeSpan.FromMilliseconds(_decoder.Duration(_frame++));
+            }
+            catch { Stop(); }
+        }
+
+        public void Stop() { if (_timer != null) _timer.Stop(); }
     }
 }
