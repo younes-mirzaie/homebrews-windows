@@ -42,6 +42,7 @@ namespace RetroTel
             MessagesList.ItemsSource = _chat.Messages;
             _typingReset.Tick += (s, e) => { _typingReset.Stop(); SubtitleText.Text = _subtitle; };
             _reactionsPoll.Tick += async (s, e) => await RefreshReactionsAsync();
+            BuildSendMenu();
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -337,7 +338,77 @@ namespace RetroTel
 
         // ---------------- sending ----------------
 
-        async void Send_Click(object sender, RoutedEventArgs e)
+        async void Send_Click(object sender, RoutedEventArgs e) { await SendTextAsync(false, 0); }
+
+        // press and hold Send: send without sound, or schedule
+        void BuildSendMenu()
+        {
+            var menu = new MenuFlyout();
+            Add(menu, "Send without sound", () => { var u = SendTextAsync(true, 0); });
+            Add(menu, "Schedule message", () => { var u = ScheduleAsync(); });
+            SendButton.ContextFlyout = menu;
+        }
+
+        async Task ScheduleAsync()
+        {
+            if (string.IsNullOrWhiteSpace(ComposeBox.Text) || _editing != null) return;
+            var start = DateTimeOffset.Now.AddHours(1);
+            var date = new DatePicker { Date = start, MinYear = DateTimeOffset.Now, MaxYear = DateTimeOffset.Now.AddYears(1), Margin = new Thickness(0, 0, 0, 12) };
+            var time = new TimePicker { Time = new TimeSpan(start.Hour, start.Minute, 0) };
+            var panel = new StackPanel();
+            panel.Children.Add(date);
+            panel.Children.Add(time);
+            var dialog = new ContentDialog { Title = "Schedule message", Content = panel, PrimaryButtonText = "Schedule", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            var when = new DateTimeOffset(date.Date.Year, date.Date.Month, date.Date.Day, 0, 0, 0, DateTimeOffset.Now.Offset) + time.Time;
+            if (when < DateTimeOffset.Now.AddMinutes(1))
+            {
+                await Ui.AlertAsync("Pick a time in the future.", "Schedule message");
+                return;
+            }
+            await SendTextAsync(false, (int)when.ToUnixTimeSeconds());
+        }
+
+        async Task ShowScheduledAsync()
+        {
+            List<MessageItemViewModel> list = null;
+            await RunAsync("Couldn't load scheduled messages.", async () =>
+                list = await Messages.GetScheduledAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType));
+            if (list == null) return;
+            if (list.Count == 0) { await Ui.AlertAsync("No messages are scheduled in this chat.", "Scheduled messages"); return; }
+            var view = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
+            foreach (var m in list.OrderBy(x => x.Date))
+                view.Items.Add(new ListViewItem
+                {
+                    Tag = m,
+                    Content = new TextBlock
+                    {
+                        Text = m.Date.ToString("g") + "\n" + (string.IsNullOrEmpty(m.Text) ? "Media" : m.Text),
+                        TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis
+                    }
+                });
+            var dialog = new ContentDialog
+            {
+                Title = "Scheduled messages", Content = view,
+                PrimaryButtonText = "Send now", SecondaryButtonText = "Delete", CloseButtonText = "Close",
+                IsPrimaryButtonEnabled = false, IsSecondaryButtonEnabled = false
+            };
+            view.SelectionChanged += (s, a) => dialog.IsPrimaryButtonEnabled = dialog.IsSecondaryButtonEnabled = view.SelectedItem != null;
+            var answer = await dialog.ShowAsync();
+            var picked = (view.SelectedItem as ListViewItem)?.Tag as MessageItemViewModel;
+            if (picked == null || answer == ContentDialogResult.None) return;
+            if (answer == ContentDialogResult.Primary)
+                await RunAsync("Couldn't send the message.", async () =>
+                {
+                    await Messages.SendScheduledNowAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)picked.Id);
+                    await LoadHistoryAsync();
+                });
+            else if (await Ui.ConfirmAsync("Delete this scheduled message?", "Delete", "Delete"))
+                await RunAsync("Couldn't delete the message.", () =>
+                    Messages.DeleteScheduledAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)picked.Id));
+        }
+
+        async Task SendTextAsync(bool silent, int scheduleUnix)
         {
             string text = (ComposeBox.Text ?? "").Trim();
             if (text.Length == 0) return;
@@ -354,13 +425,15 @@ namespace RetroTel
                 ReplyAuthor = reply != null ? AuthorOf(reply) : null,
                 ReplyText = reply != null ? Preview(reply) : null,
             };
-            _chat.Messages.Add(local);
-            ScrollToEnd();
+            if (scheduleUnix == 0) { _chat.Messages.Add(local); ScrollToEnd(); }
             try
             {
                 await TgSession.EnsureConnectedAsync();
-                await Messages.SendMessageAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, text, local.ReplyToMsgId);
+                await Messages.SendMessageAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, text, local.ReplyToMsgId, silent, scheduleUnix);
                 if (local.DeliveryStatus == 0) local.DeliveryStatus = 1;
+                if (scheduleUnix > 0)
+                    await Ui.AlertAsync("Scheduled for " + DateTimeOffset.FromUnixTimeSeconds(scheduleUnix).ToLocalTime().ToString("g") +
+                        ". You can see it under More, Scheduled messages.", "Message scheduled");
             }
             catch (Exception ex)
             {
@@ -799,6 +872,7 @@ namespace RetroTel
         void More_Click(object sender, RoutedEventArgs e)
         {
             var menu = new MenuFlyout();
+            Add(menu, "Scheduled messages", () => { var u = ShowScheduledAsync(); });
             Add(menu, "Search in chat", () =>
             {
                 SearchBar.Visibility = Visibility.Visible;

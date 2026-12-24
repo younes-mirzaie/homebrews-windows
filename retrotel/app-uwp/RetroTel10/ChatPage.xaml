@@ -242,7 +242,7 @@
             </Button>
             <TextBox x:Name="ComposeBox" Grid.Column="1" PlaceholderText="Type a message" AcceptsReturn="True" TextWrapping="Wrap"
                      MaxHeight="120" Margin="0,8" VerticalAlignment="Center" InputScope="Chat" TextChanged="ComposeBox_TextChanged" />
-            <Button x:Name="SendButton" Grid.Column="2" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send">
+            <Button x:Name="SendButton" Grid.Column="2" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send (press and hold for more)">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE724;" FontSize="20"
                           Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
             </Button>

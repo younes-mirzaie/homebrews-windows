@@ -123,7 +123,9 @@ namespace MetroTelegram.TL
             catch { }
         }
 
-        public async Task<long> SendMessageAsync(long peerId, long accessHash, int peerType, string text, int replyToMsgId = 0)
+        /// <summary>Sends text. silent: no notification sound for the others. scheduleUnix: deliver later (0 sends now).</summary>
+        public async Task<long> SendMessageAsync(long peerId, long accessHash, int peerType, string text, int replyToMsgId = 0,
+            bool silent = false, int scheduleUnix = 0)
         {
             long randomId = TgApi.RandomId();
             var call = Tl.New("messages.sendMessage",
@@ -132,8 +134,31 @@ namespace MetroTelegram.TL
                 "random_id", randomId);
             if (replyToMsgId > 0)
                 call["reply_to"] = Tl.New("inputReplyToMessage", "reply_to_msg_id", replyToMsgId);
+            if (silent) call["silent"] = true;
+            if (scheduleUnix > 0) call["schedule_date"] = scheduleUnix;
             await _rpcEngine.CallAsync(call);
             return randomId;
+        }
+
+        // ---------------- scheduled messages ----------------
+
+        public async Task<List<MessageItemViewModel>> GetScheduledAsync(long peerId, long accessHash, int peerType)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getScheduledHistory",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "hash", 0L));
+            return MapHistory(result, peerType);
+        }
+
+        public async Task SendScheduledNowAsync(long peerId, long accessHash, int peerType, int id)
+        {
+            await _rpcEngine.CallAsync(Tl.New("messages.sendScheduledMessages",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "id", new List<object> { id }));
+        }
+
+        public async Task DeleteScheduledAsync(long peerId, long accessHash, int peerType, int id)
+        {
+            await _rpcEngine.CallAsync(Tl.New("messages.deleteScheduledMessages",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "id", new List<object> { id }));
         }
 
         public async Task EditMessageAsync(long peerId, long accessHash, int peerType, int messageId, string text)
