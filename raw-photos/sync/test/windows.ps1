@@ -54,6 +54,8 @@ try {
     Expand-Archive "$work\old\RawPhotosSync-Windows.zip" "$work\photos"
     $app = "$work\photos\My photos.exe"; Rename-Item "$work\photos\Raw Photos Sync.exe" 'My photos.exe'
 
+    WaitFor 'the stand-in release' { try { Invoke-WebRequest 'http://127.0.0.1:9000/releases' -UseBasicParsing } catch { } } | Out-Null
+
     $clock = [Diagnostics.Stopwatch]::StartNew()
     Start-Process $app
     WaitFor 'the update' { (Test-Path $app) -and (Get-Item $app).VersionInfo.ProductVersion -like "$version*" } | Out-Null
