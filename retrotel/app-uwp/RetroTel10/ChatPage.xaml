@@ -45,7 +45,7 @@
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Grid HorizontalAlignment="{Binding BubbleAlignment}" Margin="{Binding BubbleMargin}"
-                          Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped">
+                          Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped">
                         <StackPanel>
                             <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"

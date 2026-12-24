@@ -69,6 +69,60 @@ namespace MetroTelegram.TL
             return list;
         }
 
+        // Official sponsored messages for a public channel. Empty for other chats or on any error.
+        public async Task<List<MessageItemViewModel>> GetSponsoredAsync(long peerId, long accessHash, int peerType)
+        {
+            if (peerType != TgApi.PeerChannel || accessHash == 0) return new List<MessageItemViewModel>();
+            try
+            {
+                var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getSponsoredMessages",
+                    "peer", TgApi.InputPeer(peerId, accessHash, peerType)), 10000);
+                return MapSponsored(result);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[MessagesService] sponsored: " + ex.Message);
+                return new List<MessageItemViewModel>();
+            }
+        }
+
+        public static List<MessageItemViewModel> MapSponsored(TlObject result)
+        {
+            var list = new List<MessageItemViewModel>();
+            if (result == null || !result.Is("messages.sponsoredMessages")) return list;
+            foreach (var s in result.Objs("messages"))
+            {
+                string text = s.Str("title");
+                if (!string.IsNullOrEmpty(s.Str("message"))) text = (text.Length > 0 ? text + "\n" : "") + s.Str("message");
+                if (!string.IsNullOrEmpty(s.Str("button_text"))) text += "\n\n" + s.Str("button_text");
+                string info = s.Str("sponsor_info");
+                if (!string.IsNullOrEmpty(s.Str("additional_info"))) info = (info.Length > 0 ? info + "\n" : "") + s.Str("additional_info");
+                list.Add(new MessageItemViewModel
+                {
+                    Id = 0,
+                    AuthorName = s.Flag("recommended") ? "Recommended" : "Sponsored",
+                    Text = text,
+                    Date = DateTime.Now,
+                    SponsoredRandomId = s.Bytes("random_id"),
+                    SponsoredUrl = s.Str("url"),
+                    SponsorInfo = info
+                });
+            }
+            return list;
+        }
+
+        public async Task ViewSponsoredAsync(byte[] randomId)
+        {
+            try { await _rpcEngine.CallAsync(Tl.New("messages.viewSponsoredMessage", "random_id", randomId), 10000); }
+            catch { }
+        }
+
+        public async Task ClickSponsoredAsync(byte[] randomId)
+        {
+            try { await _rpcEngine.CallAsync(Tl.New("messages.clickSponsoredMessage", "random_id", randomId), 10000); }
+            catch { }
+        }
+
         public async Task<long> SendMessageAsync(long peerId, long accessHash, int peerType, string text, int replyToMsgId = 0)
         {
             long randomId = TgApi.RandomId();

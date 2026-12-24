@@ -90,6 +90,8 @@ namespace RetroTel
                 if (last != null && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)last.Id);
 
+                await ShowSponsoredAsync();
+
                 var media = new MediaService(TgSession.RpcEngine);
                 foreach (var m in history.Where(x => x.PhotoId != 0).Reverse())
                     await LoadPhotoAsync(media, m);
@@ -292,6 +294,33 @@ namespace RetroTel
 
         // ---------------- message menu ----------------
 
+        // Public channels carry Telegram's official sponsored message after the newest post.
+        async Task ShowSponsoredAsync()
+        {
+            var ads = await Messages.GetSponsoredAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType);
+            var ad = ads.FirstOrDefault();
+            if (ad == null) return;
+            _chat.Messages.Add(ad);
+            await Messages.ViewSponsoredAsync(ad.SponsoredRandomId);
+        }
+
+        async Task OpenSponsoredAsync(MessageItemViewModel ad)
+        {
+            Uri uri;
+            if (string.IsNullOrEmpty(ad.SponsoredUrl) || !Uri.TryCreate(ad.SponsoredUrl, UriKind.Absolute, out uri)) return;
+            await Messages.ClickSponsoredAsync(ad.SponsoredRandomId);
+            await Windows.System.Launcher.LaunchUriAsync(uri);
+        }
+
+        void Message_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var msg = element != null ? element.DataContext as MessageItemViewModel : null;
+            if (msg == null || !msg.IsSponsored) return;
+            e.Handled = true;
+            var unused = OpenSponsoredAsync(msg);
+        }
+
         void Message_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
             var element = sender as FrameworkElement;
@@ -299,6 +328,26 @@ namespace RetroTel
             if (msg == null) return;
             e.Handled = true;
             var menu = new MenuFlyout();
+            if (msg.IsSponsored)
+            {
+                Add(menu, "Open", () => { var u = OpenSponsoredAsync(msg); });
+                Add(menu, "About this ad", () =>
+                {
+                    var u = new ContentDialog
+                    {
+                        Title = "About this ad",
+                        Content = new TextBlock
+                        {
+                            TextWrapping = TextWrapping.Wrap,
+                            Text = "Telegram shows sponsored messages in large public channels. Telegram says they're picked by the channel's topic, not by your personal data." +
+                                   (string.IsNullOrEmpty(msg.SponsorInfo) ? "" : "\n\n" + msg.SponsorInfo)
+                        },
+                        PrimaryButtonText = "OK"
+                    }.ShowAsync();
+                });
+                menu.ShowAt(element, e.GetPosition(element));
+                return;
+            }
             if (msg.Id > 0) Add(menu, "Reply", () => StartReply(msg));
             if (!string.IsNullOrEmpty(msg.Text)) Add(menu, "Copy", () =>
             {

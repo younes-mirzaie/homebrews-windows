@@ -21,6 +21,13 @@ namespace MetroTelegram.ViewModels
         public long FromId { get; set; }
         public bool IsService { get; set; }
 
+        // Sponsored messages (Telegram's official ads in public channels). Clients using the
+        // Telegram API must show them; they have no message id.
+        public byte[] SponsoredRandomId { get; set; }
+        public string SponsoredUrl { get; set; }
+        public string SponsorInfo { get; set; }
+        public bool IsSponsored => SponsoredRandomId != null;
+
         public int ReplyToMsgId { get; set; }
         public string ReplyQuoteText { get; set; }
 
