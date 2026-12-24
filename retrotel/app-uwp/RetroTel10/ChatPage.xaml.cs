@@ -238,7 +238,7 @@ namespace RetroTel
             try
             {
                 await TgSession.EnsureConnectedAsync();
-                var reactions = await Messages.SendReactionAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, msg.Id, emoji);
+                var reactions = await Messages.SendReactionAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)msg.Id, emoji);
                 if (reactions != null) TgApi.ApplyReactions(reactions, msg);
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't send the reaction.", ex); }
