@@ -166,7 +166,7 @@ namespace RetroTel
             }
             if (start < 0) return new short[0];
             var samples = new short[length / 2];
-            Buffer.BlockCopy(wav, start, samples, 0, samples.Length * 2);
+            System.Buffer.BlockCopy(wav, start, samples, 0, samples.Length * 2);
             return samples;
         }
     }
