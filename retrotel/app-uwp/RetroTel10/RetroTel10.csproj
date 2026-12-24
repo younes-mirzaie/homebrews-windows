@@ -57,10 +57,6 @@
     <SDKReference Include="WindowsMobile, Version=10.0.17763.0">
       <Name>Windows Mobile Extensions for the UWP</Name>
     </SDKReference>
-    <!-- the C runtime the native VP9 decoder uses (vpxwrap.dll, built with /MD for apps) -->
-    <SDKReference Include="Microsoft.VCLibs, Version=14.0" Condition="Exists('..\..\native\vpx\bin\ARM\vpxwrap.dll')">
-      <Name>Visual C++ 2015-2019 UWP Runtime for Desktop Apps</Name>
-    </SDKReference>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
