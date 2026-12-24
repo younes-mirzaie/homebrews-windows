@@ -105,6 +105,18 @@ namespace MetroTelegram.TL
 
         // ---------------- group and channel admin basics ----------------
 
+        /// <summary>"online", "last seen ..." or "bot" for a person; null if Telegram doesn't say.</summary>
+        public async Task<string> GetLastSeenAsync(long userId, long accessHash)
+        {
+            var result = await _rpcEngine.CallAsync(Tl.New("users.getUsers", "id", new List<object> { TgApi.InputUser(userId, accessHash) }), 10000);
+            var list = result as List<object>;
+            var user = list != null && list.Count > 0 ? list[0] as TlObject : null;
+            if (user == null || !user.Is("user")) return null;
+            if (user.Flag("bot")) return "bot";
+            if (user.Flag("support") || user.Long("id") == 777000) return "service notifications";
+            return ContactsService.StatusText(user.Obj("status"), "last seen a long time ago");
+        }
+
         public async Task RenameAsync(long peerId, long accessHash, int peerType, string title)
         {
             if (TgApi.IsChannelPeer(peerType, accessHash))

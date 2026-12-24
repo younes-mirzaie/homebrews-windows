@@ -88,6 +88,7 @@
     <Compile Include="..\..\app\MetroTelegram\TL\MediaUploadService.cs"><Link>Core\TL\MediaUploadService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\MessagesServices.cs"><Link>Core\TL\MessagesServices.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\ProfileService.cs"><Link>Core\TL\ProfileService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\SecretChats.cs"><Link>Core\TL\SecretChats.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TelegramRpcEngine.cs"><Link>Core\TL\TelegramRpcEngine.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TgApi.cs"><Link>Core\TL\TgApi.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\Tl.cs"><Link>Core\TL\Tl.cs</Link></Compile>
@@ -126,6 +127,7 @@
     <Compile Include="PhotoPage.xaml.cs"><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>
     <Compile Include="VideoPage.xaml.cs"><DependentUpon>VideoPage.xaml</DependentUpon></Compile>
     <Compile Include="ProfilePage.xaml.cs"><DependentUpon>ProfilePage.xaml</DependentUpon></Compile>
+    <Compile Include="SecretChatPage.xaml.cs"><DependentUpon>SecretChatPage.xaml</DependentUpon></Compile>
     <Compile Include="TopicsPage.xaml.cs"><DependentUpon>TopicsPage.xaml</DependentUpon></Compile>
     <Compile Include="StoriesPage.xaml.cs"><DependentUpon>StoriesPage.xaml</DependentUpon></Compile>
     <Compile Include="StoryPage.xaml.cs"><DependentUpon>StoryPage.xaml</DependentUpon></Compile>
@@ -140,6 +142,7 @@
     <Page Include="PhotoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="VideoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ProfilePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="SecretChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="TopicsPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="StoriesPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="StoryPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>

@@ -27,6 +27,12 @@ namespace MetroTelegram.TL
         public MessageItemViewModel Message { get; set; }
     }
 
+    public class EncryptedUpdateEventArgs : EventArgs
+    {
+        public TlObject Update;
+        public Dictionary<long, PeerInfo> Peers;
+    }
+
     public class MessageEditedEventArgs : EventArgs
     {
         public long PeerId { get; set; }
@@ -71,6 +77,8 @@ namespace MetroTelegram.TL
         private Timer _heartbeatTimer;
         private bool _isDisposed = false;
 
+        /// <summary>Secret chat updates, for SecretChats (raised on a background thread).</summary>
+        public static event EventHandler<EncryptedUpdateEventArgs> EncryptedUpdate;
         public event EventHandler<IncomingMessageEventArgs> MessageReceived;
         public event EventHandler<OutboxReadEventArgs> OutboxRead;
         public event EventHandler<UserTypingEventArgs> UserTyping;
@@ -166,6 +174,15 @@ namespace MetroTelegram.TL
             if (up == null) return;
             switch (up.Name)
             {
+                case "updateEncryption":
+                case "updateNewEncryptedMessage":
+                case "updateEncryptedChatTyping":
+                case "updateEncryptedMessagesRead":
+                {
+                    var h = EncryptedUpdate;
+                    if (h != null) h(this, new EncryptedUpdateEventArgs { Update = up, Peers = peers });
+                    break;
+                }
                 case "updateNewMessage":
                 case "updateNewChannelMessage":
                 {

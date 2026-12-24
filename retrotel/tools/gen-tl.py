@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates app/MetroTelegram/TL/TlSchema.g.cs from schema/api.tl.
+"""Generates app/MetroTelegram/TL/TlSchema.g.cs from schema/api.tl (and schema/secret.tl).
 
 schema/api.tl is Telegram's published API schema (the same file the official desktop app
 uses, https://core.telegram.org/schema). To move RetroTel to a newer layer: replace
@@ -16,7 +16,11 @@ dst = os.path.join(root, 'app', 'MetroTelegram', 'TL', 'TlSchema.g.cs')
 layer = None
 ctors, methods = [], []
 section = 'types'
-for raw in open(src, encoding='utf-8'):
+secret = os.path.join(root, 'schema', 'secret.tl')
+lines = list(open(src, encoding='utf-8'))
+if os.path.exists(secret):
+    lines += ['---types---\n'] + list(open(secret, encoding='utf-8'))
+for raw in lines:
     line = raw.strip()
     m = re.match(r'^// LAYER (\d+)', line)
     if m: layer = int(m.group(1)); continue

@@ -5,6 +5,7 @@
 using System;
 using MetroTelegram;
 using MetroTelegram.Services;
+using MetroTelegram.TL;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.UI.Core;
@@ -56,6 +57,14 @@ namespace RetroTel
             }
             if (frame.Content == null)
             {
+                SecretChats.ReadFile = name =>
+                {
+                    string path = System.IO.Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, name);
+                    return System.IO.File.Exists(path) ? System.IO.File.ReadAllBytes(path) : null;
+                };
+                SecretChats.WriteFile = (name, data) =>
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, name), data);
+                SecretChats.Attach();
                 try { TgSession.Init(); }
                 catch (Exception ex) { CrashLog.Write("session init", ex); }
                 bool signedIn = TgSession.Storage != null && TgSession.Storage.IsAuthorized;

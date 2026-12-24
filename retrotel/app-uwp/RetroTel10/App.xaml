@@ -85,7 +85,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid Grid.RowSpan="2" Width="40" Height="40" VerticalAlignment="Top">
+                    <Grid Grid.RowSpan="2" Width="40" Height="40" VerticalAlignment="Center">
                         <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" Visibility="{Binding AvatarInitialsVisibility}" />
                         <TextBlock Text="{Binding AvatarInitials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding AvatarInitialsVisibility}" />

@@ -83,7 +83,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <!-- the sender's picture in groups; tap it for their profile -->
-                    <Grid Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Bottom" Visibility="{Binding AvatarSlotVisibility}">
+                    <Grid Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Top" Visibility="{Binding AvatarSlotVisibility}">
                         <Grid Visibility="{Binding AvatarVisibility}" Tapped="Avatar_Tapped" Background="Transparent">
                             <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
                             <TextBlock Text="{Binding AuthorInitials}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"

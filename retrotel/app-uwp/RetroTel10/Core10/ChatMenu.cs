@@ -23,7 +23,7 @@ namespace RetroTel
         public static void Show(FrameworkElement owner, RightTappedRoutedEventArgs e, Action<ChatItemViewModel> moved)
         {
             var chat = ChatAt(e);
-            if (chat == null) return;
+            if (chat == null || chat.SpecialRow != 0) return;
             e.Handled = true;
             var menu = new MenuFlyout();
             Add(menu, chat.IsPinned ? "Unpin" : "Pin to top", () => Run("Couldn't change the pin.", d => d.SetPinnedAsync(chat, !chat.IsPinned)));

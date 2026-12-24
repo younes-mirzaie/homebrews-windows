@@ -274,7 +274,7 @@ namespace MetroTelegram.ViewModels
             }
         }
 
-        public Visibility AuthorVisibility => (!IsOutgoing && !string.IsNullOrEmpty(AuthorName) && !IsService && !GroupAfterFirst) ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility AuthorVisibility => (!IsOutgoing && !string.IsNullOrEmpty(AuthorName) && !IsService && !GroupAfterFirst && !SameAuthorAbove) ? Visibility.Visible : Visibility.Collapsed;
 
         // The sender's picture beside incoming messages in groups (on the last of a run from one person)
         public long AuthorAccessHash { get; set; }
@@ -300,6 +300,14 @@ namespace MetroTelegram.ViewModels
         }
         public Visibility AvatarSlotVisibility => AvatarSlot ? Visibility.Visible : Visibility.Collapsed;
         public Visibility AvatarVisibility => ShowAvatar ? Visibility.Visible : Visibility.Collapsed;
+
+        // the message above is from the same person: no second name line
+        private bool _sameAuthorAbove;
+        public bool SameAuthorAbove
+        {
+            get { return _sameAuthorAbove; }
+            set { if (_sameAuthorAbove == value) return; _sameAuthorAbove = value; OnPropertyChanged(nameof(AuthorVisibility)); }
+        }
 
         // Album: messages sharing a grouped_id sit close together with one author line
         public long GroupedId { get; set; }
@@ -361,6 +369,8 @@ namespace MetroTelegram.ViewModels
         {
             get
             {
+                // stickers float on the chat background, with no bubble behind them
+                if (IsSticker) return new SolidColorBrush(Colors.Transparent);
                 if (IsOutgoing)
                     return (Brush)Application.Current.Resources[ThemeKeys.AccentBrush];
 
@@ -373,7 +383,7 @@ namespace MetroTelegram.ViewModels
         {
             get
             {
-                if (IsOutgoing)
+                if (IsOutgoing && !IsSticker)
                     return new SolidColorBrush(Colors.White);
 
                 return (Brush)Application.Current.Resources[ThemeKeys.ForegroundBrush];

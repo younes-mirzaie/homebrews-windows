@@ -56,7 +56,20 @@ namespace RetroTel
                 if (crash.Length > 600) crash = crash.Substring(0, 600) + "...";
                 await Ui.AlertAsync("RetroTel closed unexpectedly last time. Details for the developer:\n\n" + crash);
             }
+            SecretChats.Changed += OnSecretChanged;
             if (!_loadedOnce || e.NavigationMode != NavigationMode.Back) await LoadAsync();
+            else AddSecretChats();
+        }
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            SecretChats.Changed -= OnSecretChanged;
+            base.OnNavigatedFrom(e);
+        }
+
+        void OnSecretChanged(object sender, SecretChatEventArgs e)
+        {
+            var u = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, AddSecretChats);
         }
 
         void Refresh_Click(object sender, RoutedEventArgs e) { var unused = LoadAsync(); }
@@ -112,7 +125,51 @@ namespace RetroTel
         {
             var chat = e.ClickedItem as ChatItemViewModel;
             if (chat == null) return;
+            if (chat.SpecialRow == 1) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Archive); return; }
+            if (chat.SpecialRow == 2) { Frame.Navigate(typeof(SecretChatPage), chat.SecretChatId); return; }
             ChatArgs.Open(Frame, chat);
+        }
+
+        static ChatItemViewModel ArchiveRow(List<ChatItemViewModel> archived)
+        {
+            return new ChatItemViewModel
+            {
+                SpecialRow = 1,
+                Title = "Archived chats",
+                AvatarInitials = "\U0001F5C4",
+                LastMessage = string.Join(", ", archived.Take(5).Select(c => c.Title)),
+                Date = archived.Max(c => c.Date),
+                UnreadCount = archived.Sum(c => c.UnreadCount),
+                IsMuted = true,
+            };
+        }
+
+        // secret chats live on this phone: they go in among the others by date
+        void AddSecretChats()
+        {
+            foreach (var row in Model.Dialogs.Where(d => d.SpecialRow == 2).ToList()) Model.Dialogs.Remove(row);
+            foreach (var c in SecretChats.All)
+            {
+                var last = c.Last;
+                var row = new ChatItemViewModel
+                {
+                    SpecialRow = 2, SecretChatId = c.Id, Id = c.PeerId, PeerType = 1,
+                    Title = "\U0001F512 " + c.Title,
+                    AvatarInitials = TgApi.Initials(c.Title),
+                    LastMessage = c.State == 0 ? "Waiting for " + c.Title + " to come online..." : c.State == 2 ? "Secret chat ended"
+                        : last == null ? "Secret chat started" : (last.Out ? "You: " : "") + last.Text,
+                    Date = TgApi.FromUnix(last != null ? last.Date : c.Date),
+                    UnreadCount = c.Unread,
+                };
+                int at = Model.Dialogs.Count;
+                for (int i = 0; i < Model.Dialogs.Count; i++)
+                {
+                    var d = Model.Dialogs[i];
+                    if (d.SpecialRow == 1 || d.IsPinned) continue;
+                    if (d.Date < row.Date) { at = i; break; }
+                }
+                Model.Dialogs.Insert(at, row);
+            }
         }
 
         void Contact_Click(object sender, ItemClickEventArgs e)
@@ -132,10 +189,16 @@ namespace RetroTel
                 await TgSession.EnsureConnectedAsync(s => SetBusy(true, s));
                 SetBusy(true, "Updating chats...");
                 var dialogs = await new DialogsService(TgSession.RpcEngine).GetDialogsAsync(100);
+                List<ChatItemViewModel> archived = null;
+                try { archived = await new DialogsService(TgSession.RpcEngine).GetDialogsAsync(20, 1); }
+                catch { }
                 await OnUi(() =>
                 {
                     Model.Dialogs.Clear();
-                    foreach (var d in dialogs) Model.Dialogs.Add(d);
+                    // archived chats stay out of the list; one row on top opens them
+                    if (archived != null && archived.Count > 0) Model.Dialogs.Add(ArchiveRow(archived));
+                    foreach (var d in dialogs) if (!d.IsArchived) Model.Dialogs.Add(d);
+                    AddSecretChats();
                     ChatsEmpty.Visibility = Model.Dialogs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 });
                 _loadedOnce = true;
@@ -146,6 +209,10 @@ namespace RetroTel
                     await OnUi(() => ShowFolders(folders));
                 }
                 catch (Exception ex) { CrashLog.Write("folders", ex); }
+
+                // secret chat news that came while RetroTel was closed
+                try { await SecretChats.CatchUpAsync(); }
+                catch (Exception ex) { CrashLog.Write("secret chats", ex); }
 
                 SetBusy(true, "Updating contacts...");
                 try

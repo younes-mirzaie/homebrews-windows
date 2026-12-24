@@ -102,7 +102,7 @@ namespace MetroTelegram.TL
             var call = Tl.New("messages.getDialogs",
                 "offset_date", 0, "offset_id", 0, "offset_peer", Tl.New("inputPeerEmpty"),
                 "limit", limit, "hash", 0L);
-            if (folderId != 0) call["folder_id"] = folderId;
+            call["folder_id"] = folderId;   // 0: the main list, without archived chats
             var result = await _rpcEngine.CallObjAsync(call);
             return MapDialogs(result);
         }

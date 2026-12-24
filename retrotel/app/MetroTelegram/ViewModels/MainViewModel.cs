@@ -141,6 +141,10 @@ namespace MetroTelegram.ViewModels
 
         public Visibility UnreadVisibility => UnreadCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        /// <summary>0 a normal chat; 1 the "Archived chats" row; 2 a secret chat (SecretChatId says which).</summary>
+        public int SpecialRow { get; set; }
+        public int SecretChatId { get; set; }
+
         private string _avatarInitials;
         public string AvatarInitials
         {

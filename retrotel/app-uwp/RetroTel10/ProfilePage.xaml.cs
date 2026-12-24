@@ -43,6 +43,7 @@ namespace RetroTel
                 NameText.Text = p.Title ?? "";
                 Initials.Text = p.Initials ?? "";
                 StatusText.Text = p.Status ?? "";
+                SecretButton.Visibility = _args.PeerType == 1 && _args.Id != TgApi.SelfId && !p.IsBot ? Visibility.Visible : Visibility.Collapsed;
                 Show(UsernamePanel, UsernameText, string.IsNullOrEmpty(p.Username) ? null : "@" + p.Username);
                 Show(PhonePanel, PhoneText, p.Phone);
                 AboutLabel.Text = _args.PeerType == 1 ? "Bio" : "Description";
@@ -79,6 +80,21 @@ namespace RetroTel
         void Message_Click(object sender, RoutedEventArgs e)
         {
             Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = _args.Id, AccessHash = _args.AccessHash, PeerType = 1, Title = NameText.Text });
+        }
+
+        // end-to-end encrypted, on this phone only; opens once their phone answers
+        async void Secret_Click(object sender, RoutedEventArgs e)
+        {
+            var existing = SecretChats.All.FirstOrDefault(c => c.PeerId == _args.Id && c.State != 2);
+            if (existing != null) { Frame.Navigate(typeof(SecretChatPage), existing.Id); return; }
+            SecretButton.IsEnabled = false;
+            try
+            {
+                var chat = await SecretChats.StartAsync(_args.Id, _args.AccessHash, NameText.Text);
+                Frame.Navigate(typeof(SecretChatPage), chat.Id);
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't start a secret chat.", ex); }
+            finally { SecretButton.IsEnabled = true; }
         }
 
         void Member_Click(object sender, ItemClickEventArgs e)

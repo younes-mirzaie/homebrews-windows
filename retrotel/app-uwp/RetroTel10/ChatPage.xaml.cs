@@ -41,7 +41,11 @@ namespace RetroTel
             InitializeComponent();
             MessagesList.ItemsSource = _chat.Messages;
             _typingReset.Tick += (s, e) => { _typingReset.Stop(); SubtitleText.Text = _subtitle; };
-            _reactionsPoll.Tick += async (s, e) => await RefreshReactionsAsync();
+            _reactionsPoll.Tick += async (s, e) =>
+            {
+                await RefreshReactionsAsync();
+                if (++_polls % 4 == 0) await RefreshLastSeenAsync();
+            };
             BuildSendMenu();
         }
 
@@ -80,6 +84,24 @@ namespace RetroTel
             _isGroup = row != null ? !row.IsChannel && args.PeerType != 1 : args.PeerType == 2;
 
             await LoadHistoryAsync();
+            await RefreshLastSeenAsync();
+        }
+
+        int _polls;
+
+        // a person's chat shows when they were last online, under their name
+        async Task RefreshLastSeenAsync()
+        {
+            if (_chat == null || _chat.PeerType != 1 || _chat.PeerId == TgApi.SelfId || _topicId != 0) return;
+            try
+            {
+                string seen = await new ProfileService(TgSession.RpcEngine).GetLastSeenAsync(_chat.PeerId, _chat.AccessHash);
+                if (seen == null) return;
+                bool typing = SubtitleText.Text != _subtitle;
+                _subtitle = seen;
+                if (!typing) SubtitleText.Text = seen;
+            }
+            catch { }
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -644,9 +666,12 @@ namespace RetroTel
                 long g = m.GroupedId;
                 m.GroupAfterFirst = g != 0 && i > 0 && list[i - 1].GroupedId == g;
                 m.GroupBeforeLast = g != 0 && i + 1 < list.Count && list[i + 1].GroupedId == g;
-                var next = i + 1 < list.Count ? list[i + 1] : null;
+                // the picture sits beside the first message of a run, level with the name
+                var prev = i > 0 ? list[i - 1] : null;
                 m.AvatarSlot = _isGroup && !m.IsOutgoing && !m.IsService && m.FromId > 0;
-                m.ShowAvatar = m.AvatarSlot && (next == null || next.FromId != m.FromId || next.IsService || next.IsOutgoing);
+                bool sameAbove = prev != null && prev.FromId == m.FromId && !prev.IsService && !prev.IsOutgoing && !prev.IsSponsored;
+                m.SameAuthorAbove = m.AvatarSlot && sameAbove;
+                m.ShowAvatar = m.AvatarSlot && !sameAbove;
             }
             var u = LoadAuthorPicturesAsync();
         }
