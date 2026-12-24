@@ -281,6 +281,7 @@ namespace MetroTelegram.ViewModels
 
         // Album: messages sharing a grouped_id sit close together with one author line
         public long GroupedId { get; set; }
+        public int TopicId { get; set; }   // forum topic, 0 outside forums
         private bool _groupAfterFirst, _groupBeforeLast;
         public bool GroupAfterFirst
         {

@@ -57,6 +57,7 @@ namespace RetroTel
             TgSession.MessagesDeleted += OnDeleted;
 
             _reactionsPoll.Start();
+            TgApi.TopicPeerId = _chat.PeerId; TgApi.TopicId = _topicId;   // back from another page
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
             var args = e.Parameter as ChatArgs;
             if (args == null) return;
@@ -64,9 +65,11 @@ namespace RetroTel
             _chat.AccessHash = args.AccessHash;
             _chat.PeerType = args.PeerType;
             _chat.Title = args.Title ?? "Chat";
-            TitleText.Text = _chat.Title;
+            _topicId = args.TopicId;
+            TgApi.TopicPeerId = _chat.PeerId; TgApi.TopicId = _topicId;
+            TitleText.Text = _topicId != 0 ? args.TopicTitle ?? "Topic" : _chat.Title;
             HeaderInitials.Text = TgApi.Initials(_chat.Title);
-            _subtitle = args.PeerType == 3 ? "Channel" : args.PeerType == 2 ? "Group" : "";
+            _subtitle = _topicId != 0 ? _chat.Title : args.PeerType == 3 ? "Channel" : args.PeerType == 2 ? "Group" : "";
             SubtitleText.Text = _subtitle;
 
             var row = MainPage.Model.Dialogs.FirstOrDefault(d => Math.Abs(d.Id) == Math.Abs(_chat.PeerId));
@@ -92,6 +95,7 @@ namespace RetroTel
             TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
             _reactionsPoll.Stop();
+            TgApi.TopicPeerId = 0; TgApi.TopicId = 0;
             SaveDraft();
             base.OnNavigatedFrom(e);
         }
@@ -123,7 +127,9 @@ namespace RetroTel
             try
             {
                 await TgSession.EnsureConnectedAsync();
-                List<MessageItemViewModel> history = await Messages.GetHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, 50);
+                List<MessageItemViewModel> history = _topicId != 0
+                    ? await Messages.GetTopicHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, _topicId)
+                    : await Messages.GetHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, 50);
                 _chat.Messages.Clear();
                 foreach (var m in history) _chat.Messages.Add(m);
                 RegroupAlbums();
@@ -182,6 +188,8 @@ namespace RetroTel
             var unused = OnUi(async () =>
             {
                 if (e.MsgId != 0 && _chat.Messages.Any(m => m.Id == e.MsgId)) return;
+                // in a topic, only that topic's messages (General gets the ones without a topic)
+                if (_topicId != 0 && e.Message != null && (e.Message.TopicId == 0 ? 1 : e.Message.TopicId) != _topicId) return;
                 string author = "";
                 if (!e.IsOut && (_chat.PeerType == 2 || _chat.PeerType == 3)) author = TgSession.GetUserName(e.FromId);
                 string replyAuthor = null, replyText = null;
@@ -553,6 +561,7 @@ namespace RetroTel
         }
 
         bool _isGroup;
+        int _topicId;
 
         /// <summary>Marks neighbors that share an album so they sit together, and where group senders' pictures go.</summary>
         void RegroupAlbums()

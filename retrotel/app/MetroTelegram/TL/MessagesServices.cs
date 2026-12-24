@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using MetroTelegram.ViewModels;
@@ -13,6 +14,21 @@ namespace MetroTelegram.TL
         public MessagesService(TelegramRpcEngine rpcEngine)
         {
             _rpcEngine = rpcEngine;
+        }
+
+        /// <summary>Messages of one forum topic (1 is General).</summary>
+        public async Task<List<MessageItemViewModel>> GetTopicHistoryAsync(long peerId, long accessHash, int peerType, int topicId, int limit = 50)
+        {
+            if (topicId == 1)
+            {
+                // General has no root message; take the chat's history and keep what isn't in another topic
+                var all = await GetHistoryAsync(peerId, accessHash, peerType, 100);
+                return all.Where(m => m.TopicId == 0 || m.TopicId == 1).ToList();
+            }
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getReplies",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "msg_id", topicId,
+                "offset_id", 0, "offset_date", 0, "add_offset", 0, "limit", limit, "max_id", 0, "min_id", 0, "hash", 0L));
+            return MapHistory(result, peerType);
         }
 
         public async Task<List<MessageItemViewModel>> GetHistoryAsync(long peerId, long accessHash, int peerType, int limit = 30)
@@ -132,8 +148,7 @@ namespace MetroTelegram.TL
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType),
                 "message", text ?? "",
                 "random_id", randomId);
-            if (replyToMsgId > 0)
-                call["reply_to"] = Tl.New("inputReplyToMessage", "reply_to_msg_id", replyToMsgId);
+            TgApi.SetReplyTo(call, peerId, replyToMsgId);
             if (silent) call["silent"] = true;
             if (scheduleUnix > 0) call["schedule_date"] = scheduleUnix;
             await _rpcEngine.CallAsync(call);
@@ -228,10 +243,10 @@ namespace MetroTelegram.TL
 
         public async Task SendLocationAsync(long peerId, long accessHash, int peerType, double lat, double lon)
         {
-            await _rpcEngine.CallAsync(Tl.New("messages.sendMedia",
+            await _rpcEngine.CallAsync(TgApi.InTopic(peerId, Tl.New("messages.sendMedia",
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType),
                 "media", Tl.New("inputMediaGeoPoint", "geo_point", Tl.New("inputGeoPoint", "lat", lat, "long", lon)),
-                "message", "", "random_id", TgApi.RandomId()));
+                "message", "", "random_id", TgApi.RandomId())));
         }
 
         public async Task SetMessagePinnedAsync(long peerId, long accessHash, int peerType, int messageId, bool pinned)

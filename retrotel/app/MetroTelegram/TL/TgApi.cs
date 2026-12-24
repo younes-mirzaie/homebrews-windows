@@ -23,6 +23,24 @@ namespace MetroTelegram.TL
         /// <summary>The signed-in user's id; chats with it are Saved Messages (inputPeerSelf).</summary>
         public static long SelfId { get; set; }
 
+        // ---------- forum topics ----------
+
+        /// <summary>The topic open in the chat page (peer and topic id), so sends from there land in it. 0 when none.</summary>
+        public static long TopicPeerId { get; set; }
+        public static int TopicId { get; set; }
+
+        public static TlObject InTopic(long peerId, TlObject call) { SetReplyTo(call, peerId, 0); return call; }
+
+        /// <summary>Sets reply_to on a send call: a reply, the open topic, or both.</summary>
+        public static void SetReplyTo(TlObject call, long peerId, int replyToMsgId)
+        {
+            int topic = TopicId > 1 && Math.Abs(TopicPeerId) == Math.Abs(peerId) ? TopicId : 0;
+            if (replyToMsgId <= 0 && topic == 0) return;
+            var r = Tl.New("inputReplyToMessage", "reply_to_msg_id", replyToMsgId > 0 ? replyToMsgId : topic);
+            if (topic != 0) r["top_msg_id"] = topic;
+            call["reply_to"] = r;
+        }
+
         private static readonly Random _random = new Random();
         private static readonly object _randomLock = new object();
 
@@ -135,6 +153,7 @@ namespace MetroTelegram.TL
                 Initials = Initials(title),
                 IsChannel = broadcast,
                 IsGroup = !broadcast,
+                IsForum = chat.Flag("forum"),
                 IsCreator = chat.Flag("creator"),
                 CanManage = chat.Flag("creator") || chat.Has("admin_rights")
             };
@@ -286,6 +305,12 @@ namespace MetroTelegram.TL
             if (reply != null && reply.Is("messageReplyHeader"))
             {
                 vm.ReplyToMsgId = reply.Int("reply_to_msg_id");
+                if (reply.Flag("forum_topic"))
+                {
+                    // in a forum, a message in a topic "replies" to the topic; only a reply_to_top_id makes it a real reply
+                    if (reply.Has("reply_to_top_id")) vm.TopicId = reply.Int("reply_to_top_id");
+                    else { vm.TopicId = vm.ReplyToMsgId; vm.ReplyToMsgId = 0; }
+                }
                 if (reply.Has("quote_text")) vm.ReplyQuoteText = reply.Str("quote_text");
             }
 

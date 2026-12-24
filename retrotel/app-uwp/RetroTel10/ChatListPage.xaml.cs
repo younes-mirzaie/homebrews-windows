@@ -93,7 +93,7 @@ namespace RetroTel
         {
             var chat = e.ClickedItem as ChatItemViewModel;
             if (chat == null) return;
-            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = chat.PeerType, Title = chat.Title });
+            ChatArgs.Open(Frame, chat);
         }
 
         void List_RightTapped(object sender, RightTappedRoutedEventArgs e)

@@ -35,6 +35,7 @@ namespace MetroTelegram.ViewModels
         public bool IsBot { get; set; }
         public bool CanManage { get; set; }
         public bool IsCreator { get; set; }
+        public bool IsForum { get; set; }
         public bool IsSelf { get; set; }
         public string Draft { get; set; }
 

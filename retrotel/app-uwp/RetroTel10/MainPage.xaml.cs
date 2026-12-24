@@ -22,6 +22,15 @@ namespace RetroTel
         public long AccessHash;
         public int PeerType;      // 1 user, 2 group, 3 channel
         public string Title;
+        public int TopicId;       // a forum topic, 0 for the whole chat
+        public string TopicTitle;
+
+        /// <summary>Forum groups open on their topic list, other chats directly.</summary>
+        public static void Open(Frame frame, ChatItemViewModel chat)
+        {
+            var args = new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = chat.PeerType, Title = chat.Title };
+            frame.Navigate(chat.IsForum ? typeof(TopicsPage) : typeof(ChatPage), args);
+        }
     }
 
     public sealed partial class MainPage : Page
@@ -101,7 +110,7 @@ namespace RetroTel
         {
             var chat = e.ClickedItem as ChatItemViewModel;
             if (chat == null) return;
-            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = chat.PeerType, Title = chat.Title });
+            ChatArgs.Open(Frame, chat);
         }
 
         void Contact_Click(object sender, ItemClickEventArgs e)

@@ -69,9 +69,9 @@ namespace MetroTelegram.TL
                 "file", file,
                 "mime_type", string.IsNullOrEmpty(mime) ? "application/octet-stream" : mime,
                 "attributes", new List<object> { Tl.New("documentAttributeFilename", "file_name", name) });
-            await _rpcEngine.CallAsync(Tl.New("messages.sendMedia",
+            await _rpcEngine.CallAsync(TgApi.InTopic(peerId, Tl.New("messages.sendMedia",
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType),
-                "media", media, "message", caption ?? "", "random_id", TgApi.RandomId()), 60000);
+                "media", media, "message", caption ?? "", "random_id", TgApi.RandomId())), 60000);
         }
 
         /// <summary>Sends 2 to 10 photos as one album; the caption goes on the first.</summary>
@@ -92,7 +92,7 @@ namespace MetroTelegram.TL
                     "random_id", TgApi.RandomId(),
                     "message", i == 0 ? (caption ?? "") : ""));
             }
-            await _rpcEngine.CallAsync(Tl.New("messages.sendMultiMedia", "peer", peer, "multi_media", items), 60000);
+            await _rpcEngine.CallAsync(TgApi.InTopic(peerId, Tl.New("messages.sendMultiMedia", "peer", peer, "multi_media", items)), 60000);
         }
 
         /// <summary>Sends an OGG Opus recording as a voice message.</summary>
@@ -103,20 +103,20 @@ namespace MetroTelegram.TL
                 "file", file,
                 "mime_type", "audio/ogg",
                 "attributes", new List<object> { Tl.New("documentAttributeAudio", "voice", true, "duration", seconds) });
-            await _rpcEngine.CallAsync(Tl.New("messages.sendMedia",
+            await _rpcEngine.CallAsync(TgApi.InTopic(peerId, Tl.New("messages.sendMedia",
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType),
-                "media", media, "message", "", "random_id", TgApi.RandomId()), 60000);
+                "media", media, "message", "", "random_id", TgApi.RandomId())), 60000);
         }
 
         public async Task SendPhotoMessageAsync(long peerId, long accessHash, int peerType, long fileId, int totalParts, byte[] photoBytes, string caption = "")
         {
             var file = Tl.New("inputFile", "id", fileId, "parts", totalParts,
                 "name", "photo.jpg", "md5_checksum", ComputeMd5Hex(photoBytes));
-            var call = Tl.New("messages.sendMedia",
+            var call = TgApi.InTopic(peerId, Tl.New("messages.sendMedia",
                 "peer", TgApi.InputPeer(peerId, accessHash, peerType),
                 "media", Tl.New("inputMediaUploadedPhoto", "file", file),
                 "message", caption ?? "",
-                "random_id", TgApi.RandomId());
+                "random_id", TgApi.RandomId()));
             await _rpcEngine.CallAsync(call, 25000);
         }
 

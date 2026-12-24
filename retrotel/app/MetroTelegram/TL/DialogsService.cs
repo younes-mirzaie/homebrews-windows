@@ -20,6 +20,23 @@ namespace MetroTelegram.TL
         public bool IsBot { get; set; }
         public bool CanManage { get; set; }   // creator or admin of a group or channel
         public bool IsCreator { get; set; }
+        public bool IsForum { get; set; }
+    }
+
+    /// <summary>A topic of a forum group.</summary>
+    public class ForumTopic
+    {
+        public int Id { get; set; }
+        public string Title { get; set; }
+        public string Preview { get; set; }
+        public DateTime Date { get; set; }
+        public int UnreadCount { get; set; }
+        public bool Closed { get; set; }
+        public bool Pinned { get; set; }
+        public string Initials => string.IsNullOrEmpty(Title) ? "#" : Title.Substring(0, char.IsSurrogate(Title[0]) && Title.Length > 1 ? 2 : 1).ToUpperInvariant();
+        public string DateText => Date.Date == DateTime.Today ? Date.ToString("t") : Date.ToString("d");
+        public string UnreadText => UnreadCount > 0 ? UnreadCount.ToString() : "";
+        public string Subtitle => (Closed ? "Closed. " : "") + (Preview ?? "");
     }
 
     /// <summary>One of the user's Telegram chat folders, matched against the loaded chat list.</summary>
@@ -131,7 +148,8 @@ namespace MetroTelegram.TL
                     IsContact = info != null && info.IsContact,
                     IsBot = info != null && info.IsBot,
                     CanManage = info != null && info.CanManage,
-                    IsCreator = info != null && info.IsCreator
+                    IsCreator = info != null && info.IsCreator,
+                    IsForum = info != null && info.IsForum
                 });
             }
 
@@ -196,6 +214,40 @@ namespace MetroTelegram.TL
                 IsChannel = info != null && info.IsChannel,
                 IsSelf = isSelf
             };
+        }
+
+        /// <summary>The topics of a forum group, pinned first.</summary>
+        public async Task<List<ForumTopic>> GetTopicsAsync(long peerId, long accessHash, int peerType)
+        {
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.getForumTopics",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "offset_date", 0, "offset_id", 0, "offset_topic", 0, "limit", 100));
+            return MapTopics(result);
+        }
+
+        public static List<ForumTopic> MapTopics(TlObject result)
+        {
+            var list = new List<ForumTopic>();
+            if (result == null) return list;
+            var tops = new Dictionary<int, TlObject>();
+            foreach (var m in result.Objs("messages")) tops[m.Int("id")] = m;
+            foreach (var t in result.Objs("topics"))
+            {
+                if (!t.Is("forumTopic") || t.Flag("hidden") && t.Int("id") != 1) continue;
+                TlObject top;
+                tops.TryGetValue(t.Int("top_message"), out top);
+                list.Add(new ForumTopic
+                {
+                    Id = t.Int("id"),
+                    Title = t.Str("title"),
+                    UnreadCount = t.Int("unread_count"),
+                    Closed = t.Flag("closed"),
+                    Pinned = t.Flag("pinned"),
+                    Preview = top != null ? TgApi.Preview(top) : "",
+                    Date = TgApi.FromUnix(top != null ? top.Int("date") : t.Int("date"))
+                });
+            }
+            return list.OrderByDescending(t => t.Pinned).ThenByDescending(t => t.Date).ToList();
         }
 
         /// <summary>The user's chat folders (not the built-in "All chats").</summary>
