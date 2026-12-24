@@ -43,6 +43,7 @@ namespace RetroTel
             {
                 frame = new Frame();
                 Window.Current.Content = frame;
+                ApplyTheme();
                 SystemNavigationManager.GetForCurrentView().BackRequested += (s, a) =>
                 {
                     if (a.Handled || !frame.CanGoBack) return;
@@ -84,5 +85,32 @@ namespace RetroTel
             if (page == typeof(MainPage)) BackgroundCheck.Schedule(); else BackgroundCheck.Cancel();
             SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility = AppViewBackButtonVisibility.Collapsed;
         }
-    }
+    
+        // ---------------- theme: the Windows setting, or always light or dark ----------------
+
+        public const string ThemeKey = "theme";   // "", "light" or "dark"
+
+        public static string ThemeChoice
+        {
+            get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[ThemeKey] as string ?? ""; }
+            set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[ThemeKey] = value ?? ""; ApplyTheme(); }
+        }
+
+        public static void ApplyTheme()
+        {
+            var root = Window.Current.Content as FrameworkElement;
+            if (root == null) return;
+            string choice = ThemeChoice;
+            root.RequestedTheme = choice == "light" ? ElementTheme.Light : choice == "dark" ? ElementTheme.Dark : ElementTheme.Default;
+            // the phone's status bar keeps the system theme, so give its text the app's colors
+            if (Windows.Foundation.Metadata.ApiInformation.IsTypePresent("Windows.UI.ViewManagement.StatusBar"))
+            {
+                var bar = Windows.UI.ViewManagement.StatusBar.GetForCurrentView();
+                if (choice == "") bar.ForegroundColor = null;
+                else bar.ForegroundColor = choice == "dark" ? Windows.UI.Colors.White : Windows.UI.Colors.Black;
+                bar.BackgroundColor = choice == "" ? (Windows.UI.Color?)null : (choice == "dark" ? Windows.UI.Colors.Black : Windows.UI.Colors.White);
+                bar.BackgroundOpacity = choice == "" ? 0 : 1;
+            }
+        }
+}
 }

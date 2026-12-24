@@ -20,6 +20,18 @@ namespace RetroTel
             PhoneText.Text = string.IsNullOrEmpty(s.CurrentUserPhone) ? "" : "+" + s.CurrentUserPhone;
             var v = Package.Current.Id.Version;
             VersionText.Text = string.Format("RetroTel {0}.{1}.{2}", v.Major, v.Minor, v.Build);
+            _loading = true;
+            string theme = App.ThemeChoice;
+            (theme == "light" ? ThemeLight : theme == "dark" ? ThemeDark : ThemeSystem).IsChecked = true;
+            _loading = false;
+        }
+
+        bool _loading;
+
+        void Theme_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            App.ThemeChoice = (sender as FrameworkElement)?.Tag as string ?? "";
         }
 
         async void SignOut_Click(object sender, RoutedEventArgs e)

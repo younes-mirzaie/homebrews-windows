@@ -17,6 +17,11 @@
                 <TextBlock x:Name="PhoneText" Style="{StaticResource SecondaryText}" />
                 <Button x:Name="SignOutButton" Content="Sign out" Margin="0,12,0,0" Click="SignOut_Click" />
 
+                <TextBlock Text="Theme" Style="{StaticResource SectionHeader}" />
+                <RadioButton x:Name="ThemeSystem" Content="Use my Windows setting" GroupName="Theme" Checked="Theme_Checked" Tag="" />
+                <RadioButton x:Name="ThemeLight" Content="Light" GroupName="Theme" Checked="Theme_Checked" Tag="light" />
+                <RadioButton x:Name="ThemeDark" Content="Dark" GroupName="Theme" Checked="Theme_Checked" Tag="dark" />
+
                 <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
                 <TextBlock x:Name="VersionText" Style="{StaticResource BodyTextBlockStyle}" />
                 <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"
