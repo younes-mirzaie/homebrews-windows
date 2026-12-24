@@ -197,6 +197,23 @@ namespace MetroTelegram.TL
             return ReactionsIn(result).TryGetValue(messageId, out found) ? found : null;
         }
 
+        static string _quickReaction;
+
+        /// <summary>The account's quick reaction (double tap), from Telegram's config; a thumbs up if it has none.</summary>
+        public async Task<string> GetQuickReactionAsync()
+        {
+            if (_quickReaction != null) return _quickReaction;
+            string quick = "\U0001F44D";
+            try
+            {
+                var config = await _rpcEngine.CallObjAsync(Tl.New("help.getConfig"));
+                var r = config != null ? config.Obj("reactions_default") : null;
+                if (r != null && r.Is("reactionEmoji")) quick = r.Str("emoticon");
+            }
+            catch { }
+            return _quickReaction = quick;
+        }
+
         /// <summary>Current reactions of these messages. Telegram doesn't push every change, so open chats ask now and then.</summary>
         public async Task<Dictionary<int, TlObject>> GetReactionsAsync(long peerId, long accessHash, int peerType, List<int> ids)
         {

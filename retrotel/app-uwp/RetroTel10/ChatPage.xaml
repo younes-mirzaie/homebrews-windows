@@ -94,7 +94,7 @@
                         </Grid>
                     </Grid>
                     <Grid Grid.Column="1"
-                          Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped">
+                          Background="{Binding BubbleBackground}" Padding="10,6,10,6" RightTapped="Message_RightTapped" Tapped="Message_Tapped" DoubleTapped="Message_DoubleTapped">
                         <StackPanel>
                             <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}" Tapped="Avatar_Tapped"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
@@ -109,7 +109,12 @@
                                 </StackPanel>
                             </Border>
                             <Grid Visibility="{Binding PhotoVisibility}" HorizontalAlignment="Left" Margin="0,2,0,4" Tapped="Photo_Tapped" Background="Transparent">
-                                <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="Uniform" />
+                                <Image Source="{Binding PhotoImage}" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}" Stretch="Uniform"
+                                       Visibility="{Binding StillVisibility}" />
+                                <!-- GIFs play on their own, silently, on a loop -->
+                                <MediaElement Source="{Binding GifUri}" Visibility="{Binding GifVisibility}" AutoPlay="True" IsLooping="True" IsMuted="True"
+                                              AreTransportControlsEnabled="False" MaxHeight="{Binding PictureMaxHeight}" MaxWidth="{Binding PictureMaxWidth}"
+                                              Stretch="Uniform" AudioCategory="Other" />
                                 <!-- videos and GIFs: a play badge with the length -->
                                 <Border Visibility="{Binding VideoBadgeVisibility}" Background="#99000000" Padding="6,2" Margin="6"
                                         HorizontalAlignment="Left" VerticalAlignment="Bottom">

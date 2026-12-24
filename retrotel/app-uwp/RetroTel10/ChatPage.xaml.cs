@@ -170,6 +170,7 @@ namespace RetroTel
                 catch { await OnUi(() => { if (string.IsNullOrEmpty(m.Text)) m.Text = m.StickerFallback; }); }
                 return;
             }
+            if (m.IsGif && m.DocumentId > 1) { var g = LoadGifAsync(media, m); }
             try
             {
                 byte[] bytes = m.PhotoId != 0
@@ -178,6 +179,26 @@ namespace RetroTel
                 await OnUi(async () => m.PhotoImage = await Ui.ImageAsync(bytes, 560));
             }
             catch { /* the bubble keeps its text */ }
+        }
+
+        // GIFs are small MP4s: keep a copy in the cache and let the chat play it
+        async Task LoadGifAsync(MediaService media, MessageItemViewModel m)
+        {
+            if (m.DocumentSize > 4 * 1024 * 1024) return;   // big ones open in the player instead
+            try
+            {
+                string name = "video_" + m.DocumentId + ".mp4";
+                var cache = ApplicationData.Current.LocalCacheFolder;
+                var file = await cache.TryGetItemAsync(name) as StorageFile;
+                if (file == null || (await file.GetBasicPropertiesAsync()).Size == 0)
+                {
+                    byte[] bytes = await media.LoadDocumentBytesAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference, m.DocumentSize);
+                    file = await cache.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
+                    await FileIO.WriteBytesAsync(file, bytes);
+                }
+                await OnUi(() => m.GifUri = new Uri("ms-appdata:///localcache/" + name));
+            }
+            catch { /* the preview picture stays */ }
         }
 
         // ---------------- live updates (raised off the UI thread) ----------------
@@ -300,6 +321,16 @@ namespace RetroTel
                 }
             }
             catch { /* try again on the next tick */ }
+        }
+
+        // double tap a message to send (or take back) the quick reaction
+        async void Message_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+        {
+            var msg = (sender as FrameworkElement)?.DataContext as MessageItemViewModel;
+            if (msg == null || msg.Id <= 0 || msg.IsService || msg.IsSponsored) return;
+            e.Handled = true;
+            string quick = await Messages.GetQuickReactionAsync();
+            await ReactAsync(msg, msg.MyReaction == quick ? null : quick);
         }
 
         void Reactions_Tapped(object sender, TappedRoutedEventArgs e)
