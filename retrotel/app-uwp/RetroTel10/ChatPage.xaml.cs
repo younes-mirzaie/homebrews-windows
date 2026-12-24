@@ -526,9 +526,12 @@ namespace RetroTel
             var dialog = new ContentDialog
             {
                 Title = "Scheduled messages", Content = view,
-                PrimaryButtonText = "Send now", SecondaryButtonText = "Delete", CloseButtonText = "Close",
+                PrimaryButtonText = "Send now", SecondaryButtonText = "Delete",
                 IsPrimaryButtonEnabled = false, IsSecondaryButtonEnabled = false
             };
+            // a Close button needs 16299; on the 950's 15063 base, Back closes it
+            if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.UI.Xaml.Controls.ContentDialog", "CloseButtonText"))
+                dialog.CloseButtonText = "Close";
             view.SelectionChanged += (s, a) => dialog.IsPrimaryButtonEnabled = dialog.IsSecondaryButtonEnabled = view.SelectedItem != null;
             var answer = await dialog.ShowAsync();
             var picked = (view.SelectedItem as ListViewItem)?.Tag as MessageItemViewModel;

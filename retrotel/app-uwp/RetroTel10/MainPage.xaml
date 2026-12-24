@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="RetroTel.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -17,6 +17,8 @@
                 <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE72C;" /></AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
+                <AppBarButton Label="Add contact" Click="AddContact_Click" />
+                <AppBarButton Label="Birthdays" Click="Birthdays_Click" />
                 <AppBarButton Label="Stories" Click="Stories_Click" />
                 <AppBarButton Label="Saved Messages" Click="Saved_Click" />
                 <AppBarButton Label="Archived chats" Click="Archive_Click" />

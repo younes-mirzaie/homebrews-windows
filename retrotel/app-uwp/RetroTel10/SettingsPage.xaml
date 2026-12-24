@@ -20,6 +20,7 @@
                     <Button x:Name="AddAccountButton" Content="Add account" Click="AddAccount_Click" Margin="0,0,8,0" />
                     <Button x:Name="SignOutButton" Content="Sign out" Click="SignOut_Click" />
                 </StackPanel>
+                <Button Content="My birthday" Click="Birthday_Click" Margin="0,8,0,0" />
 
                 <TextBlock Text="Stars and Premium" Style="{StaticResource SectionHeader}" />
                 <TextBlock x:Name="StarsText" Style="{StaticResource BodyTextBlockStyle}" Text="Telegram Stars: loading" />

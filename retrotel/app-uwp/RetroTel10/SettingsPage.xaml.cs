@@ -79,6 +79,34 @@ namespace RetroTel
             await ProfilePage.ShowGiftsAsync(TgApi.SelfId, 0, 1, "My gifts");
         }
 
+        // who sees it is set in Telegram's privacy settings (contacts by default)
+        async void Birthday_Click(object sender, RoutedEventArgs e)
+        {
+            var date = new DatePicker { Header = "Date", Date = new DateTimeOffset(new DateTime(2000, 1, 1)), Margin = new Thickness(0, 0, 0, 8) };
+            var year = new CheckBox { Content = "Show the year", IsChecked = true };
+            var remove = new CheckBox { Content = "Remove my birthday" };
+            remove.Checked += (s, a) => date.IsEnabled = year.IsEnabled = false;
+            remove.Unchecked += (s, a) => date.IsEnabled = year.IsEnabled = true;
+            var panel = new StackPanel();
+            panel.Children.Add(date);
+            panel.Children.Add(year);
+            panel.Children.Add(remove);
+            panel.Children.Add(new TextBlock { Text = "Your contacts see it on your profile.", TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 8, 0, 0) });
+            var dialog = new ContentDialog { Title = "My birthday", Content = panel, PrimaryButtonText = "Save", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            bool clear = remove.IsChecked == true;
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                var d = date.Date.Date;
+                var contacts = new MetroTelegram.TL.ContactsService(TgSession.RpcEngine);
+                if (clear) await contacts.SetMyBirthdayAsync(0, 0, 0);
+                else await contacts.SetMyBirthdayAsync(d.Day, d.Month, year.IsChecked == true ? d.Year : 0);
+                await Ui.AlertAsync(clear ? "Your birthday is removed." : "Saved.", "My birthday");
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't save your birthday.", ex); }
+        }
+
         void Business_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(BusinessPage)); }
 
         async void BuyStars_Click(object sender, RoutedEventArgs e)

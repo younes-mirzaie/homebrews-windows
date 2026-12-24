@@ -114,6 +114,12 @@ namespace MetroTelegram.TL
             return PeerId(peer, out t);
         }
 
+        /// <summary>A textWithEntities with no formatting.</summary>
+        public static TlObject PlainText(string text)
+        {
+            return Tl.New("textWithEntities", "text", text ?? "", "entities", new List<object>());
+        }
+
         public static PeerInfo UserInfo(TlObject user)
         {
             if (user == null || !user.Is("user")) return null;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using MetroTelegram.ViewModels;
@@ -19,6 +19,15 @@ namespace MetroTelegram.TL
         public int ParticipantsCount { get; set; }
         public long PhotoId { get; set; }
         public bool IsBot { get; set; }
+        public bool IsContact { get; set; }
+        public string FirstName { get; set; }
+        public string LastName { get; set; }
+        public string Birthday { get; set; }
+        public int BirthdayDay { get; set; }
+        public int BirthdayMonth { get; set; }
+        public int BirthdayYear { get; set; }
+        /// <summary>Your private note about this contact.</summary>
+        public string Note { get; set; }
         public List<ContactItemViewModel> Members { get; set; }
 
         public FullProfileResult()
@@ -65,6 +74,14 @@ namespace MetroTelegram.TL
 
             var full = result.Obj("full_user") ?? result.Obj("full_chat");
             if (full != null) p.About = full.Str("about");
+            var bday = full != null && full.Has("birthday") ? full.Obj("birthday") : null;
+            if (bday != null)
+            {
+                p.BirthdayDay = bday.Int("day"); p.BirthdayMonth = bday.Int("month"); p.BirthdayYear = bday.Has("year") ? bday.Int("year") : 0;
+                p.Birthday = ContactsService.BirthdayText(p.BirthdayDay, p.BirthdayMonth, p.BirthdayYear);
+            }
+            var note = full != null && full.Has("note") ? full.Obj("note") : null;
+            if (note != null) p.Note = note.Str("text");
 
             long rawId = Math.Abs(peerId);
             if (peerType == TgApi.PeerUser)
@@ -78,6 +95,9 @@ namespace MetroTelegram.TL
                     p.Phone = u.Has("phone") ? "+" + u.Str("phone") : "";
                     p.Status = u.Flag("bot") ? "bot" : ContactsService.StatusText(u.Obj("status"), "last seen recently");
                     p.IsBot = u.Flag("bot");
+                    p.IsContact = u.Flag("contact");
+                    p.FirstName = u.Str("first_name");
+                    p.LastName = u.Str("last_name");
                     var photo = u.Obj("photo");
                     if (photo != null) p.PhotoId = photo.Long("photo_id");
                 }

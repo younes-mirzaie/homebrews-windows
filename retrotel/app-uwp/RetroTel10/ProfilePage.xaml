@@ -26,6 +26,11 @@
                 <Button x:Name="MessageButton" Content="Send message" Margin="0,16,0,0" Visibility="Collapsed" Click="Message_Click" />
                 <Button x:Name="SecretButton" Content="Start secret chat" Margin="0,8,0,0" Visibility="Collapsed" Click="Secret_Click" />
                 <Button x:Name="GiftsButton" Content="Gifts" Margin="0,8,0,0" Visibility="Collapsed" Click="Gifts_Click" />
+                <StackPanel x:Name="ContactButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                    <Button x:Name="ContactButton" Content="Add to contacts" Click="Contact_Click" Margin="0,0,8,0" />
+                    <Button x:Name="NoteButton" Content="Note" Click="Note_Click" Margin="0,0,8,0" Visibility="Collapsed" />
+                    <Button x:Name="DeleteContactButton" Content="Delete contact" Click="DeleteContact_Click" Visibility="Collapsed" />
+                </StackPanel>
 
                 <StackPanel x:Name="UsernamePanel" Visibility="Collapsed" Margin="0,24,0,0">
                     <TextBlock Text="Username" Style="{StaticResource CaptionTextBlockStyle}"
@@ -36,6 +41,16 @@
                     <TextBlock Text="Phone" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                     <TextBlock x:Name="PhoneText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
+                </StackPanel>
+                <StackPanel x:Name="BirthdayPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <TextBlock Text="Birthday" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock x:Name="BirthdayText" Style="{StaticResource BodyTextBlockStyle}" />
+                </StackPanel>
+                <StackPanel x:Name="NotePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <TextBlock Text="Your note (only you see it)" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock x:Name="NoteText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
                 </StackPanel>
                 <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Margin="0,16,0,0">
                     <TextBlock x:Name="AboutLabel" Text="Bio" Style="{StaticResource CaptionTextBlockStyle}"

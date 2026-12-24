@@ -25,6 +25,7 @@ namespace RetroTel
     public sealed partial class ProfilePage : Page
     {
         ProfileArgs _args;
+        FullProfileResult _profile;
 
         public ProfilePage() { InitializeComponent(); }
 
@@ -50,6 +51,8 @@ namespace RetroTel
                 Show(PhonePanel, PhoneText, p.Phone);
                 AboutLabel.Text = _args.PeerType == 1 ? "Bio" : "Description";
                 Show(AboutPanel, AboutText, p.About);
+                _profile = p;
+                ShowContact();
                 if (_args.PeerType != 1 && p.Members.Count > 0)
                 {
                     MembersHeader.Text = p.ParticipantsCount > p.Members.Count ? p.Members.Count + " of " + p.ParticipantsCount + " members" : "Members";
@@ -64,6 +67,75 @@ namespace RetroTel
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't load the profile.", ex); }
             finally { Busy.Visibility = Visibility.Collapsed; }
+        }
+
+        // ---------------- contacts: add, rename, delete, private note ----------------
+
+        void ShowContact()
+        {
+            var p = _profile;
+            bool person = _args.PeerType == 1 && _args.Id != TgApi.SelfId && !p.IsBot;
+            ContactButtons.Visibility = person ? Visibility.Visible : Visibility.Collapsed;
+            ContactButton.Content = p.IsContact ? "Edit contact" : "Add to contacts";
+            NoteButton.Visibility = DeleteContactButton.Visibility = p.IsContact ? Visibility.Visible : Visibility.Collapsed;
+            Show(BirthdayPanel, BirthdayText, p.Birthday);
+            Show(NotePanel, NoteText, p.Note);
+        }
+
+        ContactsService Contacts { get { return new ContactsService(TgSession.RpcEngine); } }
+
+        async void Contact_Click(object sender, RoutedEventArgs e)
+        {
+            var p = _profile;
+            var first = new TextBox { Header = "First name", Text = p.FirstName ?? "", Margin = new Thickness(0, 0, 0, 8) };
+            var last = new TextBox { Header = "Last name", Text = p.LastName ?? "", Margin = new Thickness(0, 0, 0, 8) };
+            var share = new CheckBox { Content = "Let them see my phone number", Visibility = p.IsContact ? Visibility.Collapsed : Visibility.Visible };
+            var panel = new StackPanel();
+            panel.Children.Add(first); panel.Children.Add(last); panel.Children.Add(share);
+            var dialog = new ContentDialog { Title = p.IsContact ? "Edit contact" : "Add to contacts", Content = panel, PrimaryButtonText = "Save", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            string f = (first.Text ?? "").Trim(), l = (last.Text ?? "").Trim();
+            if (f.Length == 0) { await Ui.AlertAsync("Give the contact a first name.", "No name"); return; }
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                await Contacts.AddContactAsync(_args.Id, _args.AccessHash, f, l, (p.Phone ?? "").TrimStart('+'), share.IsChecked == true);
+                p.IsContact = true; p.FirstName = f; p.LastName = l;
+                NameText.Text = (f + " " + l).Trim();
+                ShowContact();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't save the contact.", ex); }
+        }
+
+        async void Note_Click(object sender, RoutedEventArgs e)
+        {
+            var box = new TextBox { Text = _profile.Note ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, PlaceholderText = "Something to remember about them" };
+            var dialog = new ContentDialog { Title = "Note about " + NameText.Text, Content = box, PrimaryButtonText = "Save", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            string note = (box.Text ?? "").Trim();
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                await Contacts.SetNoteAsync(_args.Id, _args.AccessHash, note);
+                _profile.Note = note;
+                ShowContact();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't save the note.", ex); }
+        }
+
+        async void DeleteContact_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new ContentDialog { Title = "Delete contact?", Content = NameText.Text + " stays on Telegram; they just leave your contacts.", PrimaryButtonText = "Delete", SecondaryButtonText = "Cancel" };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                await Contacts.DeleteContactAsync(_args.Id, _args.AccessHash);
+                _profile.IsContact = false;
+                _profile.Note = null;
+                ShowContact();
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't delete the contact.", ex); }
         }
 
         void ShowPicture(BitmapImage image)
