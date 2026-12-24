@@ -35,7 +35,7 @@ $bat = Join-Path $work "build.cmd"
 call "$vcvars" x64_arm uwp $Sdk
 if errorlevel 1 exit /b 1
 cd /d "$obj"
-msbuild vpx.vcxproj /p:Configuration=Release /p:Platform=ARM /p:ApplicationType= /p:AppContainerApplication=false /p:WindowsSDKDesktopARMSupport=true /m
+msbuild vpx.vcxproj /p:Configuration=Release /p:Platform=ARM /p:ApplicationType= /p:AppContainerApplication=false /p:WindowsSDKDesktopARMSupport=true /p:WindowsTargetPlatformVersion=$Sdk /m
 if errorlevel 1 exit /b 1
 cd /d "$here"
 if not exist bin\ARM mkdir bin\ARM
