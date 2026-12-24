@@ -20,6 +20,7 @@ VERSION=0.0.1 RELEASES=http://127.0.0.1:9000/releases OUT="$work" ../mac/build.s
 ditto -x -k "$work/RawPhotosSync-Mac.zip" "$work/photos"
 app="$work/photos/My photos.app"; mv "$work/photos/Raw Photos Sync.app" "$app"
 wait_for "the stand-in phone" "curl -s http://127.0.0.1:8096/ -o /dev/null"
+wait_for "the stand-in release" "curl -s http://127.0.0.1:9000/releases -o /dev/null"
 token=$(curl -si -d 123456 http://127.0.0.1:8096/api/pair | tr -d '\r' | sed -n 's/.*raws=\([^;]*\).*/\1/p')
 printf '{"address":"127.0.0.1:8096","token":"%s"}' "$token" > "$settings/settings.json"
 
