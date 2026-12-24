@@ -320,7 +320,7 @@
                      MaxHeight="120" Margin="0,8" VerticalAlignment="Center" InputScope="Chat" TextChanged="ComposeBox_TextChanged" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button x:Name="CommandsButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="Commands_Click"
-                        ToolTipService.ToolTip="Bot commands">
+                        ToolTipService.ToolTip="Commands and quick replies">
                     <TextBlock Text="/" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 </Button>
                 <Button x:Name="KeyboardButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="KeyboardToggle_Click"

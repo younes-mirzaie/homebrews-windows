@@ -20,6 +20,10 @@ namespace RetroTel
         BotKeyboard _keyboard;       // the reply keyboard in effect
         BotKeyboard _keyboardSeen;   // the last one shown, so a new keyboard opens by itself once
         string _startParam;
+        // this account's quick replies (Telegram Business), shared by every chat for a few minutes
+        static List<QuickReplyItem> _quick;
+        static DateTime _quickAt;
+        bool QuickAllowed => _chat.PeerType == TgApi.PeerUser && !_bot.IsBot && _chat.PeerId != TgApi.SelfId && _quick != null && _quick.Count > 0;
 
         BotsService Bots { get { return new BotsService(TgSession.RpcEngine); } }
 
@@ -48,7 +52,13 @@ namespace RetroTel
             if (_chat.PeerType == TgApi.PeerChannel && !_isGroup) return;   // channels have no bot menu
             try { _bot = await Bots.GetChatInfoAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType); }
             catch { return; }
-            CommandsButton.Visibility = _bot.Commands.Count > 0 || _bot.MenuUrl != null ? Visibility.Visible : Visibility.Collapsed;
+            if (_chat.PeerType == TgApi.PeerUser && !_bot.IsBot && (_quick == null || (DateTime.UtcNow - _quickAt).TotalMinutes > 5))
+            {
+                try { _quick = await new BusinessService(TgSession.RpcEngine).GetQuickRepliesAsync(); }
+                catch { _quick = new List<QuickReplyItem>(); }
+                _quickAt = DateTime.UtcNow;
+            }
+            CommandsButton.Visibility = _bot.Commands.Count > 0 || _bot.MenuUrl != null || QuickAllowed ? Visibility.Visible : Visibility.Collapsed;
             bool privateBot = _chat.PeerType == TgApi.PeerUser && _bot.IsBot;
             if (privateBot && (_startParam != null || _chat.Messages.Count == 0)) StartBotButton.Visibility = Visibility.Visible;
             if (privateBot && _subtitle.Length == 0) { _subtitle = "bot"; SubtitleText.Text = _subtitle; }
@@ -99,7 +109,7 @@ namespace RetroTel
 
         void Commands_Click(object sender, RoutedEventArgs e)
         {
-            if (_bot.Commands.Count == 0 && _bot.MenuUrl == null) return;
+            if (_bot.Commands.Count == 0 && _bot.MenuUrl == null && !QuickAllowed) return;
             bool many = _bot.BotCount > 1;
             var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, MaxHeight = 360, Width = 300 };
             if (_bot.MenuUrl != null)
@@ -127,12 +137,32 @@ namespace RetroTel
                     });
                 list.Items.Add(row);
             }
+            if (QuickAllowed)
+                foreach (var q in _quick)
+                {
+                    var row = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = q };
+                    row.Children.Add(new TextBlock { Text = "/" + q.Shortcut, Style = (Style)Application.Current.Resources["BaseTextBlockStyle"] });
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = "Quick reply" + (q.Count > 1 ? ", " + q.Count + " messages" : "") + (string.IsNullOrEmpty(q.Preview) ? "" : ": " + q.Preview),
+                        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Opacity = 0.7, TextWrapping = TextWrapping.NoWrap,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    list.Items.Add(row);
+                }
             var flyout = new Flyout { Content = list, Placement = FlyoutPlacementMode.Top };
             list.ItemClick += async (s, a) =>
             {
                 var tag = (a.ClickedItem as FrameworkElement)?.Tag;
                 var c = tag as BotCommandItem;
                 flyout.Hide();
+                var quick = tag as QuickReplyItem;
+                if (quick != null)
+                {
+                    await RunAsync("Couldn't send the quick reply.", () =>
+                        new BusinessService(TgSession.RpcEngine).SendQuickReplyAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, quick.Id));
+                    return;
+                }
                 if (tag as string == "menu")
                 {
                     Frame.Navigate(typeof(WebAppPage), new WebAppArgs

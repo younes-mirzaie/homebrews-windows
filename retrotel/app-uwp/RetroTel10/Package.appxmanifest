@@ -8,7 +8,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   IgnorableNamespaces="uap mp">
 
-  <Identity Name="RetroTel10" Publisher="CN=RetroTel" Version="0.8.4.0" />
+  <Identity Name="RetroTel10" Publisher="CN=RetroTel" Version="0.8.5.0" />
 
   <mp:PhoneIdentity PhoneProductId="f8aaf068-b4b0-498b-bb38-77ef7913f802" PhonePublisherId="fc2c7642-193a-40b8-80bf-87f061e52456" />
 

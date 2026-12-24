@@ -79,6 +79,8 @@ namespace RetroTel
             await ProfilePage.ShowGiftsAsync(TgApi.SelfId, 0, 1, "My gifts");
         }
 
+        void Business_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(BusinessPage)); }
+
         async void BuyStars_Click(object sender, RoutedEventArgs e)
         {
             if (!await Links.OpenChatAsync("PremiumBot", null))
