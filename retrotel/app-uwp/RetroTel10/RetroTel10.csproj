@@ -122,6 +122,7 @@
     <Compile Include="Core10\Links.cs" />
     <Compile Include="Core10\UniformRow.cs" />
     <Compile Include="ChatPage.Bots.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="ChatPage.Inline.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="Core10\Qr.cs" />
     <Compile Include="Core10\Lottie.cs" />
     <Compile Include="Core10\StickerPlayer.cs" />

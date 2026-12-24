@@ -1,4 +1,4 @@
-// Bots in a chat: buttons under bot messages, the reply keyboard a bot sets, its command menu,
+﻿// Bots in a chat: buttons under bot messages, the reply keyboard a bot sets, its command menu,
 // the Start button for a new bot chat, and /commands tapped in messages.
 using System;
 using System.Collections.Generic;
@@ -39,6 +39,7 @@ namespace RetroTel
             CommandsButton.Visibility = Visibility.Collapsed;
             StartBotButton.Visibility = Visibility.Collapsed;
             ComposeBox.PlaceholderText = "Type a message";
+            HideInline();
         }
 
         /// <summary>Loads the chat's bots and their commands; a private chat with a bot gets a Start button until it's used.</summary>

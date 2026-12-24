@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using MetroTelegram.ViewModels;
 
 namespace MetroTelegram.TL
 {
@@ -47,6 +48,28 @@ namespace MetroTelegram.TL
         public int PeerType;
         public string Title;
         public bool IsBot, IsForum;
+        public bool HasInline;           // answers "@name query" in any chat
+        public string InlinePlaceholder;
+    }
+
+    /// <summary>One answer an inline bot gave to "@bot query".</summary>
+    public class InlineResult
+    {
+        public string Id { get; set; }
+        public string Type { get; set; }
+        public string Title { get; set; }
+        public string Description { get; set; }
+        public string ThumbUrl { get; set; }              // a web picture
+        public MessageItemViewModel Preview { get; set; } // a Telegram photo, sticker, GIF or file
+    }
+
+    public class InlineResults
+    {
+        public long QueryId;
+        public string NextOffset;
+        public bool Gallery;
+        public string SwitchPmText, SwitchPmParam;
+        public List<InlineResult> Results = new List<InlineResult>();
     }
 
     public class BotsService
@@ -151,11 +174,78 @@ namespace MetroTelegram.TL
             long id = TgApi.PeerId(r.Obj("peer"), out type);
             var info = TgApi.Find(TgApi.IndexPeers(r), id);
             if (id == 0 || info == null) return null;
-            return new ResolvedPeer
+            var peer = new ResolvedPeer
             {
                 Id = id, AccessHash = info.AccessHash, PeerType = type, Title = info.Title,
                 IsBot = info.IsBot, IsForum = info.IsForum
             };
+            foreach (var u in r.Objs("users"))
+                if (u.Long("id") == id && u.Has("bot_inline_placeholder"))
+                {
+                    peer.HasInline = true;
+                    peer.InlinePlaceholder = u.Str("bot_inline_placeholder");
+                }
+            return peer;
+        }
+
+        /// <summary>Asks an inline bot for answers to a query typed as "@bot query".</summary>
+        public async Task<InlineResults> GetInlineResultsAsync(long botId, long botAccessHash, long peerId, long accessHash, int peerType,
+            string query, string offset)
+        {
+            var r = await _rpc.CallObjAsync(Tl.New("messages.getInlineBotResults",
+                "bot", TgApi.InputUser(botId, botAccessHash), "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "query", query ?? "", "offset", offset ?? ""), 20000);
+            var list = new InlineResults();
+            if (r == null) return list;
+            list.QueryId = r.Long("query_id");
+            list.NextOffset = r.Has("next_offset") ? r.Str("next_offset") : null;
+            list.Gallery = r.Flag("gallery");
+            var pm = r.Obj("switch_pm");
+            if (pm != null) { list.SwitchPmText = pm.Str("text"); list.SwitchPmParam = pm.Str("start_param"); }
+            foreach (var x in r.Objs("results"))
+            {
+                var item = new InlineResult
+                {
+                    Id = x.Str("id"), Type = x.Str("type"), Title = x.Str("title"), Description = x.Str("description")
+                };
+                if (x.Is("botInlineResult"))
+                {
+                    var thumb = x.Obj("thumb") ?? x.Obj("content");
+                    if (thumb != null && (thumb.Str("mime_type").StartsWith("image/"))) item.ThumbUrl = thumb.Str("url");
+                    if (item.Title.Length == 0 && x.Has("url")) item.Title = x.Str("url");
+                }
+                else if (x.Is("botInlineMediaResult"))
+                {
+                    var vm = new MessageItemViewModel();
+                    var photo = x.Obj("photo");
+                    if (photo != null && photo.Is("photo"))
+                    {
+                        vm.PhotoId = photo.Long("id");
+                        vm.PhotoAccessHash = photo.Long("access_hash");
+                        vm.PhotoFileReference = photo.Bytes("file_reference");
+                        string small, full;
+                        TgApi.PhotoSizes(photo, out small, out full);
+                        vm.PhotoThumbSize = small ?? full;
+                    }
+                    var doc = x.Obj("document");
+                    if (doc != null && doc.Is("document")) TgApi.MapDocument(doc, vm);
+                    if (vm.PhotoId != 0 || vm.DocumentId != 0) item.Preview = vm;
+                    if (item.Title.Length == 0) item.Title = vm.IsSticker ? "Sticker" : vm.IsGif ? "GIF" : vm.HasDocument ? (vm.DocumentName ?? "File") : "Photo";
+                }
+                if (item.Title.Length == 0) item.Title = item.Description.Length > 0 ? item.Description : item.Type;
+                list.Results.Add(item);
+            }
+            return list;
+        }
+
+        /// <summary>Sends the picked inline answer to the chat.</summary>
+        public async Task SendInlineResultAsync(long peerId, long accessHash, int peerType, long queryId, string id, int replyToMsgId)
+        {
+            var call = Tl.New("messages.sendInlineBotResult",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType),
+                "random_id", TgApi.RandomId(), "query_id", queryId, "id", id);
+            TgApi.SetReplyTo(call, peerId, replyToMsgId);
+            await _rpc.CallAsync(call);
         }
 
         /// <summary>This account's own user object (for its phone number and name).</summary>

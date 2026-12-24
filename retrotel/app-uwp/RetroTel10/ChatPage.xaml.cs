@@ -48,6 +48,7 @@ namespace RetroTel
             };
             BuildSendMenu();
             InitBots();
+            InitInline();
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -567,6 +568,7 @@ namespace RetroTel
 
         void ComposeBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            OnInlineTextChanged();
             if (string.IsNullOrEmpty(ComposeBox.Text) || (DateTime.Now - _lastTypingSent).TotalSeconds < 5) return;
             _lastTypingSent = DateTime.Now;
             var rpc = TgSession.RpcEngine;

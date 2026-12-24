@@ -606,7 +606,7 @@ namespace MetroTelegram.TL
             }
         }
 
-        static void MapDocument(TlObject doc, MessageItemViewModel vm)
+        public static void MapDocument(TlObject doc, MessageItemViewModel vm)
         {
             if (doc == null || !doc.Is("document")) return;
             vm.DocumentId = doc.Long("id");

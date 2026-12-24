@@ -282,6 +282,28 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+            <!-- an inline bot's answers to "@bot query" -->
+            <ListView x:Name="InlineList" Visibility="Collapsed" MaxHeight="280" SelectionMode="None" IsItemClickEnabled="True"
+                      ItemClick="InlineResult_Click">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="56">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="48" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="48" Height="48" Background="{ThemeResource SystemControlBackgroundBaseLowBrush}">
+                                <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource BaseTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Description}" Visibility="{Binding DescriptionVisibility}" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Opacity="0.7" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
         </StackPanel>
 
         <Grid Grid.Row="5" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
