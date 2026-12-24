@@ -341,6 +341,7 @@ namespace MetroTelegram.TL
         {
             vm.IsEdited = m.Has("edit_date") && !m.Flag("edit_hide");
             vm.IsPinned = m.Flag("pinned");
+            ApplyReactions(m.Obj("reactions"), vm);
 
             if (!vm.IsOutgoing && vm.FromId != 0 && peers != null)
             {
@@ -351,6 +352,43 @@ namespace MetroTelegram.TL
             {
                 vm.AuthorName = m.Str("post_author");
             }
+        }
+
+        // ---------- reactions ----------
+
+        /// <summary>Fills ReactionsText ("👍 3  ❤ 1") and MyReaction from a messageReactions object.</summary>
+        public static void ApplyReactions(TlObject reactions, MessageItemViewModel vm)
+        {
+            string text, mine;
+            MapReactions(reactions, out text, out mine);
+            vm.MyReaction = mine;
+            vm.ReactionsText = text;
+        }
+
+        public static void MapReactions(TlObject reactions, out string text, out string mine)
+        {
+            text = null;
+            mine = null;
+            if (reactions == null) return;
+            var parts = new List<string>();
+            foreach (var r in reactions.Objs("results"))
+            {
+                var reaction = r.Obj("reaction");
+                string label = ReactionLabel(reaction);
+                if (label == null) continue;
+                if (r.Has("chosen_order") && reaction.Is("reactionEmoji")) mine = label;
+                parts.Add(label + " " + r.Int("count"));
+            }
+            text = parts.Count > 0 ? string.Join("   ", parts) : null;
+        }
+
+        static string ReactionLabel(TlObject reaction)
+        {
+            if (reaction == null) return null;
+            if (reaction.Is("reactionEmoji")) return reaction.Str("emoticon");
+            if (reaction.Is("reactionPaid")) return "\u2B50";          // star
+            if (reaction.Is("reactionCustomEmoji")) return "\u2726";   // custom emoji can't be drawn here
+            return null;
         }
 
         public static List<TextSpan> MapEntities(TlObject m, int shift)

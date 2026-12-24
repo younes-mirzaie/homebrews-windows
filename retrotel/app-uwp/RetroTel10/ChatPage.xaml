@@ -111,6 +111,8 @@
                                                MaxLines="3" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Border>
+                            <TextBlock Text="{Binding ReactionsText}" Visibility="{Binding ReactionsVisibility}" Margin="0,4,0,0"
+                                       Style="{StaticResource BodyTextBlockStyle}" Foreground="{Binding BubbleForeground}" Tapped="Reactions_Tapped" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0" Opacity="0.7">
                                 <TextBlock Text="{Binding FormattedTime}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{Binding BubbleForeground}" />
                                 <TextBlock Text="{Binding StatusIcon}" Visibility="{Binding StatusVisibility}" Margin="4,0,0,0"

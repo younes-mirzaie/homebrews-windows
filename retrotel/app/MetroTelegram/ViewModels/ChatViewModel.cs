@@ -78,6 +78,16 @@ namespace MetroTelegram.ViewModels
 
         public bool IsPinned { get; set; }
 
+        // Reactions under the message, and the one this account picked (null if none)
+        private string _reactionsText;
+        public string ReactionsText
+        {
+            get { return _reactionsText; }
+            set { _reactionsText = value; OnPropertyChanged(); OnPropertyChanged(nameof(ReactionsVisibility)); }
+        }
+        public string MyReaction { get; set; }
+        public Visibility ReactionsVisibility => string.IsNullOrEmpty(ReactionsText) ? Visibility.Collapsed : Visibility.Visible;
+
         // A file, voice message, video, sticker or GIF sent as a document
         public long DocumentId { get; set; }
         public long DocumentAccessHash { get; set; }

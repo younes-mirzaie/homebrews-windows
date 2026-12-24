@@ -16,6 +16,7 @@ using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
@@ -48,6 +49,7 @@ namespace RetroTel
             TgSession.OutboxRead += OnOutboxRead;
             TgSession.UserTyping += OnTyping;
             TgSession.MessageEdited += OnEdited;
+            TgSession.ReactionsChanged += OnReactions;
             TgSession.MessagesDeleted += OnDeleted;
 
             if (e.NavigationMode == NavigationMode.Back && _chat.Messages.Count > 0) return;
@@ -75,6 +77,7 @@ namespace RetroTel
             TgSession.OutboxRead -= OnOutboxRead;
             TgSession.UserTyping -= OnTyping;
             TgSession.MessageEdited -= OnEdited;
+            TgSession.ReactionsChanged -= OnReactions;
             TgSession.MessagesDeleted -= OnDeleted;
             _typingReset.Stop();
             SaveDraft();
@@ -191,6 +194,63 @@ namespace RetroTel
                 m.Text = e.Message.Text;
                 m.IsEdited = true;
             });
+        }
+
+        void OnReactions(object sender, ReactionsChangedEventArgs e)
+        {
+            if (Math.Abs(e.PeerId) != Math.Abs(_chat.PeerId)) return;
+            var unused = OnUi(() =>
+            {
+                var m = _chat.Messages.FirstOrDefault(x => x.Id == e.MessageId);
+                if (m != null) TgApi.ApplyReactions(e.Reactions, m);
+            });
+        }
+
+        // ---------------- reactions ----------------
+
+        static readonly string[] QuickReactions = { "\U0001F44D", "\u2764", "\U0001F602", "\U0001F62E", "\U0001F622", "\U0001F525", "\U0001F389", "\U0001F44E" };
+
+        void ShowReactionPicker(FrameworkElement target, MessageItemViewModel msg)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var flyout = new Flyout { Content = new ScrollViewer
+            {
+                Content = row, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+            } };
+            foreach (var emoji in QuickReactions)
+            {
+                var e = emoji;
+                var b = new Button
+                {
+                    Content = new TextBlock { Text = e, FontSize = 24 },
+                    Width = 48, Height = 48, Padding = new Thickness(0), Background = null, BorderThickness = new Thickness(0)
+                };
+                if (msg.MyReaction == e) b.Background = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["SystemControlHighlightListAccentLowBrush"];
+                AutomationProperties.SetName(b, msg.MyReaction == e ? "Remove " + e : "React " + e);
+                b.Click += (s, a) => { flyout.Hide(); var u = ReactAsync(msg, msg.MyReaction == e ? null : e); };
+                row.Children.Add(b);
+            }
+            flyout.ShowAt(target);
+        }
+
+        async Task ReactAsync(MessageItemViewModel msg, string emoji)
+        {
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                var reactions = await Messages.SendReactionAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, msg.Id, emoji);
+                if (reactions != null) TgApi.ApplyReactions(reactions, msg);
+            }
+            catch (Exception ex) { await Ui.ErrorAsync("Couldn't send the reaction.", ex); }
+        }
+
+        void Reactions_Tapped(object sender, TappedRoutedEventArgs e)
+        {
+            var element = sender as FrameworkElement;
+            var msg = element != null ? element.DataContext as MessageItemViewModel : null;
+            if (msg == null || msg.Id <= 0) return;
+            e.Handled = true;
+            ShowReactionPicker(element, msg);
         }
 
         void OnDeleted(object sender, MessagesDeletedEventArgs e)
@@ -462,6 +522,7 @@ namespace RetroTel
                 menu.ShowAt(element, e.GetPosition(element));
                 return;
             }
+            if (msg.Id > 0 && !msg.IsService) Add(menu, "React", () => ShowReactionPicker(element, msg));
             if (msg.Id > 0) Add(menu, "Reply", () => StartReply(msg));
             if (msg.Id > 0 && msg.IsOutgoing && !msg.IsService && !string.IsNullOrEmpty(msg.Text)) Add(menu, "Edit", () => StartEdit(msg));
             if (msg.Id > 0 && !msg.IsService) Add(menu, "Forward", () => { var u = ForwardAsync(msg); });

@@ -39,6 +39,13 @@ namespace MetroTelegram.TL
         public List<int> Ids { get; set; }
     }
 
+    public class ReactionsChangedEventArgs : EventArgs
+    {
+        public long PeerId { get; set; }
+        public int MessageId { get; set; }
+        public TlObject Reactions { get; set; }
+    }
+
     public class OutboxReadEventArgs : EventArgs
     {
         public long PeerId { get; set; }
@@ -64,6 +71,7 @@ namespace MetroTelegram.TL
         public event EventHandler LoginTokenUpdated;
         public event EventHandler<MessageEditedEventArgs> MessageEdited;
         public event EventHandler<MessagesDeletedEventArgs> MessagesDeleted;
+        public event EventHandler<ReactionsChangedEventArgs> ReactionsChanged;
 
         public UpdatesService(TelegramRpcEngine rpcEngine)
         {
@@ -180,6 +188,12 @@ namespace MetroTelegram.TL
                     Raise(MessageEdited, new MessageEditedEventArgs { PeerId = TgApi.PeerId(m.Obj("peer_id")), Message = vm });
                     break;
                 }
+                case "updateMessageReactions":
+                    Raise(ReactionsChanged, new ReactionsChangedEventArgs
+                    {
+                        PeerId = TgApi.PeerId(up.Obj("peer")), MessageId = up.Int("msg_id"), Reactions = up.Obj("reactions")
+                    });
+                    break;
                 case "updateDeleteMessages":
                 case "updateDeleteChannelMessages":
                 {

@@ -143,6 +143,22 @@ namespace MetroTelegram.TL
                 "id", messageId, "message", text ?? ""));
         }
 
+        /// <summary>Sets this account's reaction on a message (null removes it). Returns the message's new reactions, or null.</summary>
+        public async Task<TlObject> SendReactionAsync(long peerId, long accessHash, int peerType, int messageId, string emoticon)
+        {
+            var call = Tl.New("messages.sendReaction",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "msg_id", messageId);
+            call["reaction"] = string.IsNullOrEmpty(emoticon)
+                ? new List<object>()
+                : new List<object> { Tl.New("reactionEmoji", "emoticon", emoticon) };
+            if (!string.IsNullOrEmpty(emoticon)) call["add_to_recent"] = true;
+            var result = await _rpcEngine.CallObjAsync(call);
+            if (result == null) return null;
+            foreach (var u in result.Objs("updates"))
+                if (u.Is("updateMessageReactions") && u.Int("msg_id") == messageId) return u.Obj("reactions");
+            return null;
+        }
+
         public async Task SetMessagePinnedAsync(long peerId, long accessHash, int peerType, int messageId, bool pinned)
         {
             var call = Tl.New("messages.updatePinnedMessage",

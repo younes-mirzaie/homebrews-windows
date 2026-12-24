@@ -25,6 +25,7 @@ namespace MetroTelegram
         public static event EventHandler<OutboxReadEventArgs> OutboxRead;
         public static event EventHandler<UserTypingEventArgs> UserTyping;
         public static event EventHandler<MessageEditedEventArgs> MessageEdited;
+        public static event EventHandler<ReactionsChangedEventArgs> ReactionsChanged;
         public static event EventHandler<MessagesDeletedEventArgs> MessagesDeleted;
 
         public static readonly Dictionary<long, string> UsersCache = new Dictionary<long, string>();
@@ -107,6 +108,7 @@ namespace MetroTelegram
                 Updates.UserTyping += (s, e) => { UserTyping?.Invoke(s, e); };
                 Updates.MessageEdited += (s, e) => { MessageEdited?.Invoke(s, e); };
                 Updates.MessagesDeleted += (s, e) => { MessagesDeleted?.Invoke(s, e); };
+                Updates.ReactionsChanged += (s, e) => { ReactionsChanged?.Invoke(s, e); };
 
                 statusCallback?.Invoke("Connecting...");
                 byte[] configQuery;
