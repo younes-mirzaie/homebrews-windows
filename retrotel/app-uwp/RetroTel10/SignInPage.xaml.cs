@@ -1,5 +1,6 @@
 // Sign-in: phone number, then the code, then the two-step verification password if the account
-// has one. The same calls as the 8.1 app's AuthPage (TL/AuthService.cs, shared).
+// has one. The same calls as the 8.1 app's AuthPage (TL/AuthService.cs, shared). Or a QR code
+// that Telegram on another device scans (Settings > Devices > Link Desktop Device).
 using System;
 using System.Threading.Tasks;
 using MetroTelegram;
@@ -16,13 +17,16 @@ namespace RetroTel
 {
     public sealed partial class SignInPage : Page
     {
-        enum Step { Phone, Code, Password }
+        enum Step { Phone, Code, Password, Qr }
         Step _step = Step.Phone;
         bool _busy;
 
         AuthService _auth;
         string _phone, _codeHash;
         PasswordKdfParams _kdf;
+        DispatcherTimer _qrTimer;
+        bool _qrBusy;
+        UpdatesService _qrUpdates;
 
         public SignInPage()
         {
@@ -38,6 +42,7 @@ namespace RetroTel
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            StopQr();
             SystemNavigationManager.GetForCurrentView().BackRequested -= OnBack;
             base.OnNavigatedFrom(e);
         }
@@ -65,12 +70,92 @@ namespace RetroTel
                 case Step.Phone: await SendCodeAsync(); break;
                 case Step.Code: await CheckCodeAsync(); break;
                 case Step.Password: await CheckPasswordAsync(); break;
+                case Step.Qr: await RefreshQrAsync(); break;
             }
         }
 
         void ChangeNumber_Click(object sender, RoutedEventArgs e)
         {
             if (!_busy) ShowStep(Step.Phone);
+        }
+
+        async void UseQr_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            ShowStep(Step.Qr);
+            await RefreshQrAsync();
+        }
+
+        // Shows a fresh login code; called again when it expires or when Telegram says it was scanned.
+        async Task RefreshQrAsync()
+        {
+            if (_step != Step.Qr || _qrBusy) return;
+            _qrBusy = true;
+            if (_qrTimer != null) _qrTimer.Stop();
+            try
+            {
+                if (_auth == null || TgSession.Transport == null || !TgSession.Transport.IsConnected)
+                {
+                    SetBusy(true, "Connecting to Telegram...");
+                    await TgSession.EnsureConnectedAsync(s => SetStatus(s));
+                    _auth = new AuthService(TgSession.RpcEngine, TgSession.Transport, TgSession.Storage);
+                }
+                WatchQrUpdates();
+                LoginTokenResult r = await _auth.ExportLoginTokenAsync();
+                SetBusy(false, "");
+                if (_step != Step.Qr) return;
+                if (r.User != null)
+                {
+                    StopQr();
+                    if (r.User.Requires2Fa)
+                    {
+                        _kdf = await _auth.GetPasswordSettingsAsync();
+                        ShowStep(Step.Password);
+                    }
+                    else await FinishAsync(r.User);
+                    return;
+                }
+                QrImage.Source = Qr.Render(r.Url, 480);
+                QrPanel.Visibility = Visibility.Visible;
+                double seconds = (r.Expires - DateTime.Now).TotalSeconds;
+                if (_qrTimer == null)
+                {
+                    _qrTimer = new DispatcherTimer();
+                    _qrTimer.Tick += async (s, a) => await RefreshQrAsync();
+                }
+                _qrTimer.Interval = TimeSpan.FromSeconds(Math.Max(5, Math.Min(60, seconds)));
+                _qrTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                SetBusy(false);
+                StopQr();
+                TgSession.Disconnect();
+                _auth = null;
+                ShowStep(Step.Phone);
+                await Ui.ErrorAsync("Couldn't show a sign-in QR code.", ex, "Sign in");
+            }
+            finally { _qrBusy = false; }
+        }
+
+        void WatchQrUpdates()
+        {
+            if (_qrUpdates == TgSession.Updates) return;
+            if (_qrUpdates != null) _qrUpdates.LoginTokenUpdated -= OnLoginTokenUpdated;
+            _qrUpdates = TgSession.Updates;
+            if (_qrUpdates != null) _qrUpdates.LoginTokenUpdated += OnLoginTokenUpdated;
+        }
+
+        void OnLoginTokenUpdated(object sender, EventArgs e)
+        {
+            var unused = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () => await RefreshQrAsync());
+        }
+
+        void StopQr()
+        {
+            if (_qrTimer != null) _qrTimer.Stop();
+            if (_qrUpdates != null) _qrUpdates.LoginTokenUpdated -= OnLoginTokenUpdated;
+            _qrUpdates = null;
         }
 
         async Task SendCodeAsync()
@@ -158,6 +243,11 @@ namespace RetroTel
             CodeBox.Visibility = step == Step.Code ? Visibility.Visible : Visibility.Collapsed;
             PasswordBox.Visibility = step == Step.Password ? Visibility.Visible : Visibility.Collapsed;
             ChangeNumber.Visibility = step == Step.Phone ? Visibility.Collapsed : Visibility.Visible;
+            ChangeNumber.Content = step == Step.Qr || string.IsNullOrEmpty(_phone) ? "Sign in with a phone number" : "Use another number";
+            UseQr.Visibility = step == Step.Phone ? Visibility.Visible : Visibility.Collapsed;
+            QrPanel.Visibility = Visibility.Collapsed;
+            NextButton.Visibility = step == Step.Qr ? Visibility.Collapsed : Visibility.Visible;
+            if (step != Step.Qr) StopQr();
             HintText.Visibility = Visibility.Collapsed;
             SetStatus("");
             switch (step)
@@ -174,6 +264,10 @@ namespace RetroTel
                     NextButton.Label = "Sign in";
                     CodeBox.Text = "";
                     CodeBox.Focus(FocusState.Programmatic);
+                    break;
+                case Step.Qr:
+                    StepTitle.Text = "Scan to sign in";
+                    StepText.Text = "On a phone or computer where you're signed in to Telegram, open Settings > Devices > Link Desktop Device, then scan this code.";
                     break;
                 case Step.Password:
                     StepTitle.Text = "Enter your password";

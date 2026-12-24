@@ -36,12 +36,18 @@
                          KeyDown="Box_KeyDown" Visibility="Collapsed" />
 
                 <PasswordBox x:Name="PasswordBox" Header="Password" KeyDown="Box_KeyDown" Visibility="Collapsed" />
+
+                <!-- QR codes need dark on light in both themes -->
+                <Border x:Name="QrPanel" Background="White" Padding="8" HorizontalAlignment="Left" Visibility="Collapsed">
+                    <Image x:Name="QrImage" Width="240" Height="240" Stretch="Uniform" />
+                </Border>
                 <TextBlock x:Name="HintText" Style="{StaticResource SecondaryText}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
 
                 <TextBlock x:Name="StatusText" Style="{StaticResource SecondaryText}" Margin="0,16,0,0" TextWrapping="Wrap" />
 
                 <HyperlinkButton x:Name="ChangeNumber" Content="Use another number" Margin="0,16,0,0"
                                  Click="ChangeNumber_Click" Visibility="Collapsed" />
+                <HyperlinkButton x:Name="UseQr" Content="Sign in with a QR code instead" Margin="0,16,0,0" Click="UseQr_Click" />
 
                 <TextBlock Style="{StaticResource SecondaryText}" Margin="0,32,0,0" TextWrapping="Wrap"
                            Text="RetroTel is an unofficial Telegram client. It uses the Telegram API and isn't made by Telegram." />

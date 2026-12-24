@@ -45,6 +45,8 @@ namespace MetroTelegram.TL
         public event EventHandler<IncomingMessageEventArgs> MessageReceived;
         public event EventHandler<OutboxReadEventArgs> OutboxRead;
         public event EventHandler<UserTypingEventArgs> UserTyping;
+        // QR sign-in: the code was scanned; call AuthService.ExportLoginTokenAsync again
+        public event EventHandler LoginTokenUpdated;
 
         public UpdatesService(TelegramRpcEngine rpcEngine)
         {
@@ -162,6 +164,9 @@ namespace MetroTelegram.TL
                     break;
                 case "updateChatUserTyping":
                     Raise(UserTyping, new UserTypingEventArgs { PeerId = up.Long("chat_id"), UserId = TgApi.PeerId(up.Obj("from_id")) });
+                    break;
+                case "updateLoginToken":
+                    if (LoginTokenUpdated != null) LoginTokenUpdated(this, EventArgs.Empty);
                     break;
                 case "updateChannelUserTyping":
                     Raise(UserTyping, new UserTypingEventArgs { PeerId = up.Long("channel_id"), UserId = TgApi.PeerId(up.Obj("from_id")) });
