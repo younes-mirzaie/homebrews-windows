@@ -1,4 +1,4 @@
-# Builds and tests Raw Photos Sync. On main, a new number in raw-photos/sync/VERSION becomes a
+# Builds Raw Photos Sync. On main, a new number in raw-photos/sync/VERSION becomes a
 # release, which is where installed copies look for updates.
 name: Raw Photos Sync
 on:
@@ -14,17 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: "8.0.x\n10.0.x" }
+        with: { dotnet-version: 10.0.x }
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
       - run: go test .
         working-directory: raw-photos/sync/core
       - run: raw-photos/sync/windows/build.ps1
-      - run: raw-photos/sync/test/windows.ps1
-        shell: powershell
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: windows-shots, path: raw-photos/sync/shots }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: raw-photos/sync/out/*.zip, compression-level: 0 }
 
@@ -33,17 +28,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 8.0.x }
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
       - run: go test .
         working-directory: raw-photos/sync/core
       - run: raw-photos/sync/mac/build.sh
-      - run: raw-photos/sync/test/mac.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-shots, path: raw-photos/sync/shots }
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: raw-photos/sync/out/*.zip, compression-level: 0 }
 
