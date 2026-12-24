@@ -11,7 +11,7 @@ version=$(cat ../VERSION)
 work=$(mktemp -d); shots=$PWD/../shots; mkdir -p "$work/phone" "$work/photos" "$shots"
 settings="$HOME/Library/Application Support/Raw Photos Sync"; mkdir -p "$settings"
 fail() { echo "FAILED: $1"; screencapture -x "$shots/failed.png" || true; ls -la "$work/photos"; exit 1; }
-wait_for() { for _ in $(seq 60); do if eval "$2"; then return 0; fi; sleep 1; done; fail "$1"; }
+wait_for() { local end=$((SECONDS + 60)); while [ $SECONDS -lt $end ]; do if eval "$2"; then return 0; fi; sleep 1; done; fail "$1"; }
 
 for i in 1 2 3; do head -c 5000000 /dev/urandom > "$work/phone/WP_${i}_Raw.dng"; done
 dotnet run --project ../../core/test -- serve "$work/phone" 8096 & python3 release.py "$version" ../out/RawPhotosSync-Mac.zip &
@@ -32,6 +32,56 @@ for i in 1 2 3; do cmp "$work/phone/WP_${i}_Raw.dng" "$work/photos/WP_${i}_Raw.d
 codesign --verify --deep --strict "$app"
 sleep 2; screencapture -x "$shots/mac-done.png"
 [ "$(pgrep -f 'My photos.app/Contents/MacOS/sync-core' | wc -l)" -eq 1 ] || fail "one core should be running"
+
+ui() { osascript - "$@" <<'END'
+on run {kind, wanted}
+  tell application "System Events" to tell (first process whose bundle identifier is "io.github.younes-mirzaie.rawphotossync")
+    if kind is "settings" then
+      set frontmost to true
+      keystroke "," using command down
+      return
+    end if
+    set seen to ""
+    set passed to false
+    repeat with w in windows
+      set seen to seen & " window " & name of w & ":"
+      set everything to entire contents of w
+      repeat with i from 1 to count of everything
+        try
+          set e to item i of everything
+          set called to ((name of e) as text) & "/" & ((description of e) as text)
+          set seen to seen & " " & (role of e) & " " & called & ","
+          -- System Events can't read the names of SwiftUI's buttons, so they are found by the text before them
+          if kind is "button after" then
+            if passed and role of e is "AXButton" then
+              click e
+              return
+            end if
+            if called starts with wanted then set passed to true
+          else if role of e is kind and (called starts with wanted or called contains "/" & wanted) then
+            click e
+            return
+          end if
+        on error problem
+          set seen to seen & " (" & problem & ")"
+        end try
+      end repeat
+    end repeat
+    error "no " & kind & " " & wanted & " in" & seen
+  end tell
+end run
+END
+}
+setting() { plutil -extract "$1" raw "$settings/settings.json" 2>/dev/null; }
+ui settings "" || fail "opening the settings"
+wait_for "the update switch" 'ui AXCheckBox ""'
+wait_for "keeping the update setting" '[ "$(setting noUpdates)" = true ]'
+screencapture -x "$shots/mac-settings.png"
+wait_for "the unlink button" 'ui "button after" "Linked phone"'
+sleep 1; screencapture -x "$shots/mac-unlink.png"
+wait_for "the unlink question" 'ui AXButton "Unlink phone"'
+wait_for "unlinking" '[ -z "$(setting token)" ]'
+[ "$(setting noUpdates)" = true ] || fail "unlinking lost the update setting"
 osascript -e 'quit app id "io.github.younes-mirzaie.rawphotossync"'
 wait_for "the core to end with the window" '! pgrep -f "My photos.app/Contents/MacOS/sync-core" >/dev/null'
 
