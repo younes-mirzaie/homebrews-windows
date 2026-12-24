@@ -23,7 +23,7 @@ namespace RawPhotos
     /// <summary>Links the computer whose QR code the camera sees.</summary>
     public sealed partial class ScanPage : Page
     {
-        const string Hint = "Point the camera at the code in Raw Photos Sync on your computer.";
+        const string Hint = "Point the camera at the code in Rawzy on your computer.";
         readonly DisplayRequest _screen = new DisplayRequest();
         bool _here;
         Task _camera = Task.CompletedTask;   // the one use of the camera at a time
@@ -84,7 +84,7 @@ namespace RawPhotos
             }
             catch (UnauthorizedAccessException)
             {
-                Note.Text = "Raw Photos isn't allowed to use the camera. Allow it in Settings, then come back.";
+                Note.Text = "Rawzy isn't allowed to use the camera. Allow it in Settings, then come back.";
                 Allow.Visibility = Visibility.Visible;
             }
             catch (Exception)
@@ -121,7 +121,7 @@ namespace RawPhotos
                 {
                     if (App.Web.Pairing.Link(text)) return true;
                     wrong = text;
-                    Note.Text = "That code isn't from Raw Photos Sync. " + Hint;
+                    Note.Text = "That code isn't from Rawzy. " + Hint;
                 }
                 await Task.Delay(100);
             }

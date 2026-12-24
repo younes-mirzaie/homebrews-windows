@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Raw Photos</title>
+<title>Rawzy</title>
 <style>
 :root { color-scheme:light dark; --bg:#fff; --fg:#000; --sub:rgba(0,0,0,.6); --low:rgba(0,0,0,.2); --mid:rgba(0,0,0,.4); --tile:#e6e6e6; --acc:#0078d7; --err:#c50500; --gutter:12px; }
 @media (prefers-color-scheme:dark) { :root { --bg:#000; --fg:#fff; --sub:rgba(255,255,255,.6); --low:rgba(255,255,255,.2); --mid:rgba(255,255,255,.4); --tile:#1f1f1f; --err:#ff6b60; } }
@@ -45,7 +45,7 @@ form input:focus { border-color:var(--acc); outline:0; }
 <body>
 <header>
   <div class="top">
-    <h1>Raw Photos</h1>
+    <h1>Rawzy</h1>
     <button id="all" class="accent" hidden>Download new</button>
   </div>
   <div id="status" role="status"></div>
@@ -73,7 +73,7 @@ function count(n) { return n === 1 ? "1 raw photo" : n + " raw photos"; }
 async function ask(url, options) {
   let r;
   try { r = await fetch(url, options); }
-  catch (e) { throw new Error("Can't reach the phone. Check that Raw Photos is open there and both are on the same Wi-Fi."); }
+  catch (e) { throw new Error("Can't reach the phone. Check that Rawzy is open there and both are on the same Wi-Fi."); }
   if (r.status === 401) { const e = new Error(""); e.pair = true; throw e; }
   if (!r.ok) throw new Error(await r.text() || "The phone couldn't answer. Try again.");
   return r;

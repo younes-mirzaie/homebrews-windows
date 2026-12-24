@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Raw Photos for Windows 10 Mobile (UWP, C#, .NET Native). The raw decoder, the web server and the
+<!-- Rawzy for Windows 10 Mobile (UWP, C#, .NET Native). The raw decoder, the web server and the
      web page are the shared core in ..\..\core, linked, not copied. Build: ..\..\build-uwp.ps1 -->
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />

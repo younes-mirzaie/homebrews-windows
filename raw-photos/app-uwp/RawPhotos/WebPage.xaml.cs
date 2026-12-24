@@ -20,7 +20,7 @@ namespace RawPhotos
         {
             InitializeComponent();
             var v = Package.Current.Id.Version;
-            VersionText.Text = "Raw Photos " + v.Major + "." + v.Minor + "." + v.Build;
+            VersionText.Text = "Rawzy " + v.Major + "." + v.Minor + "." + v.Build;
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -35,8 +35,12 @@ namespace RawPhotos
         {
             _filling = true;
             Switch.IsOn = App.Web.On;
+            BackgroundSwitch.IsOn = App.Web.Background;
             _filling = false;
             Details.Visibility = App.Web.On ? Visibility.Visible : Visibility.Collapsed;
+            BackgroundText.Text = App.Web.Background
+                ? "Linked computers copy new photos when the phone is awake or charging, even if this app is closed."
+                : "Keep this app open while copying.";
             string ip = WebHost.Address;
             AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi" : ip + ":" + WebHost.Port);
             CodeText.Text = App.Web.Pairing.Code;
@@ -90,6 +94,14 @@ namespace RawPhotos
         async void Switch_Toggled(object sender, RoutedEventArgs e)
         {
             if (!_filling) await App.Web.SetOnAsync(Switch.IsOn);
+        }
+
+        async void Background_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_filling) return;
+            bool allowed = await App.Web.SetBackgroundAsync(BackgroundSwitch.IsOn);
+            Fill();
+            if (!allowed) BackgroundText.Text = "The phone doesn't allow it. In its Settings, open Privacy, then Background apps, and turn on Rawzy.";
         }
 
         void Scan_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ScanPage)); }

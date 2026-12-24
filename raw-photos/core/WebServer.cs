@@ -242,6 +242,9 @@ namespace RawPhotos.Core
         readonly Pairing _pairing;
         readonly byte[] _page;
 
+        /// <summary>True when no new raw may start, because Windows is about to pause the app. Null: always free.</summary>
+        public Func<bool> Closing { get; set; }
+
         /// <summary>Raised, on a worker thread, when a raw starts (+1) and ends (-1) downloading.</summary>
         public event Action<int> Downloading;
 
@@ -290,7 +293,11 @@ namespace RawPhotos.Core
                 a.Cache = "private, max-age=31536000, immutable";   // the id changes when the file does
                 return a.Bytes(200, "image/jpeg", jpeg);
             }
-            if (r.Path.StartsWith("/raw/")) return Raw(r, a);
+            if (r.Path.StartsWith("/raw/"))
+            {
+                if (Closing?.Invoke() == true) { a.Text(503, "The phone is pausing. Try again in a moment."); return false; }
+                return Raw(r, a);
+            }
             return a.Text(404, "Not found");
         }
 
@@ -353,14 +360,14 @@ namespace RawPhotos.Core
                 return "";
             }
 
-            /// <summary>What to call the computer: the name Raw Photos Sync sends, or the browser and system.</summary>
+            /// <summary>What to call the computer: the name Rawzy sends, or the browser and system.</summary>
             public string Device
             {
                 get
                 {
                     string own = Header("x-device"), agent = Header("user-agent");
                     if (own.Length > 0) return Uri.UnescapeDataString(own);
-                    if (agent.StartsWith("Go-http-client")) return "Raw Photos Sync";   // before 0.4
+                    if (agent.StartsWith("Go-http-client")) return "Rawzy";   // before 0.4
                     string browser = First(agent, "Edg/", "Edge", "OPR/", "Opera", "Firefox/", "Firefox", "Chrome/", "Chrome", "Safari/", "Safari") ?? "Browser";
                     string system = First(agent, "Windows", "Windows", "iPhone", "iPhone", "iPad", "iPad", "Macintosh", "Mac", "Android", "Android", "Linux", "Linux");
                     return system == null ? browser : browser + " on " + system;

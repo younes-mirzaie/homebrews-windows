@@ -49,8 +49,8 @@ namespace RawPhotos
             }
             catch (UnauthorizedAccessException)
             {
-                EmptyTitle.Text = "Raw Photos can't see your pictures";
-                EmptyText.Text = "In the phone's Settings, open Privacy, then Pictures, and turn it on for Raw Photos.";
+                EmptyTitle.Text = "Rawzy can't see your pictures";
+                EmptyText.Text = "In the phone's Settings, open Privacy, then Pictures, and turn it on for Rawzy.";
                 Empty.Visibility = Visibility.Visible;
             }
             finally { _loading = false; Busy.IsIndeterminate = false; Busy.Visibility = Visibility.Collapsed; }
@@ -147,7 +147,7 @@ namespace RawPhotos
         {
             bool on = Photos.SelectionMode == ListViewSelectionMode.Multiple;
             int n = on ? Photos.SelectedItems.Count : 0;
-            TitleText.Text = on ? n + " SELECTED" : "RAW PHOTOS";
+            TitleText.Text = on ? n + " SELECTED" : "RAWZY";
             DeleteButton.IsEnabled = n > 0 && !_deleting;
         }
 

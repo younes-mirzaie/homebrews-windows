@@ -2,13 +2,21 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
 // Runs the shared web server on the phone's Wi-Fi address while Web access is on.
+//
+// With background sync on, Windows' socket broker keeps the listening port when the app is paused or
+// closed. A computer that connects then starts the app for half a minute without its window, and the
+// port goes back to the broker. The phone does nothing by itself, and nobody can connect while it
+// sleeps with Wi-Fi off, so it costs battery only while photos are copied.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RawPhotos.Core;
+using Windows.ApplicationModel;
+using Windows.ApplicationModel.Background;
 using Windows.ApplicationModel.ExtendedExecution;
 using Windows.ApplicationModel.ExtendedExecution.Foreground;
 using Windows.Networking;
@@ -26,8 +34,13 @@ namespace RawPhotos
         const int MaxConnections = 24;
         static readonly TimeSpan Idle = TimeSpan.FromMinutes(2);
 
+        // Windows allows a background task 30 seconds
+        static readonly TimeSpan LastStart = TimeSpan.FromSeconds(17), LastMoment = TimeSpan.FromSeconds(26), Quiet = TimeSpan.FromSeconds(3);
+        const string SocketId = "web", ConnectedTask = "web-connected", AwakeTask = "web-awake", StartTask = "web-start";
+
         readonly PhotoLibrary _photos;
-        readonly CoreDispatcher _ui;
+        CoreDispatcher _ui;   // null while there is no window
+        bool _inFront;
         readonly ApplicationDataContainer _settings = ApplicationData.Current.LocalSettings;
         readonly Dictionary<StreamSocket, DateTime> _open = new Dictionary<StreamSocket, DateTime>();
         readonly DisplayRequest _screen = new DisplayRequest();
@@ -37,6 +50,8 @@ namespace RawPhotos
         Timer _sweep;
         int _downloads;
         IDisposable _session;
+        DateTime _lastUse;      // when the last connection ended
+        Func<bool> _closing;    // set while a background task runs
 
         public Pairing Pairing { get; private set; }
         /// <summary>Why it isn't running although it is on, in plain words; null when all is well.</summary>
@@ -44,10 +59,9 @@ namespace RawPhotos
         /// <summary>Raised on the UI thread.</summary>
         public event Action Changed;
 
-        public WebHost(PhotoLibrary photos, CoreDispatcher ui)
+        public WebHost(PhotoLibrary photos)
         {
             _photos = photos;
-            _ui = ui;
             Pairing = new Pairing(_settings.Values["pairing"] as string);
             SavePairing();
             Pairing.Changed += () => { SavePairing(); Tell(); };
@@ -56,15 +70,96 @@ namespace RawPhotos
 
         void SavePairing() { _settings.Values["pairing"] = Pairing.State; }
 
-        async void Tell() { await _ui.RunAsync(CoreDispatcherPriority.Normal, () => Changed?.Invoke()); }
+        public void ShowIn(CoreDispatcher ui) { _ui = ui; }
+
+        async void Tell()
+        {
+            if (_ui != null) await _ui.RunAsync(CoreDispatcherPriority.Normal, () => Changed?.Invoke());
+        }
 
         public bool On { get { return _settings.Values["web"] as bool? ?? false; } }
 
         public async Task SetOnAsync(bool on)
         {
             _settings.Values["web"] = on;
-            if (on) await ResumeAsync(); else Pause();
+            if (on) await ResumeAsync(); else { Unregister(); await PauseAsync(); }
             Tell();
+        }
+
+        /// <summary>Whether linked computers can copy photos while the app is closed.</summary>
+        public bool Background { get { return _settings.Values["background"] as bool? ?? false; } }
+
+        /// <summary>False when Windows doesn't allow it.</summary>
+        public async Task<bool> SetBackgroundAsync(bool on)
+        {
+            if (on)
+            {
+                var allowed = await BackgroundExecutionManager.RequestAccessAsync();
+                if (allowed == BackgroundAccessStatus.DeniedByUser || allowed == BackgroundAccessStatus.DeniedBySystemPolicy || allowed == BackgroundAccessStatus.Unspecified) return false;
+            }
+            _settings.Values["background"] = on;
+            if (!on) Unregister();
+            // a port can be lent to the broker only if that was said before it was opened
+            await _switching.WaitAsync();
+            try { Close(); } finally { _switching.Release(); }
+            await ResumeAsync();
+            return true;
+        }
+
+        static IBackgroundTaskRegistration Registered(string name)
+        {
+            return BackgroundTaskRegistration.AllTasks.Values.FirstOrDefault(t => t.Name == name);
+        }
+
+        /// <summary>The task that runs when a computer connects. The other two only put the port back
+        /// with the broker, which forgets it when the phone restarts or the app is updated.</summary>
+        static IBackgroundTaskRegistration Register()
+        {
+            if (Registered(AwakeTask) == null) Register(AwakeTask, new SystemTrigger(SystemTriggerType.UserPresent, false));
+            if (Registered(StartTask) == null) Register(StartTask, new SystemTrigger(SystemTriggerType.SessionConnected, false));
+            return Registered(ConnectedTask) ?? Register(ConnectedTask, new SocketActivityTrigger());
+        }
+
+        static IBackgroundTaskRegistration Register(string name, IBackgroundTrigger trigger)
+        {
+            var b = new BackgroundTaskBuilder { Name = name, IsNetworkRequested = name == ConnectedTask };
+            b.SetTrigger(trigger);
+            return b.Register();
+        }
+
+        static void Unregister()
+        {
+            foreach (var t in BackgroundTaskRegistration.AllTasks.Values.ToList()) t.Unregister(true);
+        }
+
+        /// <summary>One of the background tasks: takes the port, serves whoever connected until it is
+        /// quiet or time is up, and gives the port back.</summary>
+        public async Task RunInBackgroundAsync(IBackgroundTaskInstance task)
+        {
+            var clock = Stopwatch.StartNew();
+            var stop = new CancellationTokenSource();
+            task.Canceled += (s, reason) => { Debug.WriteLine("background task: " + reason); stop.Cancel(); };
+            if (_inFront || !On || !Background) return;
+            if (task.Task.Name != ConnectedTask)
+            {
+                if (SocketActivityInformation.AllSockets.ContainsKey(SocketId)) return;
+                await ListenAsync();
+            }
+            else
+            {
+                _closing = () => !_inFront && clock.Elapsed > LastStart;
+                await ListenAsync();
+                _lastUse = DateTime.UtcNow;
+                while (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastMoment && DateTime.UtcNow - LastUse() < Quiet)
+                    await Task.Delay(250);
+            }
+            _closing = null;
+            if (!_inFront) await PauseAsync();
+        }
+
+        DateTime LastUse()
+        {
+            lock (_open) return _open.Count == 0 ? _lastUse : _open.Values.Max();
         }
 
         /// <summary>The phone's address on the local network, or null.</summary>
@@ -79,13 +174,28 @@ namespace RawPhotos
             }
         }
 
+        /// <summary>The app is in front, or on again.</summary>
         public async Task ResumeAsync()
         {
+            _inFront = true;
             if (!On) return;
+            string version = Package.Current.Id.Version.Minor + "." + Package.Current.Id.Version.Build;
+            if (Background && (_settings.Values["allowed"] as string) != version)
+            {
+                // an updated app has to ask again
+                _settings.Values["allowed"] = version;
+                BackgroundExecutionManager.RemoveAccess();
+                await BackgroundExecutionManager.RequestAccessAsync();
+            }
+            await StayAwakeAsync();
+            await ListenAsync();
+        }
+
+        async Task ListenAsync()
+        {
             await _switching.WaitAsync();
             try
             {
-                await StayAwakeAsync();
                 if (_listener != null) return;
                 if (_server == null)
                 {
@@ -97,13 +207,22 @@ namespace RawPhotos
                         _server = new WebServer(_photos, Pairing, m.ToArray());
                     }
                     _server.Downloading += CountDownload;
+                    _server.Closing = () => _closing?.Invoke() == true;
                 }
-                var l = new StreamSocketListener();
+                // the broker may have it
+                SocketActivityInformation lent;
+                var l = SocketActivityInformation.AllSockets.TryGetValue(SocketId, out lent) ? lent.StreamSocketListener : null;
+                bool open = l != null;
+                if (!open)
+                {
+                    l = new StreamSocketListener();
+                    if (Background) l.EnableTransferOwnership(Register().TaskId, SocketActivityConnectedStandbyAction.DoNotWake);
+                }
                 l.ConnectionReceived += (s, a) =>
                 {
                     var unused = Task.Factory.StartNew(() => Serve(a.Socket), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
                 };
-                await l.BindServiceNameAsync(Port);
+                if (!open) await l.BindServiceNameAsync(Port);
                 _listener = l;
                 _sweep = new Timer(s => Sweep(DateTime.UtcNow - Idle), null, 30000, 30000);
                 Problem = null;
@@ -116,7 +235,30 @@ namespace RawPhotos
             Tell();
         }
 
-        public void Pause()
+        /// <summary>The app is about to be paused, or web access is off.</summary>
+        public async Task PauseAsync()
+        {
+            _inFront = false;
+            await _switching.WaitAsync();
+            try
+            {
+                var l = _listener;
+                if (l != null && On && Background)
+                {
+                    try
+                    {
+                        await l.CancelIOAsync();
+                        l.TransferOwnership(SocketId);
+                        _listener = null;
+                    }
+                    catch (Exception e) { Debug.WriteLine("lending the port: " + e); }   // it opens again when the phone is next used
+                }
+                Close();
+            }
+            finally { _switching.Release(); }
+        }
+
+        void Close()
         {
             _listener?.Dispose();
             _listener = null;
@@ -152,6 +294,7 @@ namespace RawPhotos
 
         async void CountDownload(int change)
         {
+            if (_ui == null) return;
             // the screen going off would drop Wi-Fi in the middle of a copy
             await _ui.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
@@ -169,15 +312,15 @@ namespace RawPhotos
                 lock (_open)
                 {
                     if (_open.Count >= MaxConnections) return;
-                    _open[socket] = DateTime.UtcNow;
+                    _open[socket] = _lastUse = DateTime.UtcNow;
                 }
                 try
                 {
                     _server.Serve(new Watched(this, socket, socket.InputStream.AsStreamForRead(0)),
                                   new Watched(this, socket, socket.OutputStream.AsStreamForWrite(0)));
                 }
-                catch (Exception e) { System.Diagnostics.Debug.WriteLine("connection ended: " + e.Message); }
-                finally { lock (_open) _open.Remove(socket); }
+                catch (Exception e) { Debug.WriteLine("connection ended: " + e.Message); }
+                finally { lock (_open) { _open.Remove(socket); _lastUse = DateTime.UtcNow; } }
             }
         }
 
