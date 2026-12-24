@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using MetroTelegram.Crypto;
 using MetroTelegram.Transport;
-using System.Threading;
 
 namespace MetroTelegram.TL
 {
@@ -21,176 +20,71 @@ namespace MetroTelegram.TL
             _defaultRpcEngine = rpcEngine;
         }
 
-        public async Task<byte[]> LoadAvatarBytesAsync(long peerId, long accessHash, int peerType, long photoId)
+        public Task<byte[]> LoadAvatarBytesAsync(long peerId, long accessHash, int peerType, long photoId)
         {
-            if (photoId == 0 || peerId == 0) return null;
+            if (photoId == 0 || peerId == 0) return Task.FromResult<byte[]>(null);
+            var location = Tl.New("inputPeerPhotoFileLocation",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "photo_id", photoId);
+            return LoadFileAsync(string.Format("avatar_{0}_{1}", peerId, photoId), location, 65536, 10000);
+        }
 
-            string cacheKey = string.Format("avatar_{0}_{1}", peerId, photoId);
+        public Task<byte[]> LoadPhotoBytesAsync(long photoId, long accessHash, byte[] fileReference, string thumbSize = "m")
+        {
+            if (photoId == 0 || fileReference == null || fileReference.Length == 0) return Task.FromResult<byte[]>(null);
+            var location = Tl.New("inputPhotoFileLocation",
+                "id", photoId, "access_hash", accessHash, "file_reference", fileReference, "thumb_size", thumbSize ?? "m");
+            return LoadFileAsync(string.Format("{0}_{1}", photoId, thumbSize), location, 131072, 15000);
+        }
+
+        // Downloads a whole file in 128 KB chunks (photos are well under the 10 MB chunk cap),
+        // following FILE_MIGRATE_X to the file's data center.
+        private async Task<byte[]> LoadFileAsync(string cacheKey, TlObject location, int chunk, int timeoutMs)
+        {
             lock (_rawImageCache)
             {
-                if (_rawImageCache.ContainsKey(cacheKey))
-                    return _rawImageCache[cacheKey];
+                byte[] cached;
+                if (_rawImageCache.TryGetValue(cacheKey, out cached)) return cached;
             }
 
-            TelegramRpcEngine currentEngine = _defaultRpcEngine;
-
-            while (true)
+            TelegramRpcEngine engine = _defaultRpcEngine;
+            for (int hop = 0; hop < 3; hop++)
             {
                 try
                 {
-                    byte[] queryBytes;
-                    using (var writer = new TlBinaryWriter())
+                    var data = new System.IO.MemoryStream();
+                    long offset = 0;
+                    while (true)
                     {
-                        writer.WriteUInt32(0xbe5335be);
-                        writer.WriteInt32(0);
-
-                        writer.WriteUInt32(0x37257e99);
-                        writer.WriteInt32(0);
-
-                        WriteInputPeer(writer, peerId, accessHash, peerType);
-                        writer.WriteInt64(photoId);
-
-                        writer.WriteInt64(0L);
-                        writer.WriteInt32(65536);
-
-                        queryBytes = writer.ToByteArray();
+                        var file = await engine.CallObjAsync(Tl.New("upload.getFile",
+                            "location", location, "offset", offset, "limit", chunk), timeoutMs);
+                        if (file == null || !file.Is("upload.file")) break;
+                        byte[] part = file.Bytes("bytes") ?? new byte[0];
+                        data.Write(part, 0, part.Length);
+                        if (part.Length < chunk || data.Length > 20 * 1024 * 1024) break;
+                        offset += part.Length;
                     }
-
-                    byte[] response = await currentEngine.SendRpcQueryAsync(queryBytes, wrapInitConnection: false, timeoutMs: 10000);
-                    byte[] imageBytes = ParseFileResponse(response);
-
-                    if (imageBytes != null && imageBytes.Length > 0)
-                    {
-                        lock (_rawImageCache)
-                        {
-                            _rawImageCache[cacheKey] = imageBytes;
-                        }
-                        Debug.WriteLine(string.Format("[MediaService] Аватар для {0} успешно загружен ({1} байт)", peerId, imageBytes.Length));
-                        return imageBytes;
-                    }
-
-                    return null;
+                    byte[] bytes = data.ToArray();
+                    if (bytes.Length == 0) return null;
+                    lock (_rawImageCache) _rawImageCache[cacheKey] = bytes;
+                    return bytes;
                 }
                 catch (InvalidOperationException ex)
                 {
                     if (ex.Message.Contains("FILE_MIGRATE_"))
                     {
-                        int targetDc = ExtractTargetDc(ex.Message);
-                        Debug.WriteLine(string.Format("[MediaService] Аватар {0} лежит на DC{1}. Подключение...", peerId, targetDc));
-
-                        currentEngine = await GetOrCreateDcEngineAsync(targetDc);
+                        engine = await GetOrCreateDcEngineAsync(TgApi.ExtractDc(ex.Message, 4));
                         continue;
                     }
-
-                    Debug.WriteLine(string.Format("[MediaService] Ошибка аватара {0}: {1}", peerId, ex.Message));
+                    Debug.WriteLine("[MediaService] " + cacheKey + ": " + ex.Message);
                     return null;
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine(string.Format("[MediaService] Ошибка сети аватара {0}: {1}", peerId, ex.Message));
+                    Debug.WriteLine("[MediaService] " + cacheKey + " network: " + ex.Message);
                     return null;
                 }
             }
-        }
-
-        private void WriteInputPeer(TlBinaryWriter writer, long peerId, long accessHash, int peerType)
-        {
-            long rawId = Math.Abs(peerId);
-
-            if (peerType == 1)
-            {
-                writer.WriteUInt32(0xdde8a54c);
-                writer.WriteInt64(rawId);
-                writer.WriteInt64(accessHash);
-            }
-            else if (peerType == 2)
-            {
-                writer.WriteUInt32(0x35a95cb9);
-                writer.WriteInt64(rawId);
-            }
-            else
-            {
-                writer.WriteUInt32(0x27bcbbfc);
-                writer.WriteInt64(rawId);
-                writer.WriteInt64(accessHash);
-            }
-        }
-
-        public async Task<byte[]> LoadPhotoBytesAsync(long photoId, long accessHash, byte[] fileReference, string thumbSize = "m")
-        {
-            if (photoId == 0 || fileReference == null || fileReference.Length == 0)
-                return null;
-
-            string cacheKey = string.Format("{0}_{1}", photoId, thumbSize);
-            lock (_rawImageCache)
-            {
-                if (_rawImageCache.ContainsKey(cacheKey))
-                    return _rawImageCache[cacheKey];
-            }
-
-            TelegramRpcEngine currentEngine = _defaultRpcEngine;
-            int targetDcId = TgSession.Storage.CurrentDcId;
-
-            while (true)
-            {
-                try
-                {
-                    byte[] queryBytes;
-                    using (var writer = new TlBinaryWriter())
-                    {
-                        writer.WriteUInt32(0xbe5335be);
-                        writer.WriteInt32(0);
-
-                        writer.WriteUInt32(0x40181ffe);
-                        writer.WriteInt64(photoId);
-                        writer.WriteInt64(accessHash);
-                        writer.WriteBytes(fileReference);
-                        writer.WriteString(thumbSize);
-
-                        writer.WriteInt64(0L);
-                        writer.WriteInt32(131072);
-
-                        queryBytes = writer.ToByteArray();
-                    }
-
-                    Debug.WriteLine(string.Format("[MediaService] Запрос фото ID {0} к DC{1} ({2} байт)...", photoId, targetDcId, queryBytes.Length));
-                    byte[] response = await currentEngine.SendRpcQueryAsync(queryBytes, wrapInitConnection: false, timeoutMs: 15000);
-
-                    byte[] imageBytes = ParseFileResponse(response);
-                    if (imageBytes != null && imageBytes.Length > 0)
-                    {
-                        lock (_rawImageCache)
-                        {
-                            _rawImageCache[cacheKey] = imageBytes;
-                        }
-
-                        Debug.WriteLine(string.Format("[MediaService] Фото {0} УСПЕШНО СКАЧАНО! Размер: {1} байт", photoId, imageBytes.Length));
-                        return imageBytes;
-                    }
-
-                    return null;
-                }
-                catch (InvalidOperationException ex)
-                {
-                    if (ex.Message.Contains("FILE_MIGRATE_"))
-                    {
-                        int targetDc = ExtractTargetDc(ex.Message);
-                        Debug.WriteLine(string.Format("[MediaService] Фото {0} лежит на DC{1}. Подключение к файловому серверу...", photoId, targetDc));
-
-                        currentEngine = await GetOrCreateDcEngineAsync(targetDc);
-                        targetDcId = targetDc;
-                        continue;
-                    }
-
-                    Debug.WriteLine(string.Format("[MediaService] Ошибка загрузки фото {0}: {1}", photoId, ex.Message));
-                    return null;
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(string.Format("[MediaService] Ошибка сети для фото {0}: {1}", photoId, ex.Message));
-                    return null;
-                }
-            }
+            return null;
         }
 
         private async Task<TelegramRpcEngine> GetOrCreateDcEngineAsync(int dcId)
@@ -198,129 +92,34 @@ namespace MetroTelegram.TL
             await _dcLock.WaitAsync();
             try
             {
-                if (_dcEngines.ContainsKey(dcId))
-                    return _dcEngines[dcId];
+                TelegramRpcEngine existing;
+                if (_dcEngines.TryGetValue(dcId, out existing)) return existing;
 
                 DataCenter dc = DataCenter.GetDc(dcId);
-                Debug.WriteLine(string.Format("[MediaService] Создание изолированной сессии для DC{0}...", dcId));
-
                 var transport = new MtprotoTcpTransport();
                 await transport.ConnectAsync(dc);
 
                 var tempStorage = new AuthKeyStorage(isInMemoryOnly: true);
                 tempStorage.CurrentDcId = dcId;
-
-                var handshake = new AuthKeyHandshake(transport);
-                await handshake.ExecuteAsync(tempStorage);
+                await new AuthKeyHandshake(transport).ExecuteAsync(tempStorage);
 
                 var engine = new TelegramRpcEngine(transport, tempStorage);
+                await engine.CallAsync(Tl.New("help.getConfig"), 25000, wrapInitConnection: true);
 
-                byte[] configQuery;
-                using (var writer = new TlBinaryWriter())
+                var exported = await _defaultRpcEngine.CallObjAsync(Tl.New("auth.exportAuthorization", "dc_id", dcId));
+                if (exported != null && exported.Is("auth.exportedAuthorization"))
                 {
-                    writer.WriteUInt32(0xc4f9186b);
-                    configQuery = writer.ToByteArray();
-                }
-                await engine.SendRpcQueryAsync(configQuery, wrapInitConnection: true);
-
-                Debug.WriteLine(string.Format("[MediaService] Экспорт авторизации на DC{0}...", dcId));
-                byte[] exportQuery;
-                using (var writer = new TlBinaryWriter())
-                {
-                    writer.WriteUInt32(0xe5bfffcd);
-                    writer.WriteInt32(dcId);
-                    exportQuery = writer.ToByteArray();
-                }
-
-                byte[] exportResponse = await _defaultRpcEngine.SendRpcQueryAsync(exportQuery, wrapInitConnection: false);
-
-                long authId = 0;
-                byte[] authBytes = null;
-                using (var reader = new TlBinaryReader(exportResponse))
-                {
-                    uint cons = reader.ReadUInt32();
-                    authId = reader.ReadInt64();
-                    authBytes = reader.ReadBytes();
-                }
-
-                if (authBytes != null && authBytes.Length > 0)
-                {
-                    Debug.WriteLine(string.Format("[MediaService] Импорт авторизации на DC{0} (ID: {1})...", dcId, authId));
-                    byte[] importQuery;
-                    using (var writer = new TlBinaryWriter())
-                    {
-                        writer.WriteUInt32(0xa57a7dad);
-                        writer.WriteInt64(authId);
-                        writer.WriteBytes(authBytes);
-                        importQuery = writer.ToByteArray();
-                    }
-
-                    await engine.SendRpcQueryAsync(importQuery, wrapInitConnection: false);
-                    Debug.WriteLine(string.Format("[MediaService] Авторизация на DC{0} УСПЕШНО ЗАВЕРШЕНА!", dcId));
+                    await engine.CallAsync(Tl.New("auth.importAuthorization",
+                        "id", exported.Long("id"), "bytes", exported.Bytes("bytes")));
                 }
 
                 _dcEngines[dcId] = engine;
                 return engine;
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(string.Format("[MediaService] Ошибка сессии DC{0}: {1}", dcId, ex.Message));
-                throw;
-            }
             finally
             {
                 _dcLock.Release();
             }
-        }
-
-        private int ExtractTargetDc(string message)
-        {
-            int idx = message.LastIndexOf('_');
-            if (idx >= 0 && idx < message.Length - 1)
-            {
-                int dc;
-                if (int.TryParse(message.Substring(idx + 1).Trim(), out dc))
-                {
-                    return dc;
-                }
-            }
-            return 4;
-        }
-
-        private byte[] ParseFileResponse(byte[] response)
-        {
-            using (var reader = new TlBinaryReader(response))
-            {
-                uint constructor = reader.ReadUInt32();
-                if ((constructor & 0xFFFFFF00) == 0x2144CA00 || constructor == 0x2144ca10)
-                {
-                    int errorCode = reader.ReadInt32();
-                    string errorMessage = reader.ReadString();
-                    throw new InvalidOperationException(errorMessage);
-                }
-
-                if (constructor == 0x096a18d5)
-                {
-                    uint typeCons = reader.ReadUInt32();
-                    int mtime = reader.ReadInt32();
-                    byte[] fileBytes = reader.ReadBytes();
-                    return fileBytes;
-                }
-
-                while (reader.Remaining >= 8)
-                {
-                    int startPos = reader.Position;
-                    byte b = reader.ReadRawBytes(1)[0];
-                    if (b == 254 && reader.Remaining >= 3)
-                    {
-                        reader.Position = startPos;
-                        return reader.ReadBytes();
-                    }
-                    reader.Position = startPos + 1;
-                }
-            }
-
-            return null;
         }
     }
 }

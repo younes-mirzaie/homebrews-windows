@@ -42,6 +42,9 @@
 
                 <HyperlinkButton x:Name="ChangeNumber" Content="Use another number" Margin="0,16,0,0"
                                  Click="ChangeNumber_Click" Visibility="Collapsed" />
+
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="0,32,0,0" TextWrapping="Wrap"
+                           Text="RetroTel is an unofficial Telegram client. It uses the Telegram API and isn't made by Telegram." />
             </StackPanel>
         </ScrollViewer>
     </Grid>

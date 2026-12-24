@@ -1,7 +1,21 @@
 # RetroTel
 
-Telegram client for Windows 10 Mobile (UWP) and Windows Phone 8.1 (Silverlight 8.1, ARM). It talks
-to Telegram's servers directly over MTProto 2.0 (API layer 165), so it needs no relay server or PC.
+Unofficial Telegram client for Windows 10 Mobile (UWP) and Windows Phone 8.1 (Silverlight 8.1, ARM).
+It uses the Telegram API and talks to Telegram's servers directly over MTProto 2.0, so it needs no
+relay server or PC. RetroTel isn't made by Telegram.
+
+## Telegram API layer
+
+The protocol layer comes from Telegram's published schema, not from hand-written readers:
+
+- `schema/api.tl` is a copy of Telegram's schema (from Telegram Desktop's `api.tl`), now layer 237.
+- `tools/gen-tl.py` turns it into `app/MetroTelegram/TL/TlSchema.g.cs`.
+- `TL/Tl.cs` reads and writes any Telegram object from that table (`Tl.New("messages.getHistory", ...)`,
+  results come back as `TlObject` trees). `TL/TgApi.cs` holds shared helpers (input peers, user/chat
+  and message mapping), and the services in `TL/` use only those.
+
+To move to a newer layer: replace `schema/api.tl`, run `python3 tools/gen-tl.py`, build, and fix any
+field a service reads that Telegram renamed.
 
 One core, two front ends: the Telegram code (transport, encryption, login, chats, messages, photos,
 view models) lives in `app/MetroTelegram` and is shared. The Windows 10 app in

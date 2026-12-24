@@ -228,6 +228,18 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Text="about" 
+                                   FontFamily="{StaticResource PhoneFontFamilySemiLight}" 
+                                   FontSize="{StaticResource PhoneFontSizeLarge}" 
+                                   Foreground="{StaticResource PhoneAccentBrush}" 
+                                   Margin="0,0,0,12"/>
+
+                        <TextBlock Text="RetroTel is an unofficial Telegram client that uses the Telegram API. Based on Amigram by tallfly (MIT License). Uses Bouncy Castle (MIT License). Telegram is a trademark of Telegram FZ-LLC; RetroTel isn't made by Telegram."
+                                   TextWrapping="Wrap"
+                                   FontSize="{StaticResource PhoneFontSizeNormal}"
+                                   Foreground="{StaticResource PhoneSubtleForegroundBrush}"
+                                   Margin="0,0,0,24"/>
+
                         <Button x:Name="ClearCacheButton" 
                                 Content="clear cache" 
                                 Click="ClearCacheButton_Click"

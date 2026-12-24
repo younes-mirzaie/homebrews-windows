@@ -27,7 +27,7 @@ namespace MetroTelegram.TL
 
         public event EventHandler<byte[]> UpdateReceived;
 
-        public const int CurrentLayer = 165;
+        public static int CurrentLayer { get { return Tl.Layer; } }
 
         public TelegramRpcEngine(ITcpTransport transport, AuthKeyStorage storage)
         {
@@ -310,13 +310,18 @@ namespace MetroTelegram.TL
                         }
                     }
                 }
-                else if (constructor == 0x78d4dec1 || constructor == 0x74ae4240 || constructor == 0x725b04c2 ||
-                         constructor == 0x313bc7f8 || constructor == 0x4d6deea8 || constructor == 0x9010ef6f ||
-                         constructor == 0xe317af7e)
+                else if (IsUpdates(constructor))
                 {
                     UpdateReceived?.Invoke(this, messageData);
                 }
             }
+        }
+
+        // Anything of the schema's Updates type (updates, updateShort, updateShortMessage, updatesTooLong...).
+        private static bool IsUpdates(uint constructor)
+        {
+            var c = TlSchema.ById(constructor);
+            return c != null && c.Type == "Updates";
         }
 
         private void QueueAck(long msgId)

@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using MetroTelegram.ViewModels;
+
+namespace MetroTelegram.TL
+{
+    // Shared helpers for talking to Telegram through the schema-driven TL layer (Tl.cs).
+    // Every service builds its calls with Tl.New(...) and reads results as TlObject trees,
+    // so a new API layer only needs a fresh schema/api.tl and tools/gen-tl.py run.
+    public static class TgApi
+    {
+        private static readonly Random _random = new Random();
+        private static readonly object _randomLock = new object();
+
+        public const int PeerUser = 1, PeerChat = 2, PeerChannel = 3;
+
+        // ---------- calls ----------
+
+        public static async Task<object> CallAsync(this TelegramRpcEngine engine, TlObject call, int timeoutMs = 25000, bool wrapInitConnection = false)
+        {
+            byte[] query = Tl.Serialize(call);
+            byte[] response = await engine.SendRpcQueryAsync(query, wrapInitConnection, timeoutMs);
+            return Tl.DeserializeResult(response, call);
+        }
+
+        public static async Task<TlObject> CallObjAsync(this TelegramRpcEngine engine, TlObject call, int timeoutMs = 25000, bool wrapInitConnection = false)
+        {
+            return await CallAsync(engine, call, timeoutMs, wrapInitConnection) as TlObject;
+        }
+
+        public static long RandomId()
+        {
+            byte[] b = new byte[8];
+            lock (_randomLock) _random.NextBytes(b);
+            return BitConverter.ToInt64(b, 0);
+        }
+
+        // ---------- input peers ----------
+
+        public static TlObject InputPeer(long peerId, long accessHash, int peerType)
+        {
+            long rawId = Math.Abs(peerId);
+            if (peerType == PeerUser)
+                return Tl.New("inputPeerUser", "user_id", rawId, "access_hash", accessHash);
+            if (peerType == PeerChat && accessHash == 0)
+                return Tl.New("inputPeerChat", "chat_id", rawId);
+            return Tl.New("inputPeerChannel", "channel_id", rawId, "access_hash", accessHash);
+        }
+
+        public static TlObject InputChannel(long peerId, long accessHash)
+        {
+            return Tl.New("inputChannel", "channel_id", Math.Abs(peerId), "access_hash", accessHash);
+        }
+
+        public static TlObject InputUser(long userId, long accessHash)
+        {
+            return Tl.New("inputUser", "user_id", Math.Abs(userId), "access_hash", accessHash);
+        }
+
+        public static bool IsChannelPeer(int peerType, long accessHash)
+        {
+            return peerType == PeerChannel || (peerType == PeerChat && accessHash != 0);
+        }
+
+        // ---------- peers ----------
+
+        public static long PeerId(TlObject peer, out int peerType)
+        {
+            peerType = PeerUser;
+            if (peer == null) return 0;
+            if (peer.Is("peerUser")) { peerType = PeerUser; return peer.Long("user_id"); }
+            if (peer.Is("peerChat")) { peerType = PeerChat; return peer.Long("chat_id"); }
+            if (peer.Is("peerChannel")) { peerType = PeerChannel; return peer.Long("channel_id"); }
+            return 0;
+        }
+
+        public static long PeerId(TlObject peer)
+        {
+            int t;
+            return PeerId(peer, out t);
+        }
+
+        public static PeerInfo UserInfo(TlObject user)
+        {
+            if (user == null || !user.Is("user")) return null;
+            string name = (user.Str("first_name") + " " + user.Str("last_name")).Trim();
+            if (user.Flag("deleted") && name.Length == 0) name = "Deleted account";
+            if (name.Length == 0) name = user.Str("username");
+            if (name.Length == 0) name = "User " + user.Long("id");
+            var photo = user.Obj("photo");
+            return new PeerInfo
+            {
+                Id = user.Long("id"),
+                AccessHash = user.Long("access_hash"),
+                PhotoId = photo != null ? photo.Long("photo_id") : 0,
+                Title = name,
+                Initials = Initials(name),
+                IsChannel = false,
+                IsGroup = false
+            };
+        }
+
+        public static PeerInfo ChatInfo(TlObject chat)
+        {
+            if (chat == null) return null;
+            if (!(chat.Is("chat") || chat.Is("chatForbidden") || chat.Is("channel") || chat.Is("channelForbidden"))) return null;
+            bool isChannel = chat.Is("channel") || chat.Is("channelForbidden");
+            bool broadcast = isChannel && chat.Flag("broadcast");
+            string title = chat.Str("title");
+            var photo = chat.Obj("photo");
+            return new PeerInfo
+            {
+                Id = chat.Long("id"),
+                AccessHash = chat.Long("access_hash"),
+                PhotoId = photo != null ? photo.Long("photo_id") : 0,
+                Title = title,
+                Initials = Initials(title),
+                IsChannel = broadcast,
+                IsGroup = !broadcast
+            };
+        }
+
+        // Indexes users and chats from any result (dialogs, history, updates). Chats and channels are
+        // stored by id and by -id because older code keys groups by negative ids.
+        public static Dictionary<long, PeerInfo> IndexPeers(TlObject container)
+        {
+            var peers = new Dictionary<long, PeerInfo>();
+            if (container == null) return peers;
+            foreach (var u in container.Objs("users"))
+            {
+                var info = UserInfo(u);
+                if (info == null || info.Id == 0) continue;
+                peers[info.Id] = info;
+                TgSession.CacheUser(info.Id, info.Title);
+                if (info.AccessHash != 0) TgSession.CacheAccessHash(info.Id, info.AccessHash);
+            }
+            foreach (var c in container.Objs("chats"))
+            {
+                var info = ChatInfo(c);
+                if (info == null || info.Id == 0) continue;
+                peers[info.Id] = info;
+                peers[-info.Id] = info;
+                if (info.AccessHash != 0) TgSession.CacheAccessHash(info.Id, info.AccessHash);
+            }
+            return peers;
+        }
+
+        public static PeerInfo Find(Dictionary<long, PeerInfo> peers, long id)
+        {
+            PeerInfo p;
+            if (peers.TryGetValue(id, out p)) return p;
+            if (peers.TryGetValue(Math.Abs(id), out p)) return p;
+            return null;
+        }
+
+        // ---------- messages ----------
+
+        public static string MediaLabel(TlObject media)
+        {
+            if (media == null) return null;
+            switch (media.Name)
+            {
+                case "messageMediaEmpty": return null;
+                case "messageMediaPhoto": return "[Photo]";
+                case "messageMediaGeo":
+                case "messageMediaGeoLive":
+                case "messageMediaVenue": return "[Location]";
+                case "messageMediaContact": return "[Contact]";
+                case "messageMediaPoll": return "[Poll]";
+                case "messageMediaDice": return "[Dice]";
+                case "messageMediaGame": return "[Game]";
+                case "messageMediaInvoice": return "[Invoice]";
+                case "messageMediaStory": return "[Story]";
+                case "messageMediaGiveaway":
+                case "messageMediaGiveawayResults": return "[Giveaway]";
+                case "messageMediaPaidMedia": return "[Paid media]";
+                case "messageMediaToDo": return "[Checklist]";
+                case "messageMediaWebPage": return null; // link preview, text already has the link
+                case "messageMediaDocument": return DocumentLabel(media.Obj("document"));
+                default: return "[Attachment]";
+            }
+        }
+
+        private static string DocumentLabel(TlObject doc)
+        {
+            if (doc == null || !doc.Is("document")) return "[File]";
+            foreach (var a in doc.Objs("attributes"))
+            {
+                switch (a.Name)
+                {
+                    case "documentAttributeSticker": return string.IsNullOrEmpty(a.Str("alt")) ? "[Sticker]" : a.Str("alt") + " [Sticker]";
+                    case "documentAttributeAnimated": return "[GIF]";
+                    case "documentAttributeAudio": return a.Flag("voice") ? "[Voice message]" : "[Music]";
+                    case "documentAttributeVideo": return a.Flag("round_message") ? "[Video message]" : "[Video]";
+                }
+            }
+            foreach (var a in doc.Objs("attributes"))
+                if (a.Is("documentAttributeFilename")) return "[File] " + a.Str("file_name");
+            return "[File]";
+        }
+
+        public static string ServiceText(TlObject action)
+        {
+            if (action == null) return "[Service message]";
+            switch (action.Name)
+            {
+                case "messageActionChatCreate": return "Group created";
+                case "messageActionChannelCreate": return "Channel created";
+                case "messageActionChatEditTitle": return "Title changed to " + action.Str("title");
+                case "messageActionChatEditPhoto": return "Photo changed";
+                case "messageActionChatDeletePhoto": return "Photo removed";
+                case "messageActionChatAddUser": return "Member joined";
+                case "messageActionChatJoinedByLink":
+                case "messageActionChatJoinedByRequest": return "Member joined by link";
+                case "messageActionChatDeleteUser": return "Member left";
+                case "messageActionPinMessage": return "Message pinned";
+                case "messageActionPhoneCall": return "Call";
+                case "messageActionScreenshotTaken": return "Screenshot taken";
+                case "messageActionContactSignUp": return "Joined Telegram";
+                case "messageActionHistoryClear": return "History cleared";
+                case "messageActionGroupCall": return "Voice chat";
+                case "messageActionChatMigrateTo":
+                case "messageActionChannelMigrateFrom": return "Group upgraded";
+                default: return "[Service message]";
+            }
+        }
+
+        public static DateTime FromUnix(int unix)
+        {
+            if (unix <= 1000000000) return DateTime.Now;
+            return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(unix).ToLocalTime();
+        }
+
+        // Picks the best small and large photo sizes for a photo object.
+        public static void PhotoSizes(TlObject photo, out string thumb, out string full)
+        {
+            thumb = "m";
+            full = "x";
+            if (photo == null) return;
+            int bestFullW = 0;
+            bool haveThumb = false;
+            foreach (var s in photo.Objs("sizes"))
+            {
+                if (!(s.Is("photoSize") || s.Is("photoSizeProgressive"))) continue;
+                string type = s.Str("type");
+                int w = s.Int("w");
+                if (!haveThumb && (type == "m" || type == "s")) { thumb = type; haveThumb = type == "m"; }
+                if (w > bestFullW && w <= 1280) { bestFullW = w; full = type; }
+            }
+        }
+
+        // Maps message / messageService / messageEmpty to the shared view model. Returns null for empty ones.
+        public static MessageItemViewModel MapMessage(TlObject m, Dictionary<long, PeerInfo> peers)
+        {
+            if (m == null || m.Is("messageEmpty")) return null;
+
+            var vm = new MessageItemViewModel
+            {
+                Id = m.Int("id"),
+                FromId = PeerId(m.Obj("from_id")),
+                Date = FromUnix(m.Int("date")),
+                IsOutgoing = m.Flag("out")
+            };
+
+            var reply = m.Obj("reply_to");
+            if (reply != null && reply.Is("messageReplyHeader"))
+            {
+                vm.ReplyToMsgId = reply.Int("reply_to_msg_id");
+                if (reply.Has("quote_text")) vm.ReplyQuoteText = reply.Str("quote_text");
+            }
+
+            if (m.Is("messageService"))
+            {
+                vm.IsService = true;
+                vm.Text = ServiceText(m.Obj("action"));
+                return vm;
+            }
+
+            string text = m.Str("message");
+            var media = m.Obj("media");
+            if (media != null && media.Is("messageMediaPhoto"))
+            {
+                var photo = media.Obj("photo");
+                if (photo != null && photo.Is("photo"))
+                {
+                    vm.PhotoId = photo.Long("id");
+                    vm.PhotoAccessHash = photo.Long("access_hash");
+                    vm.PhotoFileReference = photo.Bytes("file_reference");
+                    string thumb, full;
+                    PhotoSizes(photo, out thumb, out full);
+                    vm.PhotoThumbSize = thumb;
+                    vm.PhotoFullThumbSize = full;
+                }
+            }
+            else
+            {
+                string label = MediaLabel(media);
+                if (label != null) text = string.IsNullOrEmpty(text) ? label : label + " " + text;
+            }
+            vm.Text = text;
+
+            if (!vm.IsOutgoing && vm.FromId != 0 && peers != null)
+            {
+                var author = Find(peers, vm.FromId);
+                if (author != null) vm.AuthorName = author.Title;
+            }
+            else if (!vm.IsOutgoing && vm.FromId == 0 && m.Has("post_author"))
+            {
+                vm.AuthorName = m.Str("post_author");
+            }
+            return vm;
+        }
+
+        // One-line preview for the chat list.
+        public static string Preview(TlObject m)
+        {
+            if (m == null || m.Is("messageEmpty")) return "";
+            if (m.Is("messageService")) return ServiceText(m.Obj("action"));
+            string text = m.Str("message");
+            string label = MediaLabel(m.Obj("media"));
+            if (label != null) text = string.IsNullOrEmpty(text) ? label : label + " " + text;
+            return text.Replace("\r", "").Replace("\n", " ").Trim();
+        }
+
+        public static string Initials(string title)
+        {
+            if (string.IsNullOrEmpty(title) || title.Trim().Length == 0) return "TG";
+            string[] words = title.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length >= 2) return (First(words[0]) + First(words[1])).ToUpper();
+            string t = title.Trim();
+            return (t.Length >= 2 ? t.Substring(0, 2) : t).ToUpper();
+        }
+
+        private static string First(string w)
+        {
+            // keep surrogate pairs (emoji) whole
+            if (w.Length >= 2 && char.IsHighSurrogate(w[0])) return w.Substring(0, 2);
+            return w.Substring(0, 1);
+        }
+
+        public static int ExtractDc(string message, int fallback)
+        {
+            int idx = message.LastIndexOf('_');
+            int dc;
+            if (idx >= 0 && idx < message.Length - 1 && int.TryParse(message.Substring(idx + 1).Trim(), out dc)) return dc;
+            return fallback;
+        }
+    }
+}

@@ -50,6 +50,12 @@
                         FontFamily="{StaticResource PhoneFontFamilySemiBold}" 
                         FontSize="20"
                         Margin="-12,12,-12,0"/>
+
+                <TextBlock Text="RetroTel is an unofficial Telegram client. It uses the Telegram API and isn't made by Telegram."
+                           TextWrapping="Wrap"
+                           FontSize="{StaticResource PhoneFontSizeNormal}"
+                           Foreground="{StaticResource PhoneSubtleForegroundBrush}"
+                           Margin="0,32,0,0"/>
             </StackPanel>
         </Grid>
 

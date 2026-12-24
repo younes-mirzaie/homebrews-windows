@@ -126,6 +126,9 @@
     <Compile Include="TL\MessagesServices.cs" />
     <Compile Include="TL\ProfileService.cs" />
     <Compile Include="TL\TelegramRpcEngine.cs" />
+    <Compile Include="TL\TgApi.cs" />
+    <Compile Include="TL\Tl.cs" />
+    <Compile Include="TL\TlSchema.g.cs" />
     <Compile Include="TL\TlBinaryReader.cs" />
     <Compile Include="TL\TlBinaryWriter.cs" />
     <Compile Include="TL\UpdatesService.cs" />

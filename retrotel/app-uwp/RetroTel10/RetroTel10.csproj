@@ -81,6 +81,9 @@
     <Compile Include="..\..\app\MetroTelegram\TL\MessagesServices.cs"><Link>Core\TL\MessagesServices.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\ProfileService.cs"><Link>Core\TL\ProfileService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TelegramRpcEngine.cs"><Link>Core\TL\TelegramRpcEngine.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TgApi.cs"><Link>Core\TL\TgApi.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\Tl.cs"><Link>Core\TL\Tl.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TlSchema.g.cs"><Link>Core\TL\TlSchema.g.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TlBinaryReader.cs"><Link>Core\TL\TlBinaryReader.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\TlBinaryWriter.cs"><Link>Core\TL\TlBinaryWriter.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\UpdatesService.cs"><Link>Core\TL\UpdatesService.cs</Link></Compile>

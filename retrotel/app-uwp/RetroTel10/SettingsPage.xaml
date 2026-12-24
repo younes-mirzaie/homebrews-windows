@@ -20,7 +20,7 @@
                 <TextBlock Text="About" Style="{StaticResource SectionHeader}" />
                 <TextBlock x:Name="VersionText" Style="{StaticResource BodyTextBlockStyle}" />
                 <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"
-                           Text="A Telegram client that talks to Telegram's servers directly (MTProto 2.0). Your messages go only between this device and Telegram." />
+                           Text="An unofficial Telegram client that uses the Telegram API. It talks to Telegram's servers directly (MTProto 2.0), so your messages go only between this device and Telegram." />
                 <HyperlinkButton Content="Source code on GitHub" NavigateUri="https://github.com/younes-mirzaie/homebrews-windows/tree/main/retrotel" Margin="0,8,0,0" />
 
                 <TextBlock Text="Licenses" Style="{StaticResource SectionHeader}" />
