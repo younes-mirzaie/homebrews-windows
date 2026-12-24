@@ -37,6 +37,10 @@ namespace MetroTelegram.Services
             if (raw.Contains("CHAT_WRITE_FORBIDDEN")) return "You can't send messages in this chat.";
             if (raw.Contains("MESSAGE_DELETE_FORBIDDEN")) return "You can't delete this message.";
             if (raw.Contains("MESSAGE_TOO_LONG")) return "That message is too long.";
+            if (raw.Contains("PREMIUM_ACCOUNT_REQUIRED")) return "Telegram only offers this with Telegram Premium.";
+            if (raw.Contains("TRANSLATE_REQ_QUOTA_EXCEEDED") || raw.Contains("AI_") && raw.Contains("QUOTA")) return "You've used Telegram's free tries for now. Try again later.";
+            if (raw.Contains("TO_LANG_INVALID")) return "Telegram can't translate into that language.";
+            if (raw.Contains("TRANSCRIPTION_FAILED")) return "Telegram couldn't turn this into text.";
             if (raw.Contains("BOT_RESPONSE_TIMEOUT")) return "The bot didn't answer in time. Try again in a moment.";
             if (raw.Contains("DATA_INVALID") || raw.Contains("MESSAGE_ID_INVALID")) return "This button doesn't work anymore.";
             if (raw.Contains("USERNAME_NOT_OCCUPIED") || raw.Contains("USERNAME_INVALID")) return "Telegram has no one with that name.";

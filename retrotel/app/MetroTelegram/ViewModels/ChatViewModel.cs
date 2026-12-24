@@ -230,6 +230,9 @@ namespace MetroTelegram.ViewModels
         public long ViaBotId { get; set; }
         // a paid post: its price in Stars, and whether this account has bought it
         public long PaidStars { get; set; }
+        // a translation shown in place of the text, and the original to switch back to
+        public string OriginalText { get; set; }
+        public List<MetroTelegram.TL.TextSpan> OriginalEntities { get; set; }
         public bool PaidUnlocked { get; set; }
         public bool IsPaidLocked => PaidStars > 0 && !PaidUnlocked;
         public long ViaBotAccessHash { get; set; }

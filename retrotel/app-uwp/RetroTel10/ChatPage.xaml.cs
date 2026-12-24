@@ -468,6 +468,7 @@ namespace RetroTel
             var menu = new MenuFlyout();
             Add(menu, "Send without sound", () => { var u = SendTextAsync(true, 0); });
             Add(menu, "Schedule message", () => { var u = ScheduleAsync(); });
+            AddComposeTools(menu);
             SendButton.ContextFlyout = menu;
         }
 
@@ -908,6 +909,7 @@ namespace RetroTel
             if (msg.Id > 0 && msg.IsOutgoing && !msg.IsService && !string.IsNullOrEmpty(msg.Text)) Add(menu, "Edit", () => StartEdit(msg));
             if (msg.Id > 0 && !msg.IsService) Add(menu, "Forward", () => { var u = ForwardAsync(msg); });
             if (msg.Id > 0 && !msg.IsService) Add(menu, msg.IsPinned ? "Unpin" : "Pin", () => { var u = PinAsync(msg); });
+            AddTextTools(menu, msg);
             if (!string.IsNullOrEmpty(msg.Text)) Add(menu, "Copy", () =>
             {
                 var data = new DataPackage();
