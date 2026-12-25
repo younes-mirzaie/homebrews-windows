@@ -144,6 +144,7 @@ namespace MetroTelegram.TL
         public void Handle(TlObject u)
         {
             if (u == null) return;
+            MetroTelegram.Services.CrashLog.Mark("updates " + u.Name);   // the kind only, never content
             switch (u.Name)
             {
                 case "updateShortMessage":
@@ -182,6 +183,7 @@ namespace MetroTelegram.TL
         private void HandleUpdate(TlObject up, Dictionary<long, PeerInfo> peers)
         {
             if (up == null) return;
+            MetroTelegram.Services.CrashLog.Mark("update " + up.Name);
             switch (up.Name)
             {
                 case "updateEncryption":

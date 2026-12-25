@@ -28,7 +28,13 @@ namespace RetroTel
                 // keep the app alive on a stray async failure, and say what happened
                 e.Handled = true;
                 CrashLog.Write("unhandled", e.Exception);
-                var unused = Ui.AlertAsync("Something went wrong in RetroTel. Go back and try again. If it keeps happening, close RetroTel and open it again.");
+                // this can arrive off the UI thread: show the message on it
+                var dispatcher = Windows.ApplicationModel.Core.CoreApplication.MainView.CoreWindow.Dispatcher;
+                var unused = dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, async () =>
+                {
+                    try { await Ui.AlertAsync("Something went wrong in RetroTel. Go back and try again. If it keeps happening, close RetroTel and open it again."); }
+                    catch { }
+                });
             };
             // the connection doesn't survive being suspended; pages reconnect when they need it
             Suspending += (s, e) => TgSession.Disconnect();

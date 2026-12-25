@@ -1,5 +1,6 @@
-#if !WINDOWS_PHONE_APP
+﻿#if !WINDOWS_PHONE_APP
 using System;
+using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
