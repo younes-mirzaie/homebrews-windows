@@ -46,6 +46,7 @@ namespace RetroTel
             _captionPopup.IsOpen = true;
             Window.Current.Activated += (s, e) =>
             {
+                MetroTelegram.Services.CrashLog.Mark("window activated");
                 _active = e.WindowActivationState != Windows.UI.Core.CoreWindowActivationState.Deactivated;
                 ApplyColors();
             };

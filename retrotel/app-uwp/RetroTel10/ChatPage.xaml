@@ -25,7 +25,7 @@
         </Style>
         <!-- one bot button: inline ones under a message, reply keyboard ones above the text box -->
         <DataTemplate x:Key="BotButtonTemplate">
-            <Button Click="BotButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" MinHeight="40"
+            <Button Click="BotButton_Click" AutomationProperties.Name="{Binding Text}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" MinHeight="40"
                     Padding="8,4" Opacity="{Binding Opacity}">
                 <Grid>
                     <TextBlock Text="{Binding Text}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
@@ -503,13 +503,14 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="ChannelMuteButton" Style="{StaticResource ChannelBarButton}" Click="ChannelMute_Click">
+            <Button x:Name="ChannelMuteButton" Style="{StaticResource ChannelBarButton}" Click="ChannelMute_Click"
+                    AutomationProperties.Name="{Binding Text, ElementName=ChannelMuteText}">
                 <StackPanel>
                     <FontIcon x:Name="ChannelMuteIcon" FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="20" />
                     <TextBlock x:Name="ChannelMuteText" Text="Mute" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="1" Style="{StaticResource ChannelBarButton}" Click="ChannelGift_Click">
+            <Button Grid.Column="1" Style="{StaticResource ChannelBarButton}" Click="ChannelGift_Click" AutomationProperties.Name="Gift" ToolTipService.ToolTip="Send a gift">
                 <StackPanel>
                     <!-- MDL2 on the 950 has no gift glyph, so it's drawn: a box, its lid and a ribbon -->
                     <Path Width="20" Height="20" HorizontalAlignment="Center" StrokeThickness="1.3" StrokeLineJoin="Round"
@@ -518,7 +519,7 @@
                     <TextBlock Text="Gift" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="2" Style="{StaticResource ChannelBarButton}" Click="ChannelSearch_Click">
+            <Button Grid.Column="2" Style="{StaticResource ChannelBarButton}" Click="ChannelSearch_Click" AutomationProperties.Name="Search" ToolTipService.ToolTip="Search in this channel">
                 <StackPanel>
                     <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" FontSize="20" />
                     <TextBlock Text="Search" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
