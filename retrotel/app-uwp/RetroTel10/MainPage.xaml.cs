@@ -55,7 +55,7 @@ namespace RetroTel
             if (crash != null)
             {
                 if (crash.Length > 600) crash = crash.Substring(0, 600) + "...";
-                await Ui.AlertAsync("RetroTel closed unexpectedly last time. Details for the developer:\n\n" + crash);
+                await Ui.AlertAsync("RetroTel ran into a problem last time. Details for the developer:\n\n" + crash);
             }
             SecretChats.Changed += OnSecretChanged;
             if (!_loadedOnce || e.NavigationMode != NavigationMode.Back) await LoadAsync();
@@ -73,7 +73,8 @@ namespace RetroTel
             var u = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, AddSecretChats);
         }
 
-        void Refresh_Click(object sender, RoutedEventArgs e) { var unused = LoadAsync(); }
+        /// <summary>Back on screen after being away: the chat list catches up on its own.</summary>
+        public void RefreshOnResume() { var unused = LoadAsync(); }
 
 
         void Search_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Search); }
@@ -246,11 +247,11 @@ namespace RetroTel
                     var folders = await new DialogsService(TgSession.RpcEngine).GetFoldersAsync();
                     await OnUi(() => ShowFolders(folders));
                 }
-                catch (Exception ex) { CrashLog.Write("folders", ex); }
+                catch (Exception ex) { CrashLog.Note("folders", ex); }
 
                 // secret chat news that came while RetroTel was closed
                 try { await SecretChats.CatchUpAsync(); }
-                catch (Exception ex) { CrashLog.Write("secret chats", ex); }
+                catch (Exception ex) { CrashLog.Note("secret chats", ex); }
 
                 SetBusy(true, "Updating contacts...");
                 try
@@ -263,7 +264,7 @@ namespace RetroTel
                         ContactsEmpty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                     });
                 }
-                catch (Exception ex) { CrashLog.Write("contacts", ex); }
+                catch (Exception ex) { CrashLog.Note("contacts", ex); }
 
                 SetBusy(false);
                 await LoadAvatarsAsync(dialogs);
@@ -307,7 +308,6 @@ namespace RetroTel
                 Busy.IsIndeterminate = busy;
                 Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
                 StatusText.Text = busy ? (text ?? "") : "";
-                RefreshButton.IsEnabled = !busy;
             });
         }
 

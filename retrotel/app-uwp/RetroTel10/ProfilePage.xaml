@@ -26,6 +26,7 @@
                 <Button x:Name="MessageButton" Content="Send message" Margin="0,16,0,0" Visibility="Collapsed" Click="Message_Click" />
                 <Button x:Name="SecretButton" Content="Start secret chat" Margin="0,8,0,0" Visibility="Collapsed" Click="Secret_Click" />
                 <Button x:Name="GiftsButton" Content="Gifts" Margin="0,8,0,0" Visibility="Collapsed" Click="Gifts_Click" />
+                <Button x:Name="MediaButton" Content="Shared media" Margin="0,8,0,0" Click="Media_Click" />
                 <StackPanel x:Name="ContactButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                     <Button x:Name="ContactButton" Content="Add to contacts" Click="Contact_Click" Margin="0,0,8,0" />
                     <Button x:Name="NoteButton" Content="Note" Click="Note_Click" Margin="0,0,8,0" Visibility="Collapsed" />

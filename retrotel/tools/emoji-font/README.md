@@ -15,3 +15,13 @@ python3 finish.py build/RetroTelEmoji.ttf RetroTelEmoji.ttf
 ```
 
 The build takes about half an hour. Sequences keep only their fully-qualified spelling in `collect.py` (COLR v0 allows at most 65535 layer records); `finish.py` adds the spellings without U+FE0F afterwards.
+
+## Emoji picker list
+
+`app-uwp/RetroTel10/Assets/emoji.txt` lists the emoji the picker shows, one category per line in Unicode's order, keeping only those the font draws:
+
+```
+python3 emoji-list.py emoji.json ../../app-uwp/RetroTel10/Assets/Fonts/RetroTelEmoji.ttf ../../app-uwp/RetroTel10/Assets/emoji.txt
+```
+
+`emoji.json` comes from [iamcal/emoji-data](https://github.com/iamcal/emoji-data) (MIT License).

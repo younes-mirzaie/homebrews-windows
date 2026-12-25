@@ -63,6 +63,7 @@
     <Content Include="Properties\Default.rd.xml" />
     <Content Include="Assets\*.png" />
     <Content Include="Assets\Fonts\RetroTelEmoji.ttf" />
+    <Content Include="Assets\emoji.txt" />
     <Content Include="Assets\Fonts\*.txt" />
     <!-- the VP9 decoder for video stickers, built by native\vpx\build-vpx.ps1 -->
     <Content Include="..\..\native\vpx\bin\ARM\vpxwrap.dll" Condition="Exists('..\..\native\vpx\bin\ARM\vpxwrap.dll') And '$(Platform)' == 'ARM'">
@@ -150,6 +151,7 @@
     <Compile Include="ChatPage.xaml.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatListPage.xaml.cs"><DependentUpon>ChatListPage.xaml</DependentUpon></Compile>
     <Compile Include="PhotoPage.xaml.cs"><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>
+    <Compile Include="SharedMediaPage.xaml.cs"><DependentUpon>SharedMediaPage.xaml</DependentUpon></Compile>
     <Compile Include="VideoPage.xaml.cs"><DependentUpon>VideoPage.xaml</DependentUpon></Compile>
     <Compile Include="ProfilePage.xaml.cs"><DependentUpon>ProfilePage.xaml</DependentUpon></Compile>
     <Compile Include="SecretChatPage.xaml.cs"><DependentUpon>SecretChatPage.xaml</DependentUpon></Compile>
@@ -167,6 +169,7 @@
     <Page Include="ChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ChatListPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="PhotoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="SharedMediaPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="VideoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ProfilePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="SecretChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>

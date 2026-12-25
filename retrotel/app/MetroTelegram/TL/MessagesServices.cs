@@ -102,6 +102,20 @@ namespace MetroTelegram.TL
             return new[] { false, true };
         }
 
+        /// <summary>Shared media of one kind (filter: photoVideo, document, url, roundVoice, music), newest first.</summary>
+        public async Task<List<MessageItemViewModel>> GetSharedAsync(long peerId, long accessHash, int peerType, string filter, int limit = 60)
+        {
+            string name = filter == "photoVideo" ? "inputMessagesFilterPhotoVideo" : filter == "document" ? "inputMessagesFilterDocument"
+                : filter == "url" ? "inputMessagesFilterUrl" : filter == "music" ? "inputMessagesFilterMusic" : "inputMessagesFilterRoundVoice";
+            var result = await _rpcEngine.CallObjAsync(Tl.New("messages.search",
+                "peer", TgApi.InputPeer(peerId, accessHash, peerType), "q", "", "filter", Tl.New(name),
+                "min_date", 0, "max_date", 0, "offset_id", 0, "add_offset", 0, "limit", limit,
+                "max_id", 0, "min_id", 0, "hash", 0L));
+            var list = MapHistory(result, peerType);
+            list.Reverse();
+            return list;
+        }
+
         /// <summary>Your recent calls, newest first.</summary>
         public async Task<List<CallItem>> GetCallsAsync()
         {

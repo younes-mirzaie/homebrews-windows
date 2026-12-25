@@ -12,6 +12,35 @@ namespace MetroTelegram.Services
     {
         private const string FileName = "crash.txt";
 
+        /// <summary>
+        /// An expected failure (no connection, Telegram slow to answer) that the app already handled:
+        /// kept in notes.txt for debugging, never shown as a crash.
+        /// </summary>
+        public static void Note(string where, Exception ex)
+        {
+            try
+            {
+                using (var store = IsolatedStorageFile.GetUserStoreForApplication())
+                {
+                    if (store.FileExists("notes.txt"))
+                        using (var s = store.OpenFile("notes.txt", FileMode.Open, FileAccess.Read))
+                            if (s.Length > 64 * 1024) { s.Dispose(); store.DeleteFile("notes.txt"); }
+                    using (var stream = store.OpenFile("notes.txt", FileMode.Append, FileAccess.Write))
+                    using (var writer = new StreamWriter(stream))
+                        writer.WriteLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + where + ": " + (ex == null ? "" : ex.GetType().Name + ": " + ex.Message));
+                }
+            }
+            catch { }
+        }
+
+        // connection trouble isn't a crash, even when an older version logged it as one
+        static bool Expected(string block)
+        {
+            return block.Contains("TimeoutException") || block.Contains("SocketException") || block.Contains("IOException")
+                || block.StartsWith("reconnect") || block.StartsWith("folders") || block.StartsWith("secret chats")
+                || block.StartsWith("contacts");
+        }
+
         public static void Write(string where, Exception ex)
         {
             try
@@ -68,7 +97,14 @@ namespace MetroTelegram.Services
                     store.MoveFile(FileName, "crash-shown.txt.tmp");
                     if (store.FileExists("crash-shown.txt")) store.DeleteFile("crash-shown.txt");
                     store.MoveFile("crash-shown.txt.tmp", "crash-shown.txt");
-                    return text;
+                    // keep only real problems: each entry starts with "=== date time where"
+                    var kept = new System.Text.StringBuilder();
+                    foreach (var block in text.Split(new[] { "=== " }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string body = block.Length > 20 ? block.Substring(20) : block;   // after "yyyy-MM-dd HH:mm:ss "
+                        if (!Expected(body)) kept.Append("=== ").Append(block);
+                    }
+                    return kept.Length > 0 ? kept.ToString() : null;
                 }
             }
             catch

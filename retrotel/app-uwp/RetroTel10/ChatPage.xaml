@@ -373,6 +373,11 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
                     <StackPanel x:Name="PickerTabs" Orientation="Horizontal" Padding="8,0" />
                 </ScrollViewer>
+                <!-- emoji categories -->
+                <ScrollViewer x:Name="EmojiCategories" Grid.Row="1" Visibility="Collapsed" HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                    <StackPanel x:Name="EmojiCategoryButtons" Orientation="Horizontal" Padding="8,0" />
+                </ScrollViewer>
                 <AutoSuggestBox x:Name="GifSearch" Grid.Row="1" Visibility="Collapsed" PlaceholderText="Search GIFs" QueryIcon="Find"
                                 Margin="12,0,12,4" QuerySubmitted="GifSearch_QuerySubmitted" />
                 <GridView x:Name="PickerGrid" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True" ItemClick="PickerItem_Click"
@@ -384,6 +389,23 @@
                                 <TextBlock Text="{Binding Label}" Visibility="{Binding LabelVisibility}" Style="{StaticResource CaptionTextBlockStyle}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.7" />
                             </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+                <GridView x:Name="EmojiGrid" Grid.Row="2" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True"
+                          ItemClick="Emoji_Click" Padding="8,0">
+                    <GridView.ItemContainerStyle>
+                        <Style TargetType="GridViewItem">
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinWidth" Value="44" />
+                            <Setter Property="MinHeight" Value="44" />
+                        </Style>
+                    </GridView.ItemContainerStyle>
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Width="44" Height="44" FontSize="26" TextAlignment="Center" Padding="0,4,0,0"
+                                       FontFamily="ms-appx:///Assets/Fonts/RetroTelEmoji.ttf#RetroTel Emoji, Segoe UI Emoji" />
                         </DataTemplate>
                     </GridView.ItemTemplate>
                 </GridView>
@@ -423,11 +445,30 @@
             <Button x:Name="AttachButton" Style="{StaticResource ComposeButton}" Click="Attach_Click" ToolTipService.ToolTip="Send a photo or file">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE723;" FontSize="20" />
             </Button>
+            <!-- flat, like the Edge address bar: no box, thin dividers between the parts -->
+            <Rectangle Grid.Column="1" Width="1" Height="24" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,12"
+                       Fill="{ThemeResource SystemControlForegroundBaseLowBrush}" />
             <TextBox x:Name="ComposeBox" Grid.Column="1" PlaceholderText="Type a message" AcceptsReturn="True" TextWrapping="Wrap"
-                     MaxHeight="120" Margin="0,8" VerticalAlignment="Center" InputScope="Chat" TextChanged="ComposeBox_TextChanged" />
+                     MaxHeight="120" Margin="4,4" VerticalAlignment="Center" InputScope="Chat" TextChanged="ComposeBox_TextChanged"
+                     BorderThickness="0" Background="Transparent" Padding="8,10,8,10">
+                <TextBox.Resources>
+                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                    <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="SystemControlForegroundBaseHighBrush" />
+                    <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="SystemControlForegroundBaseMediumBrush" />
+                    <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="SystemControlForegroundBaseMediumBrush" />
+                    <StaticResource x:Key="TextControlButtonForeground" ResourceKey="SystemControlForegroundBaseMediumBrush" />
+                </TextBox.Resources>
+            </TextBox>
+            <Rectangle Grid.Column="2" Width="1" Height="24" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,12"
+                       Fill="{ThemeResource SystemControlForegroundBaseLowBrush}" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button x:Name="PickerButton" Style="{StaticResource ComposeButton}" Click="PickerToggle_Click"
-                        ToolTipService.ToolTip="Stickers and GIFs">
+                        ToolTipService.ToolTip="Emoji, stickers and GIFs">
                     <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE76E;" FontSize="20" />
                 </Button>
                 <Button x:Name="CommandsButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="Commands_Click"

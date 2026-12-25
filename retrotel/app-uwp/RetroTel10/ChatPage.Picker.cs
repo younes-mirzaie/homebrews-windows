@@ -64,12 +64,14 @@ namespace RetroTel
         async Task BuildPickerTabsAsync()
         {
             PickerTabs.Children.Clear();
+            AddTab("Emoji", () => { ShowEmoji(); return Task.FromResult(0); });
             AddTab("Recent", () => ShowDocsAsync(() => StickerSvc.GetRecentAsync(), false, "No recent stickers yet."));
             AddTab("Favorites", () => ShowDocsAsync(() => StickerSvc.GetFavoritesAsync(), false, "No favorite stickers. Add some in Telegram's official app."));
             AddTab("GIFs", () => ShowGifsAsync());
             var first = PickerTabs.Children.FirstOrDefault() as Button;
             if (first != null) SelectTab(first);
-            var load = ShowDocsAsync(() => StickerSvc.GetRecentAsync(), false, "No recent stickers yet.");
+            ShowEmoji();
+            Task load = Task.FromResult(0);
             try
             {
                 if (_stickerSets == null)
@@ -115,8 +117,106 @@ namespace RetroTel
                     : (Brush)Application.Current.Resources["SystemControlForegroundBaseMediumBrush"];
         }
 
+        // ---------------- emoji ----------------
+        // The phone's own emoji keyboard is years out of date, so RetroTel has its own, drawn with
+        // the bundled emoji font: recently used first, then Unicode's categories in their order.
+
+        static List<Tuple<string, List<string>>> _emoji;
+        const string RecentEmojiKey = "recentEmoji";
+
+        static List<Tuple<string, List<string>>> EmojiData()
+        {
+            if (_emoji != null) return _emoji;
+            _emoji = new List<Tuple<string, List<string>>>();
+            try
+            {
+                string path = System.IO.Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, "Assets", "emoji.txt");
+                foreach (var line in System.IO.File.ReadAllLines(path))
+                {
+                    int tab = line.IndexOf('\t');
+                    if (tab <= 0) continue;
+                    _emoji.Add(Tuple.Create(line.Substring(0, tab), line.Substring(tab + 1).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList()));
+                }
+            }
+            catch { }
+            return _emoji;
+        }
+
+        static List<string> RecentEmoji()
+        {
+            var v = Windows.Storage.ApplicationData.Current.LocalSettings.Values[RecentEmojiKey] as string;
+            return string.IsNullOrEmpty(v) ? new List<string>() : v.Split(' ').Where(x => x.Length > 0).ToList();
+        }
+
+        void ShowEmoji()
+        {
+            ++_pickerGen;
+            GifSearch.Visibility = Visibility.Collapsed;
+            PickerGrid.Visibility = Visibility.Collapsed;
+            PickerEmpty.Visibility = Visibility.Collapsed;
+            EmojiGrid.Visibility = Visibility.Visible;
+            EmojiCategories.Visibility = Visibility.Visible;
+            if (EmojiCategoryButtons.Children.Count == 0)
+            {
+                var icons = new Dictionary<string, string> {
+                    { "Recent", "\U0001F552" }, { "Smileys", "\U0001F600" }, { "People", "\U0001F44B" }, { "Nature", "\U0001F43B" },
+                    { "Food", "\U0001F354" }, { "Travel", "\U0001F697" }, { "Activities", "\u26BD" }, { "Objects", "\U0001F4A1" },
+                    { "Symbols", "\u2764\uFE0F" }, { "Flags", "\U0001F3F3\uFE0F" } };
+                foreach (var name in new[] { "Recent" }.Concat(EmojiData().Select(c => c.Item1)))
+                {
+                    string n = name, icon;
+                    if (!icons.TryGetValue(n, out icon)) icon = n.Substring(0, 1);
+                    var b = new Button
+                    {
+                        Content = icon, FontSize = 20, Width = 44, Height = 40, Padding = new Thickness(0),
+                        Background = new SolidColorBrush(Windows.UI.Colors.Transparent), BorderThickness = new Thickness(0),
+                        FontFamily = new FontFamily("ms-appx:///Assets/Fonts/RetroTelEmoji.ttf#RetroTel Emoji, Segoe UI Emoji"),
+                    };
+                    ToolTipService.SetToolTip(b, n);
+                    Windows.UI.Xaml.Automation.AutomationProperties.SetName(b, n);
+                    b.Click += (s, e) => ShowEmojiCategory(n);
+                    EmojiCategoryButtons.Children.Add(b);
+                }
+            }
+            ShowEmojiCategory(RecentEmoji().Count > 0 ? "Recent" : "Smileys");
+        }
+
+        void ShowEmojiCategory(string name)
+        {
+            var list = name == "Recent" ? RecentEmoji() : EmojiData().Where(c => c.Item1 == name).Select(c => c.Item2).FirstOrDefault() ?? new List<string>();
+            EmojiGrid.ItemsSource = list;
+            PickerEmpty.Text = "Emoji you use show here.";
+            PickerEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var b in EmojiCategoryButtons.Children.OfType<Button>())
+                b.Opacity = (string)ToolTipService.GetToolTip(b) == name ? 1.0 : 0.5;
+        }
+
+        void Emoji_Click(object sender, ItemClickEventArgs e)
+        {
+            var emoji = e.ClickedItem as string;
+            if (string.IsNullOrEmpty(emoji)) return;
+            // type it where the cursor is
+            string text = ComposeBox.Text ?? "";
+            int at = Math.Min(Math.Max(0, ComposeBox.SelectionStart), text.Length);
+            int len = Math.Min(ComposeBox.SelectionLength, text.Length - at);
+            ComposeBox.Text = text.Substring(0, at) + emoji + text.Substring(at + len);
+            ComposeBox.SelectionStart = at + emoji.Length;
+            var recent = RecentEmoji();
+            recent.Remove(emoji);
+            recent.Insert(0, emoji);
+            Windows.Storage.ApplicationData.Current.LocalSettings.Values[RecentEmojiKey] = string.Join(" ", recent.Take(32));
+        }
+
+        void HideEmoji()
+        {
+            EmojiGrid.Visibility = Visibility.Collapsed;
+            EmojiCategories.Visibility = Visibility.Collapsed;
+            PickerGrid.Visibility = Visibility.Visible;
+        }
+
         async Task ShowDocsAsync(Func<Task<List<MessageItemViewModel>>> load, bool gifs, string empty)
         {
+            HideEmoji();
             int gen = ++_pickerGen;
             GifSearch.Visibility = gifs ? Visibility.Visible : Visibility.Collapsed;
             PickerGrid.ItemsSource = null;
@@ -156,6 +256,7 @@ namespace RetroTel
         {
             string query = (args.QueryText ?? "").Trim();
             if (query.Length == 0) { await ShowGifsAsync(); return; }
+            HideEmoji();
             int gen = ++_pickerGen;
             PickerGrid.ItemsSource = null;
             PickerEmpty.Visibility = Visibility.Collapsed;

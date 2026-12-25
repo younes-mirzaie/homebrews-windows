@@ -278,6 +278,22 @@ namespace MetroTelegram.ViewModels
         public bool IsVoice { get; set; }
         public int VoiceSeconds { get; set; }
         public Visibility VoiceVisibility => IsVoice ? Visibility.Visible : Visibility.Collapsed;
+        /// <summary>The first link in the message, for the shared links list.</summary>
+        public string LinkLabel
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(LinkUrl)) return LinkUrl;
+                string text = Text ?? "";
+                if (Entities != null)
+                    foreach (var e in Entities)
+                    {
+                        if (e.Kind == "textUrl" && !string.IsNullOrEmpty(e.Url)) return e.Url;
+                        if (e.Kind == "url" && e.Offset >= 0 && e.Offset + e.Length <= text.Length) return text.Substring(e.Offset, e.Length);
+                    }
+                return text;
+            }
+        }
         public string VoiceText => "Voice message, " + (VoiceSeconds / 60) + ":" + (VoiceSeconds % 60).ToString("00");
         private bool _isPlaying;
         public bool IsPlaying

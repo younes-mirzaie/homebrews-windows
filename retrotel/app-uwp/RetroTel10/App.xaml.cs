@@ -33,7 +33,9 @@ namespace RetroTel
             {
                 if (TgSession.Storage == null || !TgSession.Storage.IsAuthorized) return;
                 try { await TgSession.EnsureConnectedAsync(); }
-                catch (Exception ex) { CrashLog.Write("reconnect", ex); }
+                catch (Exception ex) { CrashLog.Note("reconnect", ex); }   // pages retry when they need Telegram
+                var main = (Window.Current.Content as Frame)?.Content as MainPage;
+                if (main != null) main.RefreshOnResume();
             };
         }
 

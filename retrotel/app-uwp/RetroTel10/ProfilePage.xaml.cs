@@ -151,6 +151,11 @@ namespace RetroTel
             panel.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        void Media_Click(object sender, RoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(SharedMediaPage), new ProfileArgs { Id = _args.Id, AccessHash = _args.AccessHash, PeerType = _args.PeerType, Title = NameText.Text });
+        }
+
         void Message_Click(object sender, RoutedEventArgs e)
         {
             Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = _args.Id, AccessHash = _args.AccessHash, PeerType = 1, Title = NameText.Text });
