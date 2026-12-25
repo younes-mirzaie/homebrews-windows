@@ -246,6 +246,9 @@ namespace RawPhotos.Core
         /// <summary>True when no new raw may start, because Windows is about to pause the app. Null: always free.</summary>
         public Func<bool> Closing { get; set; }
 
+        /// <summary>What linked computers call this phone.</summary>
+        public string Name { get; set; } = "";
+
         /// <summary>Told about proven copies. While it is off, computers aren't asked for proof.</summary>
         public Clearing Clearing { get; set; } = new Clearing(null);
 
@@ -290,8 +293,11 @@ namespace RawPhotos.Core
                 return a.Bytes(200, "text/html; charset=utf-8", _page);
             }
             if (r.Path == "/api/hello")
-                return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(
-                    "{\"app\":\"Raw Photos\",\"proof\":" + Quote(_pairing.Prove(r.Query("who"), r.Query("nonce"))) + "}"));
+            {
+                string proof = _pairing.Prove(r.Query("who"), r.Query("nonce"));   // only a linked computer learns the name
+                return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes("{\"app\":\"Raw Photos\",\"proof\":" + Quote(proof) +
+                    (proof.Length > 0 ? ",\"name\":" + Quote(Name) : "") + "}"));
+            }
             if (r.Path == "/favicon.ico") return a.Text(404, "");
             if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
             if (r.Path == "/api/list") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(ListJson()));
