@@ -1,4 +1,5 @@
-# Gathers the emoji pictures for RetroTel Emoji: Microsoft Fluent Emoji (Flat) first, Twemoji for the rest.
+# Gathers the emoji pictures for RetroTel Emoji: Twemoji for every flag, Microsoft Fluent Emoji (Flat)
+# for everything else, and Twemoji again for anything Fluent lacks.
 import json, os, glob, shutil, sys
 # usage: python3 collect.py <fluentui-emoji clone> <twemoji clone> <output svg folder>
 FL = sys.argv[1] + "/assets"; TW = sys.argv[2] + "/assets/svg"; OUT = sys.argv[3]
@@ -11,6 +12,13 @@ def add(seq, path):
     k = norm(seq)
     if k in have: return
     have[k] = (path, seq)
+FLAG_BASES = {"1f3c1", "1f6a9", "1f38c", "1f3f4", "1f3f3"}   # chequered, triangular, crossed, black, white
+def is_flag(seq):
+    return seq[0] in FLAG_BASES or any(0x1F1E6 <= int(c, 16) <= 0x1F1FF for c in seq)
+for p in glob.glob(TW + "/*.svg"):
+    seq = os.path.basename(p)[:-4].split("-")
+    if is_flag(seq): add(seq, p)
+flags = len(have)
 for meta in glob.glob(FL + "/*/metadata.json"):
     d = os.path.dirname(meta); m = json.load(open(meta))
     flat = glob.glob(d + "/Flat/*.svg")
@@ -25,11 +33,11 @@ for meta in glob.glob(FL + "/*/metadata.json"):
             # find the skin-tone sequence for this tone in metadata
             seqs = [s.split() for s in m.get("unicodeSkintones", []) if cp in s.split()]
             if seqs: add(seqs[0], f[0])
-fluent = len(have)
+fluent = len(have) - flags
 for p in glob.glob(TW + "/*.svg"):
     seq = os.path.basename(p)[:-4].split("-")
     add(seq, p)
-print("fluent", fluent, "twemoji fill", len(have) - fluent)
+print("twemoji flags", flags, "fluent", fluent, "twemoji fill", len(have) - fluent - flags)
 n = 0
 for k, (path, seq) in have.items():
     if len(k) == 1 and int(k[0], 16) < 0x80: continue   # never replace # * 0-9 text characters

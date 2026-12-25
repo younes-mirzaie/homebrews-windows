@@ -35,9 +35,6 @@ for e in sorted(data, key=lambda x: x['sort_order']):
     cps = tuple(int(x,16) for x in e['unified'].split('-'))
     ok = (len(cps)==1 and cps[0] in cmap) or cps in seqs or tuple(c for c in cps if c!=0xFE0F) in seqs
     if len(cps)==2 and cps[1]==0xFE0F and cps[0] in cmap: ok=True
-    # England, Scotland and Wales are a black flag plus tag characters; the phone's text engine
-    # doesn't join those, so they show as plain black flags. Leave them out of the picker.
-    if any(0xE0020 <= c <= 0xE007F for c in cps): ok = False
     if ok: out[e['category']].append(''.join(chr(c) for c in cps))
 tot=sum(len(v) for v in out.values())
 print(tot, {k:len(v) for k,v in out.items()}, file=sys.stderr)

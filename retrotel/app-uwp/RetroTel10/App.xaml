@@ -1,16 +1,18 @@
 ﻿<Application
     x:Class="RetroTel.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RetroTel">
     <!-- Windows 10 (MDL2, as on Windows 10 Mobile): Segoe UI 15 px body, 48 px bars, 12 px gutters,
          the user's light or dark theme and accent color. Only resources that exist on build 15063
          are used, so the app runs on the last Windows 10 Mobile builds. -->
     <Application.Resources>
         <ResourceDictionary>
             <!-- Text everywhere falls back to the bundled color emoji (Microsoft's open Fluent emoji, Flat
-                 style, flags from Twemoji), so new emoji show on phones whose system font is older. -->
+                 style; every flag from Twemoji), so new emoji show on phones whose system font is older. -->
             <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI, ms-appx:///Assets/Fonts/RetroTelEmoji.ttf#RetroTel Emoji</FontFamily>
             <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
+            <local:EmojiTextConverter x:Key="EmojiText" />
             <!-- The Windows type ramp again, with the font list above, so every text shows the emoji -->
             <Style x:Key="BaseTextBlockStyle" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
@@ -98,14 +100,14 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
                         <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE718;" FontSize="12" Margin="0,0,6,0"
                                   Visibility="{Binding PinnedVisibility}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
+                        <TextBlock Text="{Binding Title, Converter={StaticResource EmojiText}}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" />
                         <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="12" Margin="6,0,0,0"
                                   Visibility="{Binding MutedVisibility}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding FormattedDate}" Margin="8,0,0,0" VerticalAlignment="Center"
                                Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastMessage}" Margin="12,0,0,0"
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastMessage, Converter={StaticResource EmojiText}}" Margin="12,0,0,0"
                                Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                     <Border Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" MinWidth="20" Height="20" Padding="6,0"

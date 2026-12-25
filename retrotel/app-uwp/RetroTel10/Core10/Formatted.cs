@@ -59,7 +59,7 @@ namespace RetroTel
             tb.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             var spans = (m.Entities ?? new List<TextSpan>())
                 .Where(s => s.Length > 0 && s.Offset >= 0 && s.Offset < text.Length).ToList();
-            if (spans.Count == 0) { tb.Inlines.Add(new Run { Text = text }); return; }
+            if (spans.Count == 0) { tb.Inlines.Add(new Run { Text = EmojiDisplay.ForDisplay(text) }); return; }
 
             // cut the text at every span edge, then style each piece by the spans that cover it
             var cuts = new SortedSet<int> { 0, text.Length };
@@ -71,7 +71,7 @@ namespace RetroTel
                 int a = points[i], b = points[i + 1];
                 string piece = text.Substring(a, b - a);
                 var on = spans.Where(s => s.Offset <= a && s.Offset + s.Length >= b).ToList();
-                var run = new Run { Text = piece };
+                var run = new Run { Text = EmojiDisplay.ForDisplay(piece) };
                 foreach (var s in on)
                 {
                     switch (s.Kind)

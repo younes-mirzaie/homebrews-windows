@@ -404,7 +404,7 @@
                     </GridView.ItemContainerStyle>
                     <GridView.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding}" Width="44" Height="44" FontSize="26" TextAlignment="Center" Padding="0,4,0,0"
+                            <TextBlock Text="{Binding Converter={StaticResource EmojiText}}" Width="44" Height="44" FontSize="26" TextAlignment="Center" Padding="0,4,0,0"
                                        FontFamily="ms-appx:///Assets/Fonts/RetroTelEmoji.ttf#RetroTel Emoji, Segoe UI Emoji" />
                         </DataTemplate>
                     </GridView.ItemTemplate>
