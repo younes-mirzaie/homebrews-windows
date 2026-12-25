@@ -51,6 +51,7 @@ namespace RetroTel
             ListColumn.Width = wide ? new GridLength(ListWidth) : new GridLength(1, GridUnitType.Star);
             DetailColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             DetailPane.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            SetListBackdrop(wide);
             ChatsList.SelectionMode = wide ? ListViewSelectionMode.Single : ListViewSelectionMode.None;
             if (!wide && _detailPage != null)
             {
@@ -62,6 +63,25 @@ namespace RetroTel
             }
             ShowBackButton();
         }
+
+        /// <summary>
+        /// Wide windows: the list side gets Windows' own blurred acrylic (the desktop shows through,
+        /// as in Windows' own apps), bar included. It needs 1709 or later; the 950 and narrow windows
+        /// keep the solid page and bar colors. Windows itself drops to a solid color when
+        /// transparency is off or on battery saver.
+        /// </summary>
+        void SetListBackdrop(bool wide)
+        {
+            object acrylic = null;
+            if (wide && Windows.Foundation.Metadata.ApiInformation.IsTypePresent("Windows.UI.Xaml.Media.AcrylicBrush"))
+                Application.Current.Resources.TryGetValue("SystemControlAcrylicWindowBrush", out acrylic);
+            var brush = acrylic as Windows.UI.Xaml.Media.Brush;
+            ListPane.Background = brush;
+            if (_barBrush == null) _barBrush = Bar.Background;
+            Bar.Background = brush != null ? null : _barBrush;
+        }
+
+        Windows.UI.Xaml.Media.Brush _barBrush;   // the bar's own solid color, for narrow windows
 
         void ClearDetail()
         {

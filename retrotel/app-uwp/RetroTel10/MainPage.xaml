@@ -21,8 +21,9 @@
                        TextAlignment="Center" Text="Pick a chat to start messaging." />
             <Frame x:Name="DetailFrame" />
         </Grid>
-    <!-- the list side: tabs above, and the bar under the list only, so a wide window's chat has none -->
-    <Grid>
+    <!-- the list side: tabs above, and the bar under the list only, so a wide window's chat has none.
+         In a wide window on Windows 10 1709 and later it gets the system's acrylic (see MainPage.Wide.cs). -->
+    <Grid x:Name="ListPane">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
