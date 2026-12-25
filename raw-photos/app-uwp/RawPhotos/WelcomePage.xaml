@@ -1,0 +1,42 @@
+<Page
+    x:Class="RawPhotos.WelcomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="TitleText" Text="WELCOME TO RAWZY" Style="{StaticResource PageTitle}" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="12,0,12,24" MaxWidth="600" HorizontalAlignment="Left">
+                <StackPanel x:Name="Choices">
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="See the raw photos on this phone and copy them to your computer over Wi-Fi. You can change these later in Web access." />
+                    <ToggleSwitch x:Name="BackgroundSwitch" Header="Sync in the background" Margin="0,24,0,0" />
+                    <TextBlock Style="{StaticResource Note}" Text="Your computer copies new photos when the phone is awake or charging, even if this app is closed." />
+                    <ToggleSwitch x:Name="ClearSwitch" Header="Clear copied photos" Margin="0,24,0,0" />
+                    <TextBlock Style="{StaticResource Note}" Text="Deletes a raw from the phone 30 days after your computer got an exact copy." />
+                </StackPanel>
+                <StackPanel x:Name="Computer" Visibility="Collapsed">
+                    <TextBlock Text="1. Get Rawzy for Windows or Mac" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="On the computer, connect to the same Wi-Fi and open this address in a browser. The page links to the app." />
+                    <TextBlock x:Name="AddressText" Style="{StaticResource TitleTextBlockStyle}" Margin="0,8,0,0" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="2. Scan its code" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,24,0,0" />
+                    <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Open Rawzy there and scan the QR code it shows. Your photos then start copying." />
+                    <TextBlock x:Name="ProblemText" Style="{StaticResource BodyTextBlockStyle}" Margin="0,24,0,0" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+        <Grid Grid.Row="2" Margin="12,12,12,24" MaxWidth="600">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="NextButton" Content="Next" Style="{StaticResource AccentButton}" HorizontalAlignment="Stretch" Click="Next_Click" />
+            <Button Content="Skip" Grid.Column="2" HorizontalAlignment="Stretch" Click="Skip_Click" />
+        </Grid>
+    </Grid>
+</Page>

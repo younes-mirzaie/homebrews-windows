@@ -26,6 +26,7 @@ namespace RawPhotos
         const string Hint = "Point the camera at the code in Rawzy on your computer.";
         readonly DisplayRequest _screen = new DisplayRequest();
         bool _here;
+        bool _builtIn;   // the camera turns with the screen
         Task _camera = Task.CompletedTask;   // the one use of the camera at a time
 
         public ScanPage() { InitializeComponent(); }
@@ -75,7 +76,8 @@ namespace RawPhotos
                     PhotoCaptureSource = PhotoCaptureSource.VideoPreview
                 });
                 var size = await UseModestSizeAsync(camera.VideoDeviceController);
-                if (back.EnclosureLocation != null) camera.SetPreviewRotation(Turn(back.EnclosureLocation.RotationAngleInDegreesClockwise));
+                _builtIn = back.EnclosureLocation != null;
+                PlacePreview();
                 Preview.Source = camera;
                 await camera.StartPreviewAsync();
                 playing = true;
@@ -149,10 +151,21 @@ namespace RawPhotos
             catch (Exception) { }   // it may still be sharp enough
         }
 
-        static VideoRotation Turn(uint clockwise)
+        void Finder_SizeChanged(object sender, SizeChangedEventArgs e) { PlacePreview(); }
+
+        /// <summary>Turns the picture upright. A built-in camera sends it as seen with the screen in landscape,
+        /// so a screen in portrait needs a quarter turn. The frames searched for the code stay as they are.</summary>
+        void PlacePreview()
         {
-            return clockwise == 90 ? VideoRotation.Clockwise90Degrees : clockwise == 180 ? VideoRotation.Clockwise180Degrees
-                 : clockwise == 270 ? VideoRotation.Clockwise270Degrees : VideoRotation.None;
+            var screen = DisplayInformation.GetForCurrentView().CurrentOrientation;
+            int turn = !_builtIn ? 0 : screen == DisplayOrientations.Portrait ? 90 : screen == DisplayOrientations.LandscapeFlipped ? 180
+                     : screen == DisplayOrientations.PortraitFlipped ? 270 : 0;
+            double width = Finder.ActualWidth, height = Finder.ActualHeight;
+            Preview.Width = turn % 180 == 0 ? width : height;
+            Preview.Height = turn % 180 == 0 ? height : width;
+            Canvas.SetLeft(Preview, (width - Preview.Width) / 2);
+            Canvas.SetTop(Preview, (height - Preview.Height) / 2);
+            Upright.Angle = turn;
         }
     }
 }

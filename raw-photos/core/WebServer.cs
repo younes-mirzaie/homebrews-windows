@@ -3,7 +3,8 @@
 //
 // The web side: the page (web/index.html), pairing with the code the phone shows, the list,
 // thumbnails and the raws, for browsers and for the sync app (../sync). Plain http, meant for the
-// home network. Read only: nothing here can change or delete a photo on the phone.
+// home network. Nothing here changes or deletes a photo: a linked computer can only prove that it has
+// an exact copy, which Clearing acts on when the person turned that on.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -57,7 +58,6 @@ namespace RawPhotos.Core
         byte[] Thumbnail(string id);
     }
 
-    /// <summary>Browsers that entered the phone's code. The app stores State.</summary>
     /// <summary>A computer or browser that may read the photos.</summary>
     public sealed class LinkedDevice
     {
@@ -71,6 +71,7 @@ namespace RawPhotos.Core
         internal LinkedDevice Copy() { return (LinkedDevice)MemberwiseClone(); }
     }
 
+    /// <summary>Browsers and computers that are linked. The app stores State.</summary>
     public sealed class Pairing
     {
         const int MaxDevices = 20, MaxName = 40, TriesPerMinute = 5, TriesPerCode = 50;
@@ -245,6 +246,12 @@ namespace RawPhotos.Core
         /// <summary>True when no new raw may start, because Windows is about to pause the app. Null: always free.</summary>
         public Func<bool> Closing { get; set; }
 
+        /// <summary>What linked computers call this phone.</summary>
+        public string Name { get; set; } = "";
+
+        /// <summary>Told about proven copies. While it is off, computers aren't asked for proof.</summary>
+        public Clearing Clearing { get; set; } = new Clearing(null);
+
         /// <summary>Raised, on a worker thread, when a raw starts (+1) and ends (-1) downloading.</summary>
         public event Action<int> Downloading;
 
@@ -274,6 +281,11 @@ namespace RawPhotos.Core
                 a.Extra = "Set-Cookie: raws=" + token + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict\r\n";
                 return a.Text(200, "ok");
             }
+            if (r.Method == "POST" && r.Path.StartsWith("/api/copied/"))
+            {
+                if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
+                return Copied(r, a);
+            }
             if (r.Method != "GET" && r.Method != "HEAD") return a.Text(405, "Not allowed");
             if (r.Path == "/")
             {
@@ -281,8 +293,11 @@ namespace RawPhotos.Core
                 return a.Bytes(200, "text/html; charset=utf-8", _page);
             }
             if (r.Path == "/api/hello")
-                return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(
-                    "{\"app\":\"Raw Photos\",\"proof\":" + Quote(_pairing.Prove(r.Query("who"), r.Query("nonce"))) + "}"));
+            {
+                string proof = _pairing.Prove(r.Query("who"), r.Query("nonce"));   // only a linked computer learns the name
+                return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes("{\"app\":\"Raw Photos\",\"proof\":" + Quote(proof) +
+                    (proof.Length > 0 ? ",\"name\":" + Quote(Name) : "") + "}"));
+            }
             if (r.Path == "/favicon.ico") return a.Text(404, "");
             if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
             if (r.Path == "/api/list") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(ListJson()));
@@ -299,6 +314,25 @@ namespace RawPhotos.Core
                 return Raw(r, a);
             }
             return a.Text(404, "Not found");
+        }
+
+        /// <summary>The computer sends its copy's SHA-256; only the same as the original's counts.</summary>
+        bool Copied(Request r, Reply a)
+        {
+            if (Closing?.Invoke() == true) { a.Text(503, "The phone is pausing. Try again in a moment."); return false; }
+            string id = r.Path.Substring(12), hash;
+            var file = _library.Find(id) == null ? null : _library.Open(id);
+            if (file == null) return a.Text(404, "This photo isn't on the phone any more.");
+            Downloading?.Invoke(1);
+            try
+            {
+                using (file)
+                using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            }
+            finally { Downloading?.Invoke(-1); }
+            if (r.Body.Trim() != hash) return a.Text(409, "The copy differs from the photo on the phone.");
+            Clearing.Copied(id);
+            return a.Text(200, "ok");
         }
 
         bool Raw(Request r, Reply a)
@@ -328,7 +362,9 @@ namespace RawPhotos.Core
                 if (j.Length > 1) j.Append(',');
                 j.Append("{\"id\":").Append(Quote(p.Id)).Append(",\"name\":").Append(Quote(p.Name))
                  .Append(",\"size\":").Append(p.Size.ToString(CultureInfo.InvariantCulture))
-                 .Append(",\"date\":").Append(p.Date.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)).Append('}');
+                 .Append(",\"date\":").Append(p.Date.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+                if (Clearing.Days > 0) j.Append(",\"copied\":").Append(Clearing.Has(p.Id) ? "true" : "false");
+                j.Append('}');
             }
             return j.Append(']').ToString();
         }

@@ -14,7 +14,12 @@ folder it is in, or one you choose.
 You can also install it: put it in Applications on a Mac, or anywhere on Windows, and choose the
 photo folder in the app. The folder is the same for every copy of the app on that computer.
 
-Settings (the gear) has the photo folder, the linked phone, automatic updates and background sync. Unlink there makes
+You can link several phones, with Link another phone in Settings. The first one's photos go into the photo folder, and
+each other phone gets a folder in it with its name. You can choose another folder for each phone in Settings; photos
+that were already copied stay where they are. Two phones can't share a folder, because they can give different photos
+the same name. A phone that is away doesn't hold up the others.
+
+Settings (the gear) has the linked phones and their folders, automatic updates and background sync. Unlink there makes
 the computer forget the phone. To remove the computer from the phone's list too, open Web access on
 the phone and tap Unlink next to its name.
 
@@ -22,6 +27,10 @@ With Sync in the background on, here and in Rawzy on the phone (0.5 or later), n
 without opening either app, whenever the phone is awake or charging on the same Wi-Fi. The app then
 starts when you sign in and stays in the notification area or the menu bar; closing its window doesn't
 quit it.
+
+If Rawzy on the phone (0.6 or later) is set to clear copied photos, the app proves each copy to the phone, also the
+ones it made earlier. The phone deletes its own photo after the time you chose there. Copies you edited or
+deleted here don't count, so those photos stay on the phone.
 
 It adds the photos whose names aren't in the folder yet. It never replaces or deletes a file, so
 edits saved into a DNG are safe. A photo you delete from the folder is copied again next time, unless
