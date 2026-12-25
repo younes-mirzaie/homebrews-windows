@@ -79,6 +79,17 @@ namespace RetroTel
                 frame = new Frame();
                 Window.Current.Content = frame;
                 ApplyTheme();
+#if WINDOWS_PHONE_APP
+                // the phone's Back key: a page's own back first (close a panel), then the page before
+                Windows.Phone.UI.Input.HardwareButtons.BackPressed += (s, a) =>
+                {
+                    var page = frame.Content as IBackHandler;
+                    if (page != null && page.HandleBack()) { a.Handled = true; return; }
+                    if (!frame.CanGoBack) return;   // leave the app
+                    a.Handled = true;
+                    frame.GoBack();
+                };
+#else
                 SystemNavigationManager.GetForCurrentView().BackRequested += (s, a) =>
                 {
                     var page = frame.Content as IBackHandler;
@@ -90,6 +101,7 @@ namespace RetroTel
                 frame.Navigated += (s, a) =>
                     SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
                         frame.CanGoBack ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+#endif
             }
             if (frame.Content == null)
             {
@@ -108,10 +120,20 @@ namespace RetroTel
                 frame.Navigate(signedIn ? typeof(MainPage) : typeof(SignInPage));
                 if (signedIn) BackgroundCheck.Schedule();
             }
+#if !WINDOWS_PHONE_APP
             if (e.PrelaunchActivated) return;
+#endif
             Window.Current.Activate();
         }
 
+#if WINDOWS_PHONE_APP
+        /// <summary>Windows Phone 8.1 file pickers close the app's view and come back here.</summary>
+        protected override void OnActivated(IActivatedEventArgs args)
+        {
+            base.OnActivated(args);
+            Pickers.Continue(args);
+        }
+#else
         /// <summary>Windows runs the 15-minute message check here, in the app's own process.</summary>
         protected override async void OnBackgroundActivated(BackgroundActivatedEventArgs args)
         {
@@ -120,6 +142,7 @@ namespace RetroTel
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("background check stopped: " + ex.Message); }
             finally { deferral.Complete(); }
         }
+#endif
 
         /// <summary>After signing in or out: open that page and forget the pages before it.</summary>
         public static void StartOver(Type page)
@@ -129,7 +152,9 @@ namespace RetroTel
             frame.Navigate(page);
             frame.BackStack.Clear();
             if (page == typeof(MainPage)) BackgroundCheck.Schedule(); else BackgroundCheck.Cancel();
+#if !WINDOWS_PHONE_APP
             SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility = AppViewBackButtonVisibility.Collapsed;
+#endif
         }
     
         // ---------------- theme: the Windows setting, or always light or dark ----------------
@@ -149,7 +174,11 @@ namespace RetroTel
             string choice = ThemeChoice;
             root.RequestedTheme = choice == "light" ? ElementTheme.Light : choice == "dark" ? ElementTheme.Dark : ElementTheme.Default;
             // the phone's status bar keeps the system theme, so give its text the app's colors
+#if WINDOWS_PHONE_APP
+            if (true)
+#else
             if (Windows.Foundation.Metadata.ApiInformation.IsTypePresent("Windows.UI.ViewManagement.StatusBar"))
+#endif
             {
                 var bar = Windows.UI.ViewManagement.StatusBar.GetForCurrentView();
                 if (choice == "") bar.ForegroundColor = null;

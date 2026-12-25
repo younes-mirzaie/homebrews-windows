@@ -88,7 +88,7 @@ namespace RetroTel
             if (_bytes == null) return;
             var picker = new FileSavePicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary, SuggestedFileName = "RetroTel " + DateTime.Now.ToString("yyyy-MM-dd HHmmss") };
             picker.FileTypeChoices.Add("JPEG picture", new[] { ".jpg" });
-            StorageFile file = await picker.PickSaveFileAsync();
+            StorageFile file = await Pickers.SaveFileAsync(picker);
             if (file == null) return;
             try { await FileIO.WriteBufferAsync(file, _bytes.AsBuffer()); }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't save the photo.", ex); }

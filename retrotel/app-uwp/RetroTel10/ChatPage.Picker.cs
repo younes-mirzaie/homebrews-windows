@@ -252,9 +252,24 @@ namespace RetroTel
             await ShowDocsAsync(() => StickerSvc.GetSavedGifsAsync(), true, "No saved GIFs. Search for one above.");
         }
 
-        async void GifSearch_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        #if WINDOWS_PHONE_APP
+        // Windows Phone 8.1 search boxes are text boxes: Enter submits.
+        void GifSearch_QuerySubmitted(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
         {
-            string query = (args.QueryText ?? "").Trim();
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            var u = GifSearch_QuerySubmittedAsync(((TextBox)sender).Text);
+        }
+#else
+        void GifSearch_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        {
+            var u = GifSearch_QuerySubmittedAsync(args.QueryText);
+        }
+#endif
+
+        async System.Threading.Tasks.Task GifSearch_QuerySubmittedAsync(string text)
+        {
+            string query = (text ?? "").Trim();
             if (query.Length == 0) { await ShowGifsAsync(); return; }
             HideEmoji();
             int gen = ++_pickerGen;

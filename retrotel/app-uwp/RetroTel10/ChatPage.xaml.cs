@@ -660,7 +660,7 @@ namespace RetroTel
         {
             var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
             picker.FileTypeFilter.Add("*");
-            StorageFile file = await picker.PickSingleFileAsync();
+            StorageFile file = await Pickers.PickFileAsync(picker);
             if (file == null) return;
             var props = await file.GetBasicPropertiesAsync();
             if (props.Size > 100UL * 1024 * 1024)
@@ -843,7 +843,7 @@ namespace RetroTel
             picker.FileTypeFilter.Add(".jpg");
             picker.FileTypeFilter.Add(".jpeg");
             picker.FileTypeFilter.Add(".png");
-            var files = await picker.PickMultipleFilesAsync();
+            var files = await Pickers.PickFilesAsync(picker);
             if (files == null || files.Count == 0) return;
             if (files.Count > 1 && ttl == 0) { await SendAlbumAsync(files.Take(10).ToList()); return; }
             StorageFile file = files[0];
@@ -998,7 +998,7 @@ namespace RetroTel
                         PrimaryButtonText = "OK"
                     }.ShowAsync();
                 });
-                menu.ShowAt(element, e.GetPosition(element));
+                Ui.ShowMenu(menu, element, e);
                 return;
             }
             if (msg.Id > 0 && !msg.IsService) Add(menu, "React", () => ShowReactionPicker(element, msg));
@@ -1012,16 +1012,14 @@ namespace RetroTel
             AddTextTools(menu, msg);
             if (!string.IsNullOrEmpty(msg.Text)) Add(menu, "Copy", () =>
             {
-                var data = new DataPackage();
-                data.SetText(msg.Text);
-                Clipboard.SetContent(data);
+                Ui.Copy(msg.Text);
             });
             if (msg.Id > 0)
             {
                 Add(menu, "Delete for me", () => { var u = DeleteAsync(msg, false); });
                 if (msg.IsOutgoing || _chat.PeerType == 1) Add(menu, "Delete for everyone", () => { var u = DeleteAsync(msg, true); });
             }
-            if (menu.Items.Count > 0) menu.ShowAt(element, e.GetPosition(element));
+            if (menu.Items.Count > 0) Ui.ShowMenu(menu, element, e);
         }
 
         static void Add(MenuFlyout menu, string text, Action click)
@@ -1154,9 +1152,24 @@ namespace RetroTel
             menu.ShowAt(MoreButton);
         }
 
-        async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        #if WINDOWS_PHONE_APP
+        // Windows Phone 8.1 search boxes are text boxes: Enter submits.
+        void SearchBox_QuerySubmitted(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
         {
-            string q = (args.QueryText ?? "").Trim();
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            var u = SearchBox_QuerySubmittedAsync(((TextBox)sender).Text);
+        }
+#else
+        void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        {
+            var u = SearchBox_QuerySubmittedAsync(args.QueryText);
+        }
+#endif
+
+        async System.Threading.Tasks.Task SearchBox_QuerySubmittedAsync(string text)
+        {
+            string q = (text ?? "").Trim();
             if (q.Length == 0) return;
             try
             {
@@ -1228,10 +1241,12 @@ namespace RetroTel
             {
                 string link = await Profiles.GetInviteLinkAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType);
                 if (string.IsNullOrEmpty(link)) return;
-                var data = new DataPackage();
-                data.SetText(link);
-                Clipboard.SetContent(data);
-                await Ui.AlertAsync(link + "\n\nCopied. Anyone with this link can join.", "Invite link");
+                if (Ui.HasClipboard)
+                {
+                    Ui.Copy(link);
+                    await Ui.AlertAsync(link + "\n\nCopied. Anyone with this link can join.", "Invite link");
+                }
+                else Ui.Copy(link);
             });
         }
 

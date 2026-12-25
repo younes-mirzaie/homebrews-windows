@@ -229,8 +229,10 @@ namespace RetroTel
                         string text = null;
                         try
                         {
+#if !WINDOWS_PHONE_APP
                             var content = Clipboard.GetContent();
                             if (content.Contains(StandardDataFormats.Text)) text = await content.GetTextAsync();
+#endif
                         }
                         catch { }
                         Send("clipboard_text_received", "{\"req_id\":" + JsonValue.CreateStringValue(Str(o, "req_id")).Stringify() +

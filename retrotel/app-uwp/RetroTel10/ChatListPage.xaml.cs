@@ -1,4 +1,4 @@
-// Archived chats (Telegram's folder 1), or search: people and chats by name, then messages
+﻿// Archived chats (Telegram's folder 1), or search: people and chats by name, then messages
 // that contain the text, from TL/DialogsService.cs.
 using System;
 using System.Collections.Generic;
@@ -46,9 +46,24 @@ namespace RetroTel
             await LoadAsync(async d => await d.GetDialogsAsync(100, 1), "No archived chats.");
         }
 
-        async void Search_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        #if WINDOWS_PHONE_APP
+        // Windows Phone 8.1 search boxes are text boxes: Enter submits.
+        void Search_QuerySubmitted(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
         {
-            string q = (args.QueryText ?? "").Trim();
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            var u = Search_QuerySubmittedAsync(((TextBox)sender).Text);
+        }
+#else
+        void Search_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+        {
+            var u = Search_QuerySubmittedAsync(args.QueryText);
+        }
+#endif
+
+        async System.Threading.Tasks.Task Search_QuerySubmittedAsync(string text)
+        {
+            string q = (text ?? "").Trim();
             if (q.Length == 0) return;
             await LoadAsync(async d => await d.SearchAsync(q, 30), "Nothing found for \"" + q + "\".");
         }

@@ -1,4 +1,4 @@
-// The check for new messages while RetroTel is closed, on Windows 10. Telegram's push service
+﻿// The check for new messages while RetroTel is closed, on Windows 10. Telegram's push service
 // (WNS) is only for Store apps, so Windows runs this every 15 minutes in the app's own process
 // (OnBackgroundActivated): connect, read the chat list, and show one notification per chat that
 // has new unread messages since the last check. Muted chats stay quiet.
@@ -21,12 +21,21 @@ namespace RetroTel
 
         public static async void Schedule()
         {
+#if WINDOWS_PHONE_APP
+            // Windows Phone 8.1 runs background tasks only from a separate component: not yet
+            await Task.Yield();
+            return;
+#endif
             try
             {
                 if (BackgroundTaskRegistration.AllTasks.Values.Any(t => t.Name == TaskName)) return;
                 var access = await BackgroundExecutionManager.RequestAccessAsync();
+#if WINDOWS_PHONE_APP
+                if (access == BackgroundAccessStatus.Denied || access == BackgroundAccessStatus.Unspecified)
+#else
                 if (access == BackgroundAccessStatus.Denied || access == BackgroundAccessStatus.DeniedByUser ||
                     access == BackgroundAccessStatus.DeniedBySystemPolicy)
+#endif
                     return;   // the user turned background apps off for RetroTel
                 var b = new BackgroundTaskBuilder { Name = TaskName };   // no entry point: runs in this process
                 b.SetTrigger(new TimeTrigger(15, false));

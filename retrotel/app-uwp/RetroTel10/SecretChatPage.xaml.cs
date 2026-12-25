@@ -1,4 +1,4 @@
-// A secret chat (see Core/TL/SecretChats.cs): text messages, a self-destruct timer, the
+﻿// A secret chat (see Core/TL/SecretChats.cs): text messages, a self-destruct timer, the
 // encryption key to compare, and ending the chat.
 using System;
 using System.Collections.ObjectModel;
@@ -125,9 +125,7 @@ namespace RetroTel
             var copy = new MenuFlyoutItem { Text = "Copy" };
             copy.Click += (s, a) =>
             {
-                var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                data.SetText(m.Text ?? "");
-                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+                Ui.Copy(m.Text ?? "");
             };
             menu.Items.Add(copy);
             var delete = new MenuFlyoutItem { Text = "Delete for both of us" };
@@ -137,7 +135,7 @@ namespace RetroTel
                 catch (Exception ex) { await Ui.ErrorAsync("Couldn't delete the message.", ex); }
             };
             menu.Items.Add(delete);
-            menu.ShowAt(element, e.GetPosition(element));
+            Ui.ShowMenu(menu, element, e);
         }
 
         void More_Click(object sender, RoutedEventArgs e)

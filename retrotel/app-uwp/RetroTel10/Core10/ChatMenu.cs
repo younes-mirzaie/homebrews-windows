@@ -1,4 +1,4 @@
-// Press and hold (or right-click) a chat in a list: pin, mute and archive, the same on every list.
+﻿// Press and hold (or right-click) a chat in a list: pin, mute and archive, the same on every list.
 using System;
 using System.Threading.Tasks;
 using MetroTelegram;
@@ -34,7 +34,7 @@ namespace RetroTel
                     await d.SetArchivedAsync(chat, !chat.IsArchived);
                     if (moved != null) moved(chat);
                 }));
-            menu.ShowAt(owner, e.GetPosition(owner));
+            Ui.ShowMenu(menu, owner, e);
         }
 
         static void Add(MenuFlyout menu, string text, Action click)

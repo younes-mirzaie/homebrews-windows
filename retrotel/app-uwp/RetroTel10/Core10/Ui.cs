@@ -1,4 +1,4 @@
-// Small Windows 10 UI helpers: content dialogs (one at a time, as Windows allows), plain-words
+﻿// Small Windows 10 UI helpers: content dialogs (one at a time, as Windows allows), plain-words
 // errors from the shared core, and images from downloaded bytes.
 using System;
 using System.Threading;
@@ -87,6 +87,37 @@ namespace RetroTel
             var words = name.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             string s = words.Length >= 2 ? words[0].Substring(0, 1) + words[1].Substring(0, 1) : words[0].Substring(0, 1);
             return s.ToUpperInvariant();
+        }
+
+        /// <summary>Copies text. Windows Phone 8.1 apps have no clipboard, so there the text opens in a
+        /// box to select and copy with the phone's own copy button.</summary>
+        public static void Copy(string text)
+        {
+#if WINDOWS_PHONE_APP
+            var box = new TextBox { Text = text ?? "", TextWrapping = TextWrapping.Wrap, IsReadOnly = true };
+            var unused = new ContentDialog { Title = "Copy", Content = box, PrimaryButtonText = "Done" }.ShowAsync();
+            box.Loaded += (s, e) => { box.Focus(FocusState.Programmatic); box.SelectAll(); };
+#else
+            var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            data.SetText(text ?? "");
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+#endif
+        }
+
+#if WINDOWS_PHONE_APP
+        public const bool HasClipboard = false;
+#else
+        public const bool HasClipboard = true;
+#endif
+
+        /// <summary>A menu where the finger (or mouse) pressed. Windows Phone 8.1 places menus by element only.</summary>
+        public static void ShowMenu(MenuFlyout menu, FrameworkElement owner, Windows.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+        {
+#if WINDOWS_PHONE_APP
+            menu.ShowAt(e.OriginalSource as FrameworkElement ?? owner);
+#else
+            menu.ShowAt(owner, e.GetPosition(owner));
+#endif
         }
 
         /// <summary>The keyboard for a text box.</summary>

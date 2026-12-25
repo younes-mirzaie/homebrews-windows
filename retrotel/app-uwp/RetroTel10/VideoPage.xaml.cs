@@ -102,7 +102,7 @@ namespace RetroTel
                 : "RetroTel " + DateTime.Now.ToString("yyyy-MM-dd HHmmss");
             var picker = new FileSavePicker { SuggestedStartLocation = PickerLocationId.VideosLibrary, SuggestedFileName = suggested };
             picker.FileTypeChoices.Add("MP4 video", new[] { ".mp4" });
-            StorageFile target = await picker.PickSaveFileAsync();
+            StorageFile target = await Pickers.SaveFileAsync(picker);
             if (target == null) return;
             try { await _file.CopyAndReplaceAsync(target); }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't save the video.", ex); }

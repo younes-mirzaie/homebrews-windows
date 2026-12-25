@@ -258,9 +258,7 @@ namespace RetroTel
                     }
                     else
                     {
-                        var data = new DataPackage();
-                        data.SetText("@" + bot + " " + (b.Query ?? ""));
-                        Clipboard.SetContent(data);
+                        Ui.Copy("@" + bot + " " + (b.Query ?? ""));
                         await Ui.AlertAsync("Open the chat you want to share in and paste. The text \"@" + bot + " " + (b.Query ?? "") +
                             "\" is copied.", b.Text);
                     }
@@ -269,10 +267,8 @@ namespace RetroTel
                     Frame.Navigate(typeof(ProfilePage), new ProfileArgs { Id = b.UserId, PeerType = 1, Title = b.Text, CanMessage = true });
                     break;
                 case "copy":
-                    var copy = new DataPackage();
-                    copy.SetText(b.Query ?? "");
-                    Clipboard.SetContent(copy);
-                    ShowNote("Copied");
+                    Ui.Copy(b.Query ?? "");
+                    if (Ui.HasClipboard) ShowNote("Copied");
                     break;
                 case "buy":
                     await Ui.AlertAsync("RetroTel can't make payments. Open this message in Telegram's official app to pay.", b.Text);

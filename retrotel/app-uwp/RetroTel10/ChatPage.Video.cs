@@ -62,7 +62,7 @@ namespace RetroTel
         {
             var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.VideosLibrary };
             foreach (var t in new[] { ".mp4", ".mov", ".m4v", ".3gp", ".wmv", ".avi" }) picker.FileTypeFilter.Add(t);
-            var file = await picker.PickSingleFileAsync();
+            var file = await Pickers.PickFileAsync(picker);
             if (file != null) await SendVideoFileAsync(file, false);
         }
 
