@@ -46,12 +46,6 @@ namespace RawPhotos
             ClearChoice.SelectedIndex = Array.IndexOf(Waits, App.Photos.Clearing.Days);
             _filling = false;
             Details.Visibility = App.Web.On ? Visibility.Visible : Visibility.Collapsed;
-            BackgroundText.Text = App.Web.Background
-                ? "Linked computers copy new photos when the phone is awake or charging, even if this app is closed."
-                : "Keep this app open while copying.";
-            ClearText.Text = App.Photos.Clearing.Days == 0
-                ? "Raw photos stay on the phone until you delete them."
-                : "A raw is deleted here once a linked computer has had an exact copy for that long. Photos downloaded in a browser stay. Needs Rawzy 0.7 or later on the computer.";
             string ip = WebHost.Address;
             AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi" : ip + ":" + WebHost.Port);
             CodeText.Text = App.Web.Pairing.Code;
@@ -112,7 +106,8 @@ namespace RawPhotos
             if (_filling) return;
             bool allowed = await App.Web.SetBackgroundAsync(BackgroundSwitch.IsOn);
             Fill();
-            if (!allowed) BackgroundText.Text = "The phone doesn't allow it. " + HowToAllow;
+            BackgroundProblem.Text = "The phone doesn't allow it. " + HowToAllow;
+            BackgroundProblem.Visibility = allowed ? Visibility.Collapsed : Visibility.Visible;
         }
 
         async void Clear_Changed(object sender, SelectionChangedEventArgs e)
