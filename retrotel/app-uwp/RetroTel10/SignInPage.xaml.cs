@@ -1,4 +1,4 @@
-// Sign-in: phone number, then the code, then the two-step verification password if the account
+﻿// Sign-in: phone number, then the code, then the two-step verification password if the account
 // has one. The same calls as the 8.1 app's AuthPage (TL/AuthService.cs, shared). Or a QR code
 // that Telegram on another device scans (Settings > Devices > Link Desktop Device).
 using System;
@@ -16,6 +16,9 @@ using Windows.UI.Xaml.Navigation;
 namespace RetroTel
 {
     public sealed partial class SignInPage : Page
+#if WINDOWS_PHONE_APP
+        , IBackHandler
+#endif
     {
         enum Step { Phone, Code, Password, Qr }
         Step _step = Step.Phone;
@@ -41,17 +44,30 @@ namespace RetroTel
         {
             base.OnNavigatedTo(e);
             CancelAdd.Visibility = ReturnSlot >= 0 ? Visibility.Visible : Visibility.Collapsed;
+#if !WINDOWS_PHONE_APP
             SystemNavigationManager.GetForCurrentView().BackRequested += OnBack;
+#endif
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             StopQr();
+#if !WINDOWS_PHONE_APP
             SystemNavigationManager.GetForCurrentView().BackRequested -= OnBack;
+#endif
             base.OnNavigatedFrom(e);
         }
 
         // Back from the code or password step returns to the phone number
+#if WINDOWS_PHONE_APP
+        public bool HandleBack()
+        {
+            if (_busy) return true;
+            if (_step == Step.Phone) { if (ReturnSlot >= 0) { CancelAdd_Click(null, null); return true; } return false; }
+            ShowStep(Step.Phone);
+            return true;
+        }
+#else
         void OnBack(object sender, BackRequestedEventArgs e)
         {
             if (e.Handled || _busy) return;
@@ -59,6 +75,7 @@ namespace RetroTel
             e.Handled = true;
             ShowStep(Step.Phone);
         }
+#endif
 
         void CancelAdd_Click(object sender, RoutedEventArgs e)
         {

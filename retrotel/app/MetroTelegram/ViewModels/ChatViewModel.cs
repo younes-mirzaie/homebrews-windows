@@ -301,7 +301,7 @@ namespace MetroTelegram.ViewModels
             get { return _isPlaying; }
             set { _isPlaying = value; OnPropertyChanged(); OnPropertyChanged(nameof(PlayGlyph)); }
         }
-        public string PlayGlyph => IsPlaying ? "\uE71A" : "\uE768";   // Stop / Play
+        public string PlayGlyph => Glyphs.Map(IsPlaying ? "\uE71A" : "\uE768");   // Stop / Play
         public string DocumentSizeText => MetroTelegram.TL.TgApi.SizeText(DocumentSize);
 
         // Link preview
@@ -529,6 +529,12 @@ namespace MetroTelegram.ViewModels
         }
     }
 
+    /// <summary>Icon font code points. Fronts with another icon font (Windows Phone 8.1) set Map.</summary>
+    public static class Glyphs
+    {
+        public static Func<string, string> Map = g => g;
+    }
+
     /// <summary>One bot button. Kind says what a tap does.</summary>
     public class BotButton
     {
@@ -550,12 +556,12 @@ namespace MetroTelegram.ViewModels
             {
                 switch (Kind)
                 {
-                    case "url": case "login": return "\uE8A7";
-                    case "webview": return "\uE774";
-                    case "switch": return "\uE97A";
-                    case "copy": return "\uE8C8";
-                    case "phone": return "\uE717";
-                    case "location": return "\uE707";
+                    case "url": case "login": return Glyphs.Map("\uE8A7");
+                    case "webview": return Glyphs.Map("\uE774");
+                    case "switch": return Glyphs.Map("\uE97A");
+                    case "copy": return Glyphs.Map("\uE8C8");
+                    case "phone": return Glyphs.Map("\uE717");
+                    case "location": return Glyphs.Map("\uE707");
                     default: return "";
                 }
             }

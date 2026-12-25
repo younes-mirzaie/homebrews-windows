@@ -175,7 +175,7 @@ namespace RetroTel
                 var grid = new Grid();
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition());
-                grid.Children.Add(new FontIcon { FontFamily = (Windows.UI.Xaml.Media.FontFamily)Application.Current.Resources["IconFont"], Glyph = "\uE748", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center });
+                grid.Children.Add(new FontIcon { FontFamily = (Windows.UI.Xaml.Media.FontFamily)Application.Current.Resources["IconFont"], Glyph = Ui.Glyph("\uE748"), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center });
                 Grid.SetColumn(text, 1);
                 grid.Children.Add(text);
                 var row = new Button { Style = (Style)Resources["SettingRow"], Tag = a.Slot, Content = grid };

@@ -1,4 +1,4 @@
-// Channels you can only read (mute, gift and search in place of the text box), and the pinned
+﻿// Channels you can only read (mute, gift and search in place of the text box), and the pinned
 // message bar at the top of a chat.
 using System;
 using System.Collections.Generic;
@@ -44,7 +44,7 @@ namespace RetroTel
 
         void ShowMute()
         {
-            ChannelMuteIcon.Glyph = _muted ? "\uE767" : "\uE74F";
+            ChannelMuteIcon.Glyph = Ui.Glyph(_muted ? "\uE767" : "\uE74F");
             ChannelMuteText.Text = _muted ? "Unmute" : "Mute";
         }
 

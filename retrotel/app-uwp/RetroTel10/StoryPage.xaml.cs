@@ -1,4 +1,4 @@
-// Watches one person's or channel's stories in order and tells Telegram which were seen.
+﻿// Watches one person's or channel's stories in order and tells Telegram which were seen.
 using System;
 using System.Collections.Generic;
 using MetroTelegram;
@@ -100,9 +100,15 @@ namespace RetroTel
                         await FileIO.WriteBytesAsync(file, bytes);
                     }
                     if (_index != index) return;
+#if WINDOWS_PHONE_APP
+                    Player.AutoPlay = true;
+                    Player.Tag = index;
+                    Player.SetSource(await file.OpenReadAsync(), file.ContentType);
+#else
                     var player = new MediaPlayer { Source = MediaSource.CreateFromStorageFile(file), AutoPlay = true };
                     player.MediaEnded += async (p, a) => await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () => { var u = ShowAsync(index + 1); });
                     Player.SetMediaPlayer(player);
+#endif
                     Player.Visibility = Visibility.Visible;
                 }
                 else InfoText.Text += ". This kind of story can't be shown here yet.";
@@ -113,10 +119,24 @@ namespace RetroTel
 
         void StopVideo()
         {
+#if WINDOWS_PHONE_APP
+            Player.Stop();
+            Player.Source = null;
+            Player.Visibility = Visibility.Collapsed;
+#else
             var player = Player.MediaPlayer;
             Player.SetMediaPlayer(null);
             Player.Visibility = Visibility.Collapsed;
             if (player != null) { player.Pause(); player.Dispose(); }
+#endif
+        }
+
+#if WINDOWS_PHONE_APP
+        // the 8.1 page's MediaElement raises this; go on to the next story
+        void Player_MediaEnded(object sender, RoutedEventArgs e)
+        {
+            if (Player.Tag is int) { var u = ShowAsync((int)Player.Tag + 1); }
+#endif
         }
     }
 }

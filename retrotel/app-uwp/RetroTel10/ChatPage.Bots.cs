@@ -120,7 +120,7 @@ namespace RetroTel
             if (_bot.MenuUrl != null)
             {
                 // the bot's menu button opens its Mini App
-                var app = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = "menu" };
+                var app = Ui.PaddedPanel(new Thickness(0, 6, 0, 6)); app.Tag = "menu";
                 app.Children.Add(new TextBlock
                 {
                     Text = string.IsNullOrEmpty(_bot.MenuText) ? "Open app" : _bot.MenuText,
@@ -132,7 +132,7 @@ namespace RetroTel
             }
             foreach (var c in _bot.Commands)
             {
-                var row = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = c };
+                var row = Ui.PaddedPanel(new Thickness(0, 6, 0, 6)); row.Tag = c;
                 row.Children.Add(new TextBlock { Text = "/" + c.Command, Style = (Style)Application.Current.Resources["BaseTextBlockStyle"] });
                 if (!string.IsNullOrEmpty(c.Description))
                     row.Children.Add(new TextBlock
@@ -145,7 +145,7 @@ namespace RetroTel
             if (QuickAllowed)
                 foreach (var q in _quick)
                 {
-                    var row = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = q };
+                    var row = Ui.PaddedPanel(new Thickness(0, 6, 0, 6)); row.Tag = q;
                     row.Children.Add(new TextBlock { Text = "/" + q.Shortcut, Style = (Style)Application.Current.Resources["BaseTextBlockStyle"] });
                     row.Children.Add(new TextBlock
                     {

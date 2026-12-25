@@ -20,6 +20,9 @@ namespace RetroTel
         public App()
         {
             InitializeComponent();
+#if WINDOWS_PHONE_APP
+            MetroTelegram.ViewModels.Glyphs.Map = Ui.Glyph;
+#endif
             UnhandledException += (s, e) =>
             {
                 // keep the app alive on a stray async failure, and say what happened

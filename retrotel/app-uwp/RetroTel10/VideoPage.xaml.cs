@@ -1,4 +1,4 @@
-// A video or GIF from a chat. The file downloads to the app's cache, then plays with the system player.
+﻿// A video or GIF from a chat. The file downloads to the app's cache, then plays with the system player.
 using System;
 using System.IO;
 using MetroTelegram;
@@ -62,6 +62,14 @@ namespace RetroTel
                     _file = await cache.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
                     await FileIO.WriteBytesAsync(_file, bytes);
                 }
+#if WINDOWS_PHONE_APP
+                Player.IsLooping = _args.IsGif;
+                Player.IsMuted = _args.IsGif;
+                Player.AutoPlay = true;
+                Player.AreTransportControlsEnabled = !_args.IsGif;
+                if (_args.Disappearing) Player.MediaEnded += (s, a) => { if (Frame.CanGoBack) Frame.GoBack(); };
+                Player.SetSource(await _file.OpenReadAsync(), _file.ContentType);
+#else
                 var player = new MediaPlayer
                 {
                     Source = MediaSource.CreateFromStorageFile(_file),
@@ -73,6 +81,7 @@ namespace RetroTel
                 if (_args.Disappearing)
                     player.MediaEnded += (s, a) => { var u = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => { if (Frame.CanGoBack) Frame.GoBack(); }); };
                 Player.SetMediaPlayer(player);
+#endif
                 SaveButton.IsEnabled = !_args.Disappearing;
             }
             catch (Exception ex) { await Ui.ErrorAsync("Couldn't load the video.", ex); }
@@ -81,9 +90,14 @@ namespace RetroTel
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+#if WINDOWS_PHONE_APP
+            Player.Stop();
+            Player.Source = null;
+#else
             var player = Player.MediaPlayer;
             Player.SetMediaPlayer(null);
             if (player != null) { player.Pause(); player.Dispose(); }
+#endif
             if (_args != null && _args.Disappearing)
             {
                 Windows.UI.ViewManagement.ApplicationView.GetForCurrentView().IsScreenCaptureEnabled = true;

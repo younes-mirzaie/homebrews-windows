@@ -313,9 +313,14 @@ namespace RetroTel
                 // a looping playlist of one: MediaPlayerElement plays it on its own, with no sound track to mute
                 await OnUi(() =>
                 {
+#if WINDOWS_PHONE_APP
+                    // the 8.1 chat plays it in a looping, muted MediaElement
+                    m.GifSource = new Uri("ms-appdata:///localcache/" + name);
+#else
                     var list = new Windows.Media.Playback.MediaPlaybackList { AutoRepeatEnabled = true };
                     list.Items.Add(new Windows.Media.Playback.MediaPlaybackItem(Windows.Media.Core.MediaSource.CreateFromStorageFile(file)));
                     m.GifSource = list;
+#endif
                 });
             }
             catch { /* the preview picture stays */ }
@@ -516,7 +521,7 @@ namespace RetroTel
             Add(menu, "Send without sound", () => { var u = SendTextAsync(true, 0); });
             Add(menu, "Schedule message", () => { var u = ScheduleAsync(); });
             AddComposeTools(menu);
-            SendButton.ContextFlyout = menu;
+            Ui.SetContextMenu(SendButton, menu);
         }
 
         async Task ScheduleAsync()
@@ -564,8 +569,10 @@ namespace RetroTel
                 IsPrimaryButtonEnabled = false, IsSecondaryButtonEnabled = false
             };
             // a Close button needs 16299; on the 950's 15063 base, Back closes it
+#if !WINDOWS_PHONE_APP
             if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.UI.Xaml.Controls.ContentDialog", "CloseButtonText"))
                 dialog.CloseButtonText = "Close";
+#endif
             view.SelectionChanged += (s, a) => dialog.IsPrimaryButtonEnabled = dialog.IsSecondaryButtonEnabled = view.SelectedItem != null;
             var answer = await dialog.ShowAsync();
             var picked = (view.SelectedItem as ListViewItem)?.Tag as MessageItemViewModel;

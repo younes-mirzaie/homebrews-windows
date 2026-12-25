@@ -1,0 +1,25 @@
+<Page
+    x:Class="RetroTel.ChatListPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <!-- Archived chats, or search across chats and messages. Same rows as the chat list. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ProgressBar x:Name="Busy" IsIndeterminate="False" Visibility="Collapsed" VerticalAlignment="Top" />
+        <StackPanel Margin="19,0,19,19">
+            <TextBlock Text="RETROTEL" Style="{StaticResource AppTitle}" />
+            <TextBlock x:Name="TitleText" Style="{StaticResource PageTitle}" />
+        </StackPanel>
+        <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19,0,19,12" PlaceholderText="Search chats and messages"
+                 InputScope="Search" KeyDown="Search_QuerySubmitted" Visibility="Collapsed" />
+        <ListView x:Name="List" Grid.Row="2" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Chat_Click"
+                  ItemContainerStyle="{StaticResource RowContainer}" ItemTemplate="{StaticResource ChatRow}"
+                  RightTapped="List_RightTapped" Holding="List_Holding" />
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Style="{StaticResource EmptyText}" Margin="19,0" Visibility="Collapsed" />
+    </Grid>
+</Page>

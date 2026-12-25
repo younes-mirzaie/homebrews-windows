@@ -65,7 +65,7 @@ namespace RetroTel
                     var fresh = stories.Where(p => p.Unseen).ToList();
                     Model.Dialogs.Insert(at++, new ChatItemViewModel
                     {
-                        SpecialRow = 4, Title = "Stories", AvatarInitials = "", IconGlyph = "\uE722",   // MDL2 Camera
+                        SpecialRow = 4, Title = "Stories", AvatarInitials = "", IconGlyph = Ui.Glyph("\uE722"),   // MDL2 Camera
                         LastMessage = string.Join(", ", (fresh.Count > 0 ? fresh : stories).Take(5).Select(p => p.Title)),
                         UnreadCount = fresh.Count, Date = DateTime.MinValue,
                     });

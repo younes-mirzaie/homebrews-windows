@@ -27,6 +27,10 @@ namespace RetroTel
 
         void AddVideoAttachments(MenuFlyout menu)
         {
+#if WINDOWS_PHONE_APP
+            // Windows Phone 8.1 apps can't record video through the system camera, so only picking is offered
+            Add(menu, "Video", () => { var u = PickVideoAsync(); });
+#else
             var sub = new MenuFlyoutSubItem { Text = "Video" };
             var record = new MenuFlyoutItem { Text = "Record a video" };
             record.Click += (s, a) => { var u = RecordVideoAsync(false); };
@@ -36,8 +40,10 @@ namespace RetroTel
             sub.Items.Add(pick);
             menu.Items.Add(sub);
             Add(menu, "Video message", () => { var u = RecordVideoAsync(true); });
+#endif
         }
 
+#if !WINDOWS_PHONE_APP
         async Task RecordVideoAsync(bool round)
         {
             StorageFile file;
@@ -57,6 +63,7 @@ namespace RetroTel
             if (file == null) return;
             await SendVideoFileAsync(file, round);
         }
+#endif
 
         async Task PickVideoAsync()
         {
@@ -120,6 +127,7 @@ namespace RetroTel
             var output = await ApplicationData.Current.TemporaryFolder.CreateFileAsync(round ? "round.mp4" : "video.mp4", CreationCollisionOption.GenerateUniqueName);
             var profile = MediaEncodingProfile.CreateMp4(round ? VideoEncodingQuality.Vga : VideoEncodingQuality.HD720p);
             var transcoder = new MediaTranscoder { HardwareAccelerationEnabled = true };
+#if !WINDOWS_PHONE_APP
             if (round)
             {
                 var vp = await source.Properties.GetVideoPropertiesAsync();
@@ -137,6 +145,7 @@ namespace RetroTel
                 };
                 transcoder.AddVideoEffect(crop.ActivatableClassId, true, crop.Properties);
             }
+#endif
             else
             {
                 // keep the source size instead of stretching to 720p

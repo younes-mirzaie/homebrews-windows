@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
@@ -22,7 +22,12 @@ namespace RetroTel
         const int PlayRate = 24000;   // enough for speech, and cheaper to decode on a phone
         const int RecordRate = 16000;
 
+#if WINDOWS_PHONE_APP
+        // Windows Phone 8.1 has no MediaPlayer for apps; a MediaElement in a hidden popup plays instead
+        static Windows.UI.Xaml.Controls.MediaElement _player;
+#else
         static MediaPlayer _player;
+#endif
         static long _playingId;
 
         public static long PlayingId { get { return _playingId; } }
@@ -34,6 +39,16 @@ namespace RetroTel
             var stream = new InMemoryRandomAccessStream();
             await stream.WriteAsync(wav.AsBuffer());
             stream.Seek(0);
+#if WINDOWS_PHONE_APP
+            if (_player == null)
+            {
+                _player = new Windows.UI.Xaml.Controls.MediaElement { AutoPlay = true, AudioCategory = Windows.UI.Xaml.Media.AudioCategory.Communications, Width = 0, Height = 0 };
+                _player.MediaEnded += (s, e) => _playingId = 0;
+                new Windows.UI.Xaml.Controls.Primitives.Popup { Child = _player, IsOpen = true };
+            }
+            _playingId = id;
+            _player.SetSource(stream, "audio/wav");
+#else
             if (_player == null)
             {
                 _player = new MediaPlayer { AudioCategory = MediaPlayerAudioCategory.Speech };
@@ -42,12 +57,17 @@ namespace RetroTel
             _player.Source = MediaSource.CreateFromStream(stream, "audio/wav");
             _playingId = id;
             _player.Play();
+#endif
         }
 
         public static void Stop()
         {
             _playingId = 0;
+#if WINDOWS_PHONE_APP
+            if (_player != null) { _player.Stop(); _player.Source = null; }
+#else
             if (_player != null) { _player.Pause(); _player.Source = null; }
+#endif
         }
 
         public static byte[] OggToWav(byte[] ogg)

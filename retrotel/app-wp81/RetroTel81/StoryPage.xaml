@@ -1,0 +1,19 @@
+<Page
+    x:Class="RetroTel.StoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark" Background="Black">
+    <!-- One person's stories full screen. Tap the right side for the next one, the left side for the previous. -->
+    <Grid Tapped="Story_Tapped" Background="Black">
+        <Image x:Name="Picture" Stretch="Uniform" />
+        <MediaElement x:Name="Player" Stretch="Uniform" AreTransportControlsEnabled="False" Visibility="Collapsed" MediaEnded="Player_MediaEnded" />
+        <StackPanel VerticalAlignment="Top" Margin="19,12,19,0">
+            <TextBlock x:Name="TitleText" Style="{StaticResource BaseTextBlockStyle}" />
+            <TextBlock x:Name="InfoText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8" />
+            <ProgressBar x:Name="Busy" IsIndeterminate="True" Margin="0,8,0,0" />
+        </StackPanel>
+        <Border VerticalAlignment="Bottom" Background="#99000000" Padding="19,12" x:Name="CaptionPanel" Visibility="Collapsed">
+            <TextBlock x:Name="CaptionText" Style="{StaticResource BodyTextBlockStyle}" />
+        </Border>
+    </Grid>
+</Page>
