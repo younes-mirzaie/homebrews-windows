@@ -36,7 +36,7 @@ namespace RetroTel
         {
             base.OnNavigatedTo(e);
             _chat = SecretChats.Find(e.Parameter is int ? (int)e.Parameter : 0);
-            if (_chat == null) { if (Frame.CanGoBack) Frame.GoBack(); return; }
+            if (_chat == null) { if (Frame.CanGoBack) Frame.GoBack(); else MainPage.CloseDetail(this); return; }
             TitleText.Text = _chat.Title;
             SecretChats.Changed += OnChanged;
             SecretChats.Typing += OnTyping;
@@ -166,7 +166,7 @@ namespace RetroTel
             {
                 if (!await Ui.ConfirmAsync("End this secret chat and delete its messages on both phones?", "End secret chat", "End")) return;
                 await SecretChats.DiscardAsync(_chat);
-                if (Frame.CanGoBack) Frame.GoBack();
+                if (Frame.CanGoBack) Frame.GoBack(); else MainPage.CloseDetail(this);
             };
             menu.Items.Add(end);
             menu.ShowAt((FrameworkElement)sender);

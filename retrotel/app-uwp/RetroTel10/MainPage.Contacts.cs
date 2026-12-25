@@ -34,7 +34,7 @@ namespace RetroTel
                     await TgSession.EnsureConnectedAsync();
                     var added = await new ContactsService(TgSession.RpcEngine).AddByPhoneAsync(digits, f, (last.Text ?? "").Trim(), (note.Text ?? "").Trim());
                     if (added == null) { await Ui.AlertAsync("Nobody on Telegram has that number, or they only let their contacts find them.", "Not on Telegram"); return; }
-                    Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = added.UserId, AccessHash = added.AccessHash, PeerType = 1, Title = added.FullName });
+                    ChatFrame.Navigate(typeof(ChatPage), new ChatArgs { Id = added.UserId, AccessHash = added.AccessHash, PeerType = 1, Title = added.FullName });
                 }
                 catch (Exception ex) { await Ui.ErrorAsync("Couldn't add the contact.", ex); }
                 return;

@@ -1303,7 +1303,7 @@ namespace RetroTel
             if (!left) return;
             var row = Row;
             if (row != null) MainPage.Model.Dialogs.Remove(row);
-            if (Frame.CanGoBack) Frame.GoBack();
+            if (Frame.CanGoBack) Frame.GoBack(); else MainPage.CloseDetail(this);
         }
 
         // ---------------- files and links ----------------
@@ -1537,13 +1537,13 @@ namespace RetroTel
             StopVoice();
             int ttl = msg.SecretTtl >= 0x7FFFFFFF ? 0 : msg.SecretTtl;
             if (s.IsVideo && s.DocumentId > 1)
-                Frame.Navigate(typeof(VideoPage), new VideoArgs
+                App.Root.Navigate(typeof(VideoPage), new VideoArgs
                 {
                     Id = s.DocumentId, AccessHash = s.DocumentAccessHash, FileReference = s.DocumentFileReference,
                     Size = s.DocumentSize, Name = s.DocumentName, Disappearing = true
                 });
             else if (s.PhotoId > 1)
-                Frame.Navigate(typeof(PhotoPage), new PhotoArgs
+                App.Root.Navigate(typeof(PhotoPage), new PhotoArgs
                 {
                     PhotoId = s.PhotoId, AccessHash = s.PhotoAccessHash, FileReference = s.PhotoFileReference,
                     Size = s.PhotoFullThumbSize ?? "y", Title = _chat.Title, Disappearing = true, Seconds = ttl
@@ -1571,7 +1571,7 @@ namespace RetroTel
             {
                 e.Handled = true;
                 StopVoice();
-                Frame.Navigate(typeof(VideoPage), new VideoArgs
+                App.Root.Navigate(typeof(VideoPage), new VideoArgs
                 {
                     Id = msg.DocumentId, AccessHash = msg.DocumentAccessHash, FileReference = msg.DocumentFileReference,
                     Size = msg.DocumentSize, IsGif = msg.IsGif, Name = msg.DocumentName
@@ -1580,7 +1580,7 @@ namespace RetroTel
             }
             if (msg == null || msg.PhotoId <= 1) return;
             e.Handled = true;
-            Frame.Navigate(typeof(PhotoPage), new PhotoArgs
+            App.Root.Navigate(typeof(PhotoPage), new PhotoArgs
             {
                 PhotoId = msg.PhotoId, AccessHash = msg.PhotoAccessHash, FileReference = msg.PhotoFileReference,
                 Size = !string.IsNullOrEmpty(msg.PhotoFullThumbSize) ? msg.PhotoFullThumbSize : "y",

@@ -102,8 +102,12 @@ namespace RetroTel
                     frame.GoBack();
                 };
                 frame.Navigated += (s, a) =>
+                {
+                    var main = frame.Content as MainPage;
+                    if (main != null) { main.ShowBackButton(); return; }   // it knows about its right pane
                     SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
                         frame.CanGoBack ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+                };
 #endif
             }
             if (frame.Content == null)
@@ -146,6 +150,9 @@ namespace RetroTel
             finally { deferral.Complete(); }
         }
 #endif
+
+        /// <summary>The window's frame. Full-screen pages (photos, videos, Mini Apps) open here, also from the right pane.</summary>
+        public static Frame Root { get { return Window.Current.Content as Frame; } }
 
         /// <summary>After signing in or out: open that page and forget the pages before it.</summary>
         public static void StartOver(Type page)

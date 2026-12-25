@@ -56,6 +56,7 @@ namespace RetroTel
             var accounts = new MenuFlyout();
             accounts.Opening += (s, e) => FillAccountsMenu(accounts);
             Ui.SetContextMenu(MeButton, accounts);
+            SetUpWide();
         }
 
         static void FillAccountsMenu(MenuFlyout menu)
@@ -88,6 +89,7 @@ namespace RetroTel
                 await Ui.AlertAsync("RetroTel ran into a problem last time. Details for the developer:\n\n" + crash);
             }
             SecretChats.Changed += OnSecretChanged;
+            ShowBackButton();
             if (!_loadedOnce || e.NavigationMode != NavigationMode.Back) await LoadAsync();
             else AddSecretChats();
         }
@@ -116,7 +118,8 @@ namespace RetroTel
             TgSession.Init();
             long self = TgSession.Storage != null ? TgSession.Storage.CurrentUserId : 0;
             if (self == 0) return;
-            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = self, PeerType = 1, Title = "Saved Messages" });
+            ChatFrame.Navigate(typeof(ChatPage), new ChatArgs { Id = self, PeerType = 1, Title = "Saved Messages" });
+            ChatOpened(null);
         }
 
 
@@ -178,7 +181,8 @@ namespace RetroTel
         {
             var c = e.ClickedItem as CallItem;
             if (c == null) return;
-            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = c.PeerId, AccessHash = c.AccessHash, PeerType = 1, Title = c.Name });
+            ChatFrame.Navigate(typeof(ChatPage), new ChatArgs { Id = c.PeerId, AccessHash = c.AccessHash, PeerType = 1, Title = c.Name });
+            ChatOpened(null);
         }
 
         void ChatsList_RightTapped(object sender, Windows.UI.Xaml.Input.RightTappedRoutedEventArgs e)
@@ -195,10 +199,11 @@ namespace RetroTel
             var chat = e.ClickedItem as ChatItemViewModel;
             if (chat == null) return;
             if (chat.SpecialRow == 1) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Archive); return; }
-            if (chat.SpecialRow == 2) { Frame.Navigate(typeof(SecretChatPage), chat.SecretChatId); return; }
+            if (chat.SpecialRow == 2) { ChatFrame.Navigate(typeof(SecretChatPage), chat.SecretChatId); ChatOpened(chat); return; }
             if (chat.SpecialRow == 4) { Frame.Navigate(typeof(StoriesPage)); return; }
-            if (chat.SpecialRow == 3) { Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = 1, Title = chat.Title }); return; }
-            ChatArgs.Open(Frame, chat);
+            if (chat.SpecialRow == 3) { ChatFrame.Navigate(typeof(ChatPage), new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = 1, Title = chat.Title }); ChatOpened(chat); return; }
+            ChatArgs.Open(ChatFrame, chat);
+            ChatOpened(chat);
         }
 
         static ChatItemViewModel ArchiveRow(List<ChatItemViewModel> archived)
@@ -248,7 +253,8 @@ namespace RetroTel
         {
             var c = e.ClickedItem as ContactItemViewModel;
             if (c == null) return;
-            Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = c.UserId, AccessHash = c.AccessHash, PeerType = 1, Title = c.FullName });
+            ChatFrame.Navigate(typeof(ChatPage), new ChatArgs { Id = c.UserId, AccessHash = c.AccessHash, PeerType = 1, Title = c.FullName });
+            ChatOpened(null);
         }
 
         async Task LoadAsync()

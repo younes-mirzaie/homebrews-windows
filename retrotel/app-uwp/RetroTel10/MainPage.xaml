@@ -36,6 +36,18 @@
         </CommandBar>
     </Page.BottomAppBar>
 
+    <!-- Wide windows (720 px and up): the list on the left at 360 px, the open chat on the right -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ListColumn" Width="*" />
+            <ColumnDefinition x:Name="DetailColumn" Width="0" />
+        </Grid.ColumnDefinitions>
+        <Grid x:Name="DetailPane" Grid.Column="1" Visibility="Collapsed" BorderThickness="1,0,0,0"
+              BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}">
+            <TextBlock x:Name="DetailEmpty" Style="{StaticResource EmptyText}" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextAlignment="Center" Text="Pick a chat to start messaging." />
+            <Frame x:Name="DetailFrame" />
+        </Grid>
     <Grid>
         <Pivot x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
             <PivotItem Header="Chats" Margin="0">
@@ -139,5 +151,6 @@
         <TextBlock x:Name="StatusText" Style="{StaticResource CaptionTextBlockStyle}" Margin="12,4,12,0"
                    HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+    </Grid>
     </Grid>
 </Page>

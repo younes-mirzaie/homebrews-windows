@@ -1,0 +1,111 @@
+﻿// Wide windows (a PC, a tablet, Continuum on a big screen): chats on the left and the open chat on
+// the right, as master/details. Below 720 px the chat opens full screen, as on the phone.
+using System;
+using MetroTelegram.ViewModels;
+using Windows.UI.Core;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Navigation;
+
+namespace RetroTel
+{
+    public sealed partial class MainPage : IBackHandler
+    {
+#if WINDOWS_PHONE_APP
+        /// <summary>Where chats open. Windows Phone 8.1 always opens them full screen.</summary>
+        Frame ChatFrame { get { return Frame; } }
+        void SetUpWide() { }
+        internal void ShowBackButton() { }
+        public bool HandleBack() { return false; }
+        void ChatOpened(ChatItemViewModel chat) { }
+#else
+        const double WideFrom = 720;   // the master/details breakpoint
+        const double ListWidth = 360;
+        bool _wide;
+        Type _detailPage;
+        object _detailArgs;
+
+        Frame ChatFrame { get { return _wide ? DetailFrame : Frame; } }
+
+        void SetUpWide()
+        {
+            SizeChanged += (s, e) => ApplyWidth(e.NewSize.Width);
+            DetailFrame.Navigated += (s, e) =>
+            {
+                bool blank = e.SourcePageType == typeof(Page);
+                _detailPage = blank ? null : e.SourcePageType;
+                _detailArgs = blank ? null : e.Parameter;
+                DetailEmpty.Visibility = blank ? Visibility.Visible : Visibility.Collapsed;
+                ShowBackButton();
+            };
+        }
+
+        void ApplyWidth(double width)
+        {
+            bool wide = width >= WideFrom;
+            if (wide == _wide) return;
+            _wide = wide;
+            ListColumn.Width = wide ? new GridLength(ListWidth) : new GridLength(1, GridUnitType.Star);
+            DetailColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            DetailPane.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            ChatsList.SelectionMode = wide ? ListViewSelectionMode.Single : ListViewSelectionMode.None;
+            if (!wide && _detailPage != null)
+            {
+                // the window got narrow with a chat open: keep it open, full screen
+                var page = _detailPage;
+                var args = _detailArgs;
+                ClearDetail();
+                if (page != null) Frame.Navigate(page, args);
+            }
+            ShowBackButton();
+        }
+
+        void ClearDetail()
+        {
+            // an empty page, so the chat that was there gets its "navigated from" and lets go
+            if (_detailPage != null) DetailFrame.Navigate(typeof(Page));
+            DetailFrame.BackStack.Clear();
+            ChatsList.SelectedItem = null;
+            ShowBackButton();
+        }
+
+        /// <summary>After the list opened a chat: in the right pane it starts its own history.</summary>
+        void ChatOpened(ChatItemViewModel chat)
+        {
+            if (!_wide) return;
+            DetailFrame.BackStack.Clear();
+            ChatsList.SelectedItem = chat;
+            ShowBackButton();
+        }
+
+        /// <summary>The title bar's back button follows the right pane while the list is on screen.</summary>
+        internal void ShowBackButton()
+        {
+            if (Frame == null || Frame.Content != this) return;
+            bool back = _wide && _detailPage != null || Frame.CanGoBack;
+            SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
+                back ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+        }
+
+        /// <summary>Back: the page in the right pane first (a panel it has open, then the page before it).</summary>
+        public bool HandleBack()
+        {
+            if (!_wide || _detailPage == null) return false;
+            var page = DetailFrame.Content as IBackHandler;
+            if (page != null && page.HandleBack()) return true;
+            if (DetailFrame.CanGoBack) { DetailFrame.GoBack(); ShowBackButton(); return true; }
+            ClearDetail();   // Back from an open chat closes it, as Back on the phone returns to the list
+            return true;
+        }
+
+        /// <summary>A page in the right pane that has nowhere to go back to (a chat that was left or deleted).</summary>
+        public static bool CloseDetail(Page page)
+        {
+            var main = (Window.Current.Content as Frame)?.Content as MainPage;
+            if (main == null || page.Frame != main.DetailFrame) return false;
+            main.ClearDetail();
+            return true;
+        }
+#endif
+    }
+}

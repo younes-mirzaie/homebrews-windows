@@ -170,7 +170,7 @@ namespace RetroTel
                 }
                 if (tag as string == "menu")
                 {
-                    Frame.Navigate(typeof(WebAppPage), new WebAppArgs
+                    App.Root.Navigate(typeof(WebAppPage), new WebAppArgs
                     {
                         Title = _chat.Title, BotId = _bot.BotId, BotAccessHash = _bot.BotAccessHash,
                         PeerId = _chat.PeerId, PeerAccessHash = _chat.AccessHash, PeerType = _chat.PeerType,
@@ -290,7 +290,7 @@ namespace RetroTel
             if (botId == 0) return;
             bool simple = b.Kind == "webview" && msg != null && msg.Keyboard != null && msg.Keyboard.Rows != null
                 && msg.Keyboard.Rows.Any(r => r.Buttons.Contains(b));
-            Frame.Navigate(typeof(WebAppPage), new WebAppArgs
+            App.Root.Navigate(typeof(WebAppPage), new WebAppArgs
             {
                 Title = b.Text, BotId = botId, BotAccessHash = botHash,
                 PeerId = _chat.PeerId, PeerAccessHash = _chat.AccessHash, PeerType = _chat.PeerType,

@@ -1,4 +1,4 @@
-// A chat's shared photos and videos, files, links and voice messages, opened from its profile.
+﻿// A chat's shared photos and videos, files, links and voice messages, opened from its profile.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -85,7 +85,7 @@ namespace RetroTel
             if (m.IsVideo || m.IsVoice)
             {
                 if (m.IsVoice) { await OpenFileAsync(m, true); return; }
-                Frame.Navigate(typeof(VideoPage), new VideoArgs
+                App.Root.Navigate(typeof(VideoPage), new VideoArgs
                 {
                     Id = m.DocumentId, AccessHash = m.DocumentAccessHash, FileReference = m.DocumentFileReference,
                     Size = m.DocumentSize, IsGif = m.IsGif, Name = m.DocumentName
@@ -94,7 +94,7 @@ namespace RetroTel
             }
             if (m.PhotoId != 0)
             {
-                Frame.Navigate(typeof(PhotoPage), new PhotoArgs
+                App.Root.Navigate(typeof(PhotoPage), new PhotoArgs
                 {
                     PhotoId = m.PhotoId, AccessHash = m.PhotoAccessHash, FileReference = m.PhotoFileReference,
                     Size = !string.IsNullOrEmpty(m.PhotoFullThumbSize) ? m.PhotoFullThumbSize : "y",
