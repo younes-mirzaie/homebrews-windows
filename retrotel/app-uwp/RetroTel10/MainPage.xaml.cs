@@ -87,8 +87,14 @@ namespace RetroTel
             string crash = CrashLog.TakeLast();
             if (crash != null)
             {
+                // after the window is up and the list is loading, never before: a dialog during launch can keep
+                // the window from activating
                 if (crash.Length > 600) crash = crash.Substring(0, 600) + "...";
-                await Ui.AlertAsync("RetroTel ran into a problem last time. Details for the developer:\n\n" + crash);
+                var later = Dispatcher.RunAsync(CoreDispatcherPriority.Low, async () =>
+                {
+                    await Task.Delay(1500);
+                    try { await Ui.AlertAsync("RetroTel ran into a problem last time. Details for the developer:\n\n" + crash); } catch { }
+                });
             }
             SecretChats.Changed += OnSecretChanged;
             ShowBackButton();
