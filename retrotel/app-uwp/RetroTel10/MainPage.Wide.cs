@@ -1,6 +1,7 @@
 ﻿// Wide windows (a PC, a tablet, Continuum on a big screen): chats on the left and the open chat on
 // the right, as master/details. Below 720 px the chat opens full screen, as on the phone.
 using System;
+using System.Linq;
 using MetroTelegram.ViewModels;
 using Windows.UI.Core;
 using Windows.UI.Xaml;

@@ -145,8 +145,8 @@ namespace RetroTel
                 };
                 transcoder.AddVideoEffect(crop.ActivatableClassId, true, crop.Properties);
             }
-#endif
             else
+#endif
             {
                 // keep the source size instead of stretching to 720p
                 var vp = await source.Properties.GetVideoPropertiesAsync();
