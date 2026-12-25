@@ -27,31 +27,40 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-            <CommandBar x:Name="Bar" Grid.Row="1" VerticalContentAlignment="Center">
-                <CommandBar.Content>
-                    <!-- you: opens Settings -->
-                    <Button x:Name="MeButton" Click="Settings_Click" Width="40" Height="40" Margin="6,0,0,0" VerticalAlignment="Center" Padding="0" Background="Transparent" BorderThickness="0"
-                            ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
-                        <Grid Width="28" Height="28">
-                            <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
-                            <TextBlock x:Name="MeInitials" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Ellipse x:Name="MePicture" Visibility="Collapsed">
-                                <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
-                            </Ellipse>
-                        </Grid>
-                    </Button>
-                </CommandBar.Content>
-                <AppBarButton x:Name="AddContactButton" Label="Add contact" Click="AddContact_Click" Visibility="Collapsed">
-                    <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FA;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton Label="Search" Click="Search_Click">
-                    <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton Label="Saved" Click="Saved_Click">
-                    <!-- a bookmark ribbon in MDL2's 1 px line; MDL2 has no ribbon glyph -->
-                    <AppBarButton.Icon><PathIcon Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" /></AppBarButton.Icon>
-                </AppBarButton>
-            </CommandBar>
+            <!-- The bar: a 48 px row with your picture on the left (Settings) and compact app bar
+                 buttons on the right. A CommandBar's Content area sits lower than its buttons on
+                 desktop builds (40 px bars), so the row is laid out here, the same on every build. -->
+            <Grid x:Name="Bar" Grid.Row="1" Height="48" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- you: opens Settings; the 28 px picture sits 12 px from the edge, like the page text -->
+                <Button x:Name="MeButton" Click="Settings_Click" Width="48" Height="48" Margin="2,0,0,0" Padding="0" VerticalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <Grid Width="28" Height="28">
+                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                        <TextBlock x:Name="MeInitials" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse x:Name="MePicture" Visibility="Collapsed">
+                            <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
+                        </Ellipse>
+                    </Grid>
+                </Button>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <AppBarButton x:Name="AddContactButton" IsCompact="True" Width="48" Height="48" Label="Add contact" ToolTipService.ToolTip="Add contact"
+                                  Click="AddContact_Click" Visibility="Collapsed">
+                        <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FA;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Search" ToolTipService.ToolTip="Search" Click="Search_Click">
+                        <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Saved" ToolTipService.ToolTip="Saved Messages" Click="Saved_Click">
+                        <!-- a bookmark ribbon in MDL2's 1 px line; MDL2 has no ribbon glyph -->
+                        <AppBarButton.Icon><PathIcon Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" /></AppBarButton.Icon>
+                    </AppBarButton>
+                </StackPanel>
+            </Grid>
         <Pivot x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
             <PivotItem Header="Chats" Margin="0">
                 <Grid>

@@ -47,11 +47,6 @@ namespace RetroTel
             InitializeComponent();
             NavigationCacheMode = NavigationCacheMode.Required;
             ChatsList.ItemsSource = Model.Dialogs;
-            // nothing is left in the "..." menu, so hide its button (15063 and later)
-#if !WINDOWS_PHONE_APP
-            if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.UI.Xaml.Controls.CommandBar", "OverflowButtonVisibility"))
-                Bar.OverflowButtonVisibility = CommandBarOverflowButtonVisibility.Collapsed;
-#endif
             // press and hold (or right-click) your picture: switch account or add one
             var accounts = new MenuFlyout();
             accounts.Opening += (s, e) => FillAccountsMenu(accounts);

@@ -110,7 +110,7 @@ namespace RetroTel
     {
         public static async System.Threading.Tasks.Task<Windows.Storage.IStorageItem> TryGetItemAsync(this Windows.Storage.StorageFolder folder, string name)
         {
-            try { return await folder.GetItemAsync(name); }
+            try { return await System.WindowsRuntimeSystemExtensions.AsTask(folder.GetItemAsync(name)); }
             catch (System.IO.FileNotFoundException) { return null; }
         }
     }
