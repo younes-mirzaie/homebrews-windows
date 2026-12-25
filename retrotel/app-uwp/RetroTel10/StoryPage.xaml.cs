@@ -136,7 +136,7 @@ namespace RetroTel
         void Player_MediaEnded(object sender, RoutedEventArgs e)
         {
             if (Player.Tag is int) { var u = ShowAsync((int)Player.Tag + 1); }
-#endif
         }
+#endif
     }
 }
