@@ -14,5 +14,9 @@
         <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
             <Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
         </Style>
+        <Style x:Key="AccentButton" TargetType="Button">
+            <Setter Property="Background" Value="{ThemeResource SystemControlHighlightAccentBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundChromeWhiteBrush}" />
+        </Style>
     </Application.Resources>
 </Application>

@@ -17,10 +17,12 @@
                 <StackPanel x:Name="Details" Visibility="Collapsed">
                     <TextBlock Text="Rawzy for Windows and Mac" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,8" />
                     <TextBlock Style="{StaticResource Note}"
-                               Text="Copies new photos to a folder on your computer. Open it there and scan the code it shows." />
+                               Text="Copies new photos to a folder on your computer. Open the address below in a browser there to get it, then scan the code it shows." />
                     <Button x:Name="Scan" Content="Scan QR code" Margin="0,12,0,0" Click="Scan_Click" />
                     <ToggleSwitch x:Name="BackgroundSwitch" Header="Sync in the background" Margin="0,16,0,0" Toggled="Background_Toggled" />
                     <TextBlock x:Name="BackgroundText" Style="{StaticResource Note}" />
+                    <ComboBox x:Name="ClearChoice" Header="Clear copied photos" Margin="0,16,0,4" MinWidth="200" SelectionChanged="Clear_Changed" />
+                    <TextBlock x:Name="ClearText" Style="{StaticResource Note}" />
 
                     <TextBlock Text="Browser" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,24,0,8" />
                     <TextBlock Text="Address" Style="{StaticResource Note}" />

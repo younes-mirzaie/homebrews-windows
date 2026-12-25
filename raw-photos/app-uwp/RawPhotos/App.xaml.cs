@@ -63,7 +63,11 @@ namespace RawPhotos
                 Window.Current.Content = frame;
             }
             if (e.PrelaunchActivated) return;
-            if (frame.Content == null) frame.Navigate(typeof(MainPage));
+            if (frame.Content == null)
+            {
+                frame.Navigate(typeof(MainPage));
+                if (WelcomePage.IsNew) frame.Navigate(typeof(WelcomePage));
+            }
             Window.Current.Activate();
             await Web.ResumeAsync();
         }

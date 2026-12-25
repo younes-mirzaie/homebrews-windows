@@ -14,11 +14,18 @@ namespace RawPhotos
     /// <summary>Turns web access on and links and unlinks computers.</summary>
     public sealed partial class WebPage : Page
     {
+        // how long a copied photo stays, in days; the first is off
+        static readonly int[] Waits = { 0, 30, 14, 7, 1 };
+        static readonly string[] WaitNames = { "Off", "After 30 days", "After 2 weeks", "After 1 week", "After 24 hours" };
+        internal const string HowToAllow = "In its Settings, open Privacy, then Background apps, and turn on Rawzy.";
         bool _filling;
 
         public WebPage()
         {
             InitializeComponent();
+            _filling = true;
+            ClearChoice.ItemsSource = WaitNames;
+            _filling = false;
             var v = Package.Current.Id.Version;
             VersionText.Text = "Rawzy " + v.Major + "." + v.Minor + "." + v.Build;
         }
@@ -36,11 +43,15 @@ namespace RawPhotos
             _filling = true;
             Switch.IsOn = App.Web.On;
             BackgroundSwitch.IsOn = App.Web.Background;
+            ClearChoice.SelectedIndex = Array.IndexOf(Waits, App.Photos.Clearing.Days);
             _filling = false;
             Details.Visibility = App.Web.On ? Visibility.Visible : Visibility.Collapsed;
             BackgroundText.Text = App.Web.Background
                 ? "Linked computers copy new photos when the phone is awake or charging, even if this app is closed."
                 : "Keep this app open while copying.";
+            ClearText.Text = App.Photos.Clearing.Days == 0
+                ? "Raw photos stay on the phone until you delete them."
+                : "A raw is deleted here once a linked computer has had an exact copy for that long. Photos downloaded in a browser stay. Needs Rawzy 0.7 or later on the computer.";
             string ip = WebHost.Address;
             AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi" : ip + ":" + WebHost.Port);
             CodeText.Text = App.Web.Pairing.Code;
@@ -101,7 +112,21 @@ namespace RawPhotos
             if (_filling) return;
             bool allowed = await App.Web.SetBackgroundAsync(BackgroundSwitch.IsOn);
             Fill();
-            if (!allowed) BackgroundText.Text = "The phone doesn't allow it. In its Settings, open Privacy, then Background apps, and turn on Rawzy.";
+            if (!allowed) BackgroundText.Text = "The phone doesn't allow it. " + HowToAllow;
+        }
+
+        async void Clear_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_filling || ClearChoice.SelectedIndex < 0) return;
+            int days = Waits[ClearChoice.SelectedIndex], due = App.Photos.Clearing.Due(days).Count;
+            if (days == App.Photos.Clearing.Days) return;
+            // a shorter wait can be over already
+            if (due == 0 || await DeletePhotos.AskAsync(due))
+            {
+                App.Photos.Clearing.SetDays(days);
+                await App.Photos.ClearAsync();
+            }
+            Fill();
         }
 
         void Scan_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ScanPage)); }

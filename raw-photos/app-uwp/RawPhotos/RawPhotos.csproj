@@ -67,6 +67,7 @@
     <Compile Include="MainPage.xaml.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="PhotoPage.xaml.cs"><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>
     <Compile Include="ScanPage.xaml.cs"><DependentUpon>ScanPage.xaml</DependentUpon></Compile>
+    <Compile Include="WelcomePage.xaml.cs"><DependentUpon>WelcomePage.xaml</DependentUpon></Compile>
     <Compile Include="WebPage.xaml.cs"><DependentUpon>WebPage.xaml</DependentUpon></Compile>
   </ItemGroup>
   <ItemGroup>
@@ -74,6 +75,7 @@
     <Page Include="MainPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="PhotoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ScanPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="WelcomePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="WebPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   </ItemGroup>
 
