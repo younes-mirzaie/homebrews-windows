@@ -58,6 +58,7 @@ namespace RawPhotos
         {
             var all = App.Web.Pairing.Devices;
             Linked.Visibility = all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            GetCompanion.Visibility = all.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             Devices.Children.Clear();
             foreach (var d in all)
             {
