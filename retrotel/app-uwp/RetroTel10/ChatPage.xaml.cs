@@ -161,12 +161,33 @@ namespace RetroTel
         async Task LoadHistoryAsync()
         {
             SetBusy(true);
+            // last time's messages from the phone first, so the chat shows at once
+            if (_chat.Messages.Count == 0 && _topicId == 0)
+            {
+                var cached = MessagesService.GetCachedHistory(_chat.PeerId, _chat.PeerType);
+                if (cached.Count > 0)
+                {
+                    foreach (var m in cached) _chat.Messages.Add(m);
+                    RegroupAlbums();
+                    ScrollToEnd();
+                    var cachedMedia = new MediaService(null);
+                    foreach (var m in cached.Where(x => !x.IsGif && (x.IsSticker ? x.DocumentMime == "image/webp" : x.PhotoId != 0 || x.DocumentThumb != null)).Reverse().ToList())
+                        await LoadPhotoAsync(cachedMedia, m);
+                }
+            }
             try
             {
                 await TgSession.EnsureConnectedAsync();
                 List<MessageItemViewModel> history = _topicId != 0
                     ? await Messages.GetTopicHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, _topicId)
                     : await Messages.GetHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, 50);
+                // pictures already shown from the phone carry over, so they don't blink
+                var shownPics = _chat.Messages.Where(x => x.Id > 0 && x.PhotoImage != null).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().PhotoImage);
+                foreach (var m in history)
+                {
+                    Windows.UI.Xaml.Media.Imaging.BitmapImage pic;
+                    if (!m.IsSticker && shownPics.TryGetValue(m.Id, out pic)) m.PhotoImage = pic;
+                }
                 _chat.Messages.Clear();
                 foreach (var m in history) _chat.Messages.Add(m);
                 RegroupAlbums();

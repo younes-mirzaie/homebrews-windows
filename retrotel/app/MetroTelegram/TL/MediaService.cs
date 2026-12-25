@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -11,7 +11,6 @@ namespace MetroTelegram.TL
     public class MediaService
     {
         private readonly TelegramRpcEngine _defaultRpcEngine;
-        private static readonly Dictionary<string, byte[]> _rawImageCache = new Dictionary<string, byte[]>();
         private static readonly Dictionary<int, TelegramRpcEngine> _dcEngines = new Dictionary<int, TelegramRpcEngine>();
         private static readonly SemaphoreSlim _dcLock = new SemaphoreSlim(1, 1);
 
@@ -92,11 +91,10 @@ namespace MetroTelegram.TL
         // following FILE_MIGRATE_X to the file's data center.
         private async Task<byte[]> LoadFileAsync(string cacheKey, TlObject location, int chunk, int timeoutMs)
         {
-            lock (_rawImageCache)
-            {
-                byte[] cached;
-                if (_rawImageCache.TryGetValue(cacheKey, out cached)) return cached;
-            }
+            // kept on the phone once downloaded, like Telegram's apps
+            byte[] cached = LocalCache.LoadMedia(cacheKey);
+            if (cached != null) return cached;
+            if (_defaultRpcEngine == null) return null;   // not connected yet: only what's on the phone
 
             TelegramRpcEngine engine = _defaultRpcEngine;
             for (int hop = 0; hop < 3; hop++)
@@ -117,7 +115,7 @@ namespace MetroTelegram.TL
                     }
                     byte[] bytes = data.ToArray();
                     if (bytes.Length == 0) return null;
-                    lock (_rawImageCache) _rawImageCache[cacheKey] = bytes;
+                    LocalCache.SaveMedia(cacheKey, bytes);
                     return bytes;
                 }
                 catch (InvalidOperationException ex)
@@ -143,7 +141,6 @@ namespace MetroTelegram.TL
         public static void ForgetConnections()
         {
             lock (_dcEngines) { _dcEngines.Clear(); }
-            lock (_rawImageCache) { _rawImageCache.Clear(); }
         }
 
         private async Task<TelegramRpcEngine> GetOrCreateDcEngineAsync(int dcId)

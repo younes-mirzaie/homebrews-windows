@@ -93,6 +93,7 @@
     <Compile Include="..\..\app\MetroTelegram\TL\ContactsService.cs"><Link>Core\TL\ContactsService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\DialogsService.cs"><Link>Core\TL\DialogsService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\MediaService.cs"><Link>Core\TL\MediaService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\LocalCache.cs"><Link>Core\TL\LocalCache.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\MediaUploadService.cs"><Link>Core\TL\MediaUploadService.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\MessagesServices.cs"><Link>Core\TL\MessagesServices.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\TL\ProfileService.cs"><Link>Core\TL\ProfileService.cs</Link></Compile>

@@ -3,6 +3,7 @@
 // project adds the Windows 10 pages. One frame holds the pages; Back goes back a page, then
 // leaves the app.
 using System;
+using System.Linq;
 using MetroTelegram;
 using MetroTelegram.Services;
 using MetroTelegram.TL;
@@ -39,6 +40,37 @@ namespace RetroTel
             };
         }
 
+        // pictures and the last chat list and histories, kept in the local cache folder (Windows may
+        // clear it when space runs low). Trimmed to about 100 MB, oldest first.
+        static void SetUpCache()
+        {
+            string dir = System.IO.Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "tg");
+            try { System.IO.Directory.CreateDirectory(dir); } catch { return; }
+            Func<string, string> path = key =>
+            {
+                var chars = key.ToCharArray();
+                for (int i = 0; i < chars.Length; i++) if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '_' && chars[i] != '-') chars[i] = '_';
+                return System.IO.Path.Combine(dir, new string(chars));
+            };
+            LocalCache.Read = key => { string p = path(key); return System.IO.File.Exists(p) ? System.IO.File.ReadAllBytes(p) : null; };
+            LocalCache.Write = (key, bytes) => System.IO.File.WriteAllBytes(path(key), bytes);
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    var files = new System.IO.DirectoryInfo(dir).GetFiles().OrderBy(f => f.LastWriteTimeUtc).ToList();
+                    long total = files.Sum(f => f.Length);
+                    foreach (var f in files)
+                    {
+                        if (total < 100L * 1024 * 1024) break;
+                        total -= f.Length;
+                        try { f.Delete(); } catch { }
+                    }
+                }
+                catch { }
+            });
+        }
+
         protected override void OnLaunched(LaunchActivatedEventArgs e)
         {
             var frame = Window.Current.Content as Frame;
@@ -69,6 +101,7 @@ namespace RetroTel
                 SecretChats.WriteFile = (name, data) =>
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, name), data);
                 SecretChats.Attach();
+                SetUpCache();
                 try { TgSession.Init(); }
                 catch (Exception ex) { CrashLog.Write("session init", ex); }
                 bool signedIn = TgSession.Storage != null && TgSession.Storage.IsAuthorized;

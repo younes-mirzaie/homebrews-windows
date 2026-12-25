@@ -181,6 +181,13 @@ namespace MetroTelegram.TL
                     m.DeliveryStatus = everythingRead || m.Id <= maxId ? 2 : 1;
         }
 
+        /// <summary>A chat's messages as they were last time, from the phone (empty if none).</summary>
+        public static List<MessageItemViewModel> GetCachedHistory(long peerId, int peerType)
+        {
+            try { return MapHistory(LocalCache.LoadAnswer("history_" + peerId), peerType); }
+            catch { return new List<MessageItemViewModel>(); }
+        }
+
         public async Task<List<MessageItemViewModel>> GetHistoryAsync(long peerId, long accessHash, int peerType, int limit = 30)
         {
             var call = Tl.New("messages.getHistory",
@@ -188,6 +195,7 @@ namespace MetroTelegram.TL
                 "offset_id", 0, "offset_date", 0, "add_offset", 0, "limit", limit,
                 "max_id", 0, "min_id", 0, "hash", 0L);
             var result = await _rpcEngine.CallObjAsync(call);
+            LocalCache.SaveAnswer("history_" + peerId, result);
             return MapHistory(result, peerType);
         }
 

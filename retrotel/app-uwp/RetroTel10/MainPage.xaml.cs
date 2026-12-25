@@ -222,6 +222,19 @@ namespace RetroTel
         {
             if (_loading) return;
             _loading = true;
+            // last time's list from the phone first, so it shows at once; Telegram's answer replaces it
+            if (Model.Dialogs.Count == 0)
+            {
+                var cached = DialogsService.GetCachedDialogs(0);
+                if (cached.Count > 0)
+                {
+                    var cachedArchive = DialogsService.GetCachedDialogs(1);
+                    if (cachedArchive.Count > 0) Model.Dialogs.Add(ArchiveRow(cachedArchive));
+                    foreach (var d in cached) if (!d.IsArchived) Model.Dialogs.Add(d);
+                    AddSecretChats();
+                    var pics = LoadAvatarsAsync(cached);
+                }
+            }
             SetBusy(true, "Connecting...");
             try
             {
@@ -233,6 +246,13 @@ namespace RetroTel
                 catch { }
                 await OnUi(() =>
                 {
+                    // keep pictures already shown, so rows don't flash back to initials
+                    var shown = Model.Dialogs.Where(d => d.AvatarImage != null).GroupBy(d => d.Id).ToDictionary(g => g.Key, g => g.First());
+                    foreach (var d in dialogs)
+                    {
+                        ChatItemViewModel old;
+                        if (shown.TryGetValue(d.Id, out old) && old.PhotoId == d.PhotoId) d.AvatarImage = old.AvatarImage;
+                    }
                     Model.Dialogs.Clear();
                     // archived chats stay out of the list; one row on top opens them
                     if (archived != null && archived.Count > 0) Model.Dialogs.Add(ArchiveRow(archived));

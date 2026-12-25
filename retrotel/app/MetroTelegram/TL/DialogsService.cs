@@ -105,7 +105,15 @@ namespace MetroTelegram.TL
                 "limit", limit, "hash", 0L);
             call["folder_id"] = folderId;   // 0: the main list, without archived chats
             var result = await _rpcEngine.CallObjAsync(call);
+            LocalCache.SaveAnswer("dialogs_" + folderId, result);
             return MapDialogs(result);
+        }
+
+        /// <summary>The chat list as it was last time, from the phone (empty if none).</summary>
+        public static List<ChatItemViewModel> GetCachedDialogs(int folderId = 0)
+        {
+            try { return MapDialogs(LocalCache.LoadAnswer("dialogs_" + folderId)); }
+            catch { return new List<ChatItemViewModel>(); }
         }
 
         public static List<ChatItemViewModel> MapDialogs(TlObject result)

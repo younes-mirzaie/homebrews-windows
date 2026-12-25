@@ -122,6 +122,7 @@
     <Compile Include="TL\ContactsService.cs" />
     <Compile Include="TL\DialogsService.cs" />
     <Compile Include="TL\MediaService.cs" />
+    <Compile Include="TL\LocalCache.cs" />
     <Compile Include="TL\MediaUploadService.cs" />
     <Compile Include="TL\MessagesServices.cs" />
     <Compile Include="TL\ProfileService.cs" />
