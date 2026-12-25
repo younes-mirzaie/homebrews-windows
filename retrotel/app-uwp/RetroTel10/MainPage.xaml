@@ -8,33 +8,6 @@
     <Page.Resources>
         <CollectionViewSource x:Name="ContactGroups" IsSourceGrouped="True" />
     </Page.Resources>
-    <Page.BottomAppBar>
-        <CommandBar x:Name="Bar">
-            <CommandBar.Content>
-                <!-- you: opens Settings -->
-                <Button x:Name="MeButton" Click="Settings_Click" Width="48" Height="48" Padding="0" Background="Transparent" BorderThickness="0"
-                        ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
-                    <Grid Width="28" Height="28">
-                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
-                        <TextBlock x:Name="MeInitials" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Ellipse x:Name="MePicture" Visibility="Collapsed">
-                            <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
-                        </Ellipse>
-                    </Grid>
-                </Button>
-            </CommandBar.Content>
-            <AppBarButton x:Name="AddContactButton" Label="Add contact" Click="AddContact_Click" Visibility="Collapsed">
-                <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FA;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton Label="Search" Click="Search_Click">
-                <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" /></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton Label="Saved" Click="Saved_Click">
-                <!-- a bookmark ribbon in MDL2's 1 px line; MDL2 has no ribbon glyph -->
-                <AppBarButton.Icon><PathIcon Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" /></AppBarButton.Icon>
-            </AppBarButton>
-        </CommandBar>
-    </Page.BottomAppBar>
 
     <!-- Wide windows (720 px and up): the list on the left at 360 px, the open chat on the right -->
     <Grid>
@@ -48,7 +21,37 @@
                        TextAlignment="Center" Text="Pick a chat to start messaging." />
             <Frame x:Name="DetailFrame" />
         </Grid>
+    <!-- the list side: tabs above, and the bar under the list only, so a wide window's chat has none -->
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+            <CommandBar x:Name="Bar" Grid.Row="1" VerticalContentAlignment="Center">
+                <CommandBar.Content>
+                    <!-- you: opens Settings -->
+                    <Button x:Name="MeButton" Click="Settings_Click" Width="40" Height="40" Margin="6,0,0,0" VerticalAlignment="Center" Padding="0" Background="Transparent" BorderThickness="0"
+                            ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                        <Grid Width="28" Height="28">
+                            <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                            <TextBlock x:Name="MeInitials" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse x:Name="MePicture" Visibility="Collapsed">
+                                <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                    </Button>
+                </CommandBar.Content>
+                <AppBarButton x:Name="AddContactButton" Label="Add contact" Click="AddContact_Click" Visibility="Collapsed">
+                    <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FA;" /></AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton Label="Search" Click="Search_Click">
+                    <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" /></AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton Label="Saved" Click="Saved_Click">
+                    <!-- a bookmark ribbon in MDL2's 1 px line; MDL2 has no ribbon glyph -->
+                    <AppBarButton.Icon><PathIcon Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" /></AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar>
         <Pivot x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
             <PivotItem Header="Chats" Margin="0">
                 <Grid>

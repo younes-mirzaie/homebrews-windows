@@ -19,7 +19,7 @@
                  InputScope="Search" KeyDown="Search_QuerySubmitted" Visibility="Collapsed" />
         <ListView x:Name="List" Grid.Row="2" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Chat_Click"
                   ItemContainerStyle="{StaticResource RowContainer}" ItemTemplate="{StaticResource ChatRow}"
-                  RightTapped="List_RightTapped" Holding="List_Holding" />
+                  RightTapped="List_RightTapped" />
         <TextBlock x:Name="EmptyText" Grid.Row="2" Style="{StaticResource EmptyText}" Margin="19,0" Visibility="Collapsed" />
     </Grid>
 </Page>
