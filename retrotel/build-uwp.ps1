@@ -1,6 +1,7 @@
-# Builds RetroTel for Windows 10 (UWP, ARM, .NET Native) and puts the signed package and the
+﻿# Builds RetroTel for Windows 10 (UWP, .NET Native) and puts the signed package and the
 # framework packages it needs into app-uwp\release\, ready to install by hand.
-#   .\build-uwp.ps1
+#   .\build-uwp.ps1                 phones (ARM)
+#   .\build-uwp.ps1 -Platform x64   a PC (video stickers need an x64 vpxwrap.dll, else they show still)
 # Needs Visual Studio 2017 or later (or its Build Tools) with the "Universal Windows Platform
 # build tools" workload, and a Windows 10 SDK (10.0.17763.0 by default; pass another with -Sdk).
 #
@@ -13,7 +14,7 @@
 # match the manifest's Publisher). The certificate and its private key stay OUT of the repo, by
 # default in C:\rfx\keys\retrotel-signing.pfx (made on first run, no password, current user only);
 # only the public .cer goes into release\, for devices that want to trust it.
-param([string]$Configuration = "Release", [string]$Sdk = "10.0.17763.0",
+param([string]$Configuration = "Release", [string]$Sdk = "10.0.17763.0", [string]$Platform = "ARM",
       [string]$CertPfx = "C:\rfx\keys\retrotel-signing.pfx")
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
@@ -56,17 +57,18 @@ $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild 
 if (-not $msbuild) { throw "MSBuild not found through vswhere." }
 Write-Host "MSBuild: $msbuild" -ForegroundColor Cyan
 
-& $msbuild $proj /restore "/p:Configuration=$Configuration" /p:Platform=ARM "/p:TargetPlatformVersion=$Sdk" `
+& $msbuild $proj /restore "/p:Configuration=$Configuration" "/p:Platform=$Platform" "/p:TargetPlatformVersion=$Sdk" `
     /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxPackageSigningEnabled=false /m /v:minimal
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 
-$appx = Get-ChildItem "$here\app-uwp\RetroTel10\AppPackages" -Recurse -Filter "RetroTel10_*_ARM*.appx" |
+$appx = Get-ChildItem "$here\app-uwp\RetroTel10\AppPackages" -Recurse -Filter "RetroTel10_*_$Platform*.appx" |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $appx) { throw "No .appx was produced." }
-$out = "$here\app-uwp\release"
+# phone (ARM) builds go to release\ and into git; a PC build (-Platform x64) stays in out\x64\
+$out = if ($Platform -eq "ARM") { "$here\app-uwp\release" } else { "$here\out\$Platform" }
 New-Item -ItemType Directory -Force "$out\Dependencies" | Out-Null
 Copy-Item -Force $appx.FullName $out
-$deps = Join-Path $appx.DirectoryName "Dependencies\ARM"
+$deps = Join-Path $appx.DirectoryName "Dependencies\$Platform"
 if (Test-Path $deps) { Copy-Item -Force "$deps\*.appx" "$out\Dependencies" }
 
 # ---- sign ----

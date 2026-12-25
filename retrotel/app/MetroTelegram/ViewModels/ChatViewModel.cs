@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media;
@@ -605,7 +605,7 @@ namespace MetroTelegram.ViewModels
     /// <summary>System theme brush names, which differ between Windows Phone 8.1 and Windows 10.</summary>
     internal static class ThemeKeys
     {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
         public const string AccentBrush = "SystemControlBackgroundAccentBrush";
         public const string ChromeBrush = "SystemControlBackgroundChromeMediumBrush";
         public const string ForegroundBrush = "SystemControlForegroundBaseHighBrush";

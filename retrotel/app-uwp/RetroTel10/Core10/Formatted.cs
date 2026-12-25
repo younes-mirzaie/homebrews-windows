@@ -54,6 +54,9 @@ namespace RetroTel
         static void Build(TextBlock tb, MessageItemViewModel m)
         {
             tb.Inlines.Clear();
+#if WINDOWS_PHONE_APP
+            ClearTaps(tb);
+#endif
             if (m == null) return;
             string text = m.Text ?? "";
             tb.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -72,17 +75,27 @@ namespace RetroTel
                 string piece = text.Substring(a, b - a);
                 var on = spans.Where(s => s.Offset <= a && s.Offset + s.Length >= b).ToList();
                 var run = new Run { Text = EmojiDisplay.ForDisplay(piece) };
+                bool underline = false;
                 foreach (var s in on)
                 {
                     switch (s.Kind)
                     {
                         case "bold": run.FontWeight = FontWeights.SemiBold; break;
                         case "italic": case "quote": run.FontStyle = FontStyle.Italic; break;
+#if WINDOWS_PHONE_APP
+                        // Windows Phone 8.1 has no text decorations on a run: underline comes from an Underline span
+                        // in Wrap() below, and strikethrough isn't available
+                        case "underline": underline = true; break;
+#else
                         case "underline": run.TextDecorations = run.TextDecorations | TextDecorations.Underline; break;
                         case "strike": run.TextDecorations = run.TextDecorations | TextDecorations.Strikethrough; break;
+#endif
                         case "code": case "pre": run.FontFamily = new FontFamily("Consolas"); break;
                     }
                 }
+#if WINDOWS_PHONE_APP
+                Inline plain = underline ? (Inline)Wrap(new Underline(), run) : run;
+#endif
                 var command = on.FirstOrDefault(s => s.Kind == "botCommand");
                 var link = on.FirstOrDefault(s => LinkFor(s, text) != null);
                 var spoiler = on.FirstOrDefault(s => s.Kind == "spoiler");
@@ -90,41 +103,117 @@ namespace RetroTel
                 {
                     // hidden until tapped, like Telegram's apps
                     // hidden until tapped, like Telegram's apps: a field of glittering dots
+#if WINDOWS_PHONE_APP
+                    var hidden = new Span { Foreground = Faded(tb.Foreground) };
+#else
                     var hidden = new Hyperlink { Foreground = Faded(tb.Foreground), UnderlineStyle = UnderlineStyle.None };
+#endif
                     var shown = run;
                     var dots = new Run { Text = Noise(Math.Max(1, piece.Length)) };
                     var spark = new Sparkle { Run = new WeakReference(dots), Length = Math.Max(1, piece.Length) };
                     hidden.Inlines.Add(dots);
                     AddSparkle(spark);
-                    hidden.Click += (s2, e2) =>
+                    Action reveal = () =>
                     {
                         spark.Done = true;
                         hidden.Foreground = tb.Foreground;
                         hidden.Inlines.Clear();
                         hidden.Inlines.Add(shown);
                     };
+#if WINDOWS_PHONE_APP
+                    AddTap(tb, null, reveal);
+#else
+                    hidden.Click += (s2, e2) => reveal();
+#endif
                     tb.Inlines.Add(hidden);
                 }
                 else if (command != null && CommandTapped != null)
                 {
                     // a /command in a bot's message: tap to send it
                     string cmd = command.Offset + command.Length <= text.Length ? text.Substring(command.Offset, command.Length) : piece;
+#if WINDOWS_PHONE_APP
+                    tb.Inlines.Add(Wrap(new Span { Foreground = linkBrush }, run));
+                    AddTap(tb, cmd, () => { var c = CommandTapped; if (c != null) c(cmd); });
+#else
                     var h = new Hyperlink { Foreground = linkBrush };
                     h.Inlines.Add(run);
                     h.Click += (s2, e2) => { var c = CommandTapped; if (c != null) c(cmd); };
                     tb.Inlines.Add(h);
+#endif
                 }
                 else if (link != null)
                 {
                     Uri uri = LinkFor(link, text);
+#if WINDOWS_PHONE_APP
+                    tb.Inlines.Add(Wrap(new Span { Foreground = linkBrush }, Wrap(new Underline(), run)));
+                    AddTap(tb, piece, async () => await Links.OpenAsync(uri));
+#else
                     var h = new Hyperlink { Foreground = linkBrush };
                     h.Inlines.Add(run);
                     h.Click += async (s2, e2) => await Links.OpenAsync(uri);
                     tb.Inlines.Add(h);
+#endif
                 }
+#if WINDOWS_PHONE_APP
+                else tb.Inlines.Add(plain);
+#else
                 else tb.Inlines.Add(run);
+#endif
             }
         }
+
+#if WINDOWS_PHONE_APP
+        // ---------------- taps (Windows Phone 8.1 has no Hyperlink in text) ----------------
+        // Links and /commands are colored; tapping the text opens the only one, or a menu of them.
+        // Spoilers open on the first tap.
+
+        sealed class Tap { public string Label; public Action Act; }
+
+        static readonly DependencyProperty TapsProperty = DependencyProperty.RegisterAttached(
+            "Taps", typeof(List<Tap>), typeof(Formatted), new PropertyMetadata(null));
+
+        static Span Wrap(Span span, Inline inner) { span.Inlines.Add(inner); return span; }
+
+        static void AddTap(TextBlock tb, string label, Action act)
+        {
+            var taps = tb.GetValue(TapsProperty) as List<Tap>;
+            if (taps == null)
+            {
+                taps = new List<Tap>();
+                tb.SetValue(TapsProperty, taps);
+                tb.Tapped += (s, e) =>
+                {
+                    var list = tb.GetValue(TapsProperty) as List<Tap>;
+                    if (list == null || list.Count == 0) return;
+                    var spoilers = list.Where(t => t.Label == null).ToList();
+                    if (spoilers.Count > 0)
+                    {
+                        foreach (var t in spoilers) { t.Act(); list.Remove(t); }
+                        e.Handled = true;
+                        return;
+                    }
+                    e.Handled = true;
+                    if (list.Count == 1) { list[0].Act(); return; }
+                    var menu = new MenuFlyout();
+                    foreach (var t in list)
+                    {
+                        var item = new MenuFlyoutItem { Text = t.Label };
+                        var act2 = t.Act;
+                        item.Click += (a, b) => act2();
+                        menu.Items.Add(item);
+                    }
+                    menu.ShowAt(tb);
+                };
+            }
+            taps.Add(new Tap { Label = label, Act = act });
+        }
+
+        static void ClearTaps(TextBlock tb)
+        {
+            var taps = tb.GetValue(TapsProperty) as List<Tap>;
+            if (taps != null) taps.Clear();
+        }
+#endif
 
         // ---------------- spoiler glitter ----------------
         // Braille dots redrawn a few times a second read as Telegram's shimmering particles,

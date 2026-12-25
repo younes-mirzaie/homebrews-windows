@@ -29,7 +29,9 @@ namespace RetroTel
             s.Load();
             NameText.Text = string.IsNullOrEmpty(s.CurrentUserName) ? "Telegram user" : s.CurrentUserName;
             PhoneText.Text = string.IsNullOrEmpty(s.CurrentUserPhone) ? "" : "+" + s.CurrentUserPhone;
+            MeInitials.Text = Ui.Initials(NameText.Text);
             ShowOtherAccounts();
+            var me = LoadMeAsync();
             var v = Package.Current.Id.Version;
             VersionText.Text = string.Format("RetroTel {0}.{1}.{2}", v.Major, v.Minor, v.Build);
             _loading = true;
@@ -48,10 +50,39 @@ namespace RetroTel
                 await TgSession.EnsureConnectedAsync();
                 var svc = new StarsService(TgSession.RpcEngine);
                 _stars = await svc.GetStatusAsync();
-                StarsText.Text = "Telegram Stars: " + _stars.Balance + " \u2B50";
-                PremiumText.Text = await svc.IsPremiumAsync() ? "Telegram Premium is on." : "No Telegram Premium.";
+                StarsText.Text = _stars.Balance + " \u2B50, tap for history";
+                PremiumText.Text = await svc.IsPremiumAsync() ? "On. Manage it in @PremiumBot" : "Off. Get it or buy Stars in @PremiumBot";
             }
-            catch { StarsText.Text = "Telegram Stars: couldn't load"; }
+            catch { StarsText.Text = "Couldn't load"; }
+        }
+
+        // your picture next to your name
+        async Task LoadMeAsync()
+        {
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                var r = await TgSession.RpcEngine.CallAsync(Tl.New("users.getUsers", "id", new System.Collections.Generic.List<object> { Tl.New("inputUserSelf") }), 10000);
+                var list = r as System.Collections.Generic.List<object>;
+                var info = TgApi.UserInfo(list != null && list.Count > 0 ? list[0] as TlObject : null);
+                if (info == null || info.PhotoId == 0) return;
+                byte[] bytes = await new MediaService(TgSession.RpcEngine).LoadAvatarBytesAsync(info.Id, info.AccessHash, 1, info.PhotoId);
+                var image = await Ui.ImageAsync(bytes, 128);
+                if (image == null) return;
+                MeImage.ImageSource = image;
+                MePicture.Visibility = Visibility.Visible;
+            }
+            catch { /* initials stay */ }
+        }
+
+        async void Source_Click(object sender, RoutedEventArgs e)
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/younes-mirzaie/homebrews-windows/tree/main/retrotel"));
+        }
+
+        async void Licenses_Click(object sender, RoutedEventArgs e)
+        {
+            await Ui.AlertAsync(LicenseText.Text, "Licenses");
         }
 
         async void StarsHistory_Click(object sender, RoutedEventArgs e)
@@ -137,14 +168,17 @@ namespace RetroTel
             foreach (var a in AuthKeyStorage.SignedInAccounts())
             {
                 if (a.Slot == TgSession.Storage.Slot) continue;
-                var row = new Button
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(0, 0, 0, 8),
-                    Tag = a.Slot,
-                    Content = "Switch to " + (string.IsNullOrEmpty(a.CurrentUserName) ? "+" + a.CurrentUserPhone : a.CurrentUserName)
-                };
+                string name = string.IsNullOrEmpty(a.CurrentUserName) ? "+" + a.CurrentUserPhone : a.CurrentUserName;
+                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                text.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources["BodyTextBlockStyle"], TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new TextBlock { Text = "Switch to this account", Style = (Style)Application.Current.Resources["SecondaryText"] });
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.Children.Add(new FontIcon { FontFamily = (Windows.UI.Xaml.Media.FontFamily)Application.Current.Resources["IconFont"], Glyph = "\uE748", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center });
+                Grid.SetColumn(text, 1);
+                grid.Children.Add(text);
+                var row = new Button { Style = (Style)Resources["SettingRow"], Tag = a.Slot, Content = grid };
                 row.Click += (s, e) => SwitchTo((int)((Button)s).Tag);
                 OtherAccounts.Children.Add(row);
             }

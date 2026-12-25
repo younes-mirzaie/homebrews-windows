@@ -10,7 +10,7 @@ namespace MetroTelegram.Crypto
     {
         public static RandomNumberGenerator Create()
         {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
             return RandomNumberGenerator.Create();
 #else
             return new RNGCryptoServiceProvider();
@@ -26,7 +26,7 @@ namespace MetroTelegram.Crypto
     {
         public static HashAlgorithm Sha1()
         {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
             return SHA1.Create();
 #else
             return new SHA1Managed();
@@ -35,7 +35,7 @@ namespace MetroTelegram.Crypto
 
         public static HashAlgorithm Sha256()
         {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
             return SHA256.Create();
 #else
             return new SHA256Managed();

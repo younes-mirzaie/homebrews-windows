@@ -1,7 +1,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Security.Cryptography.DataProtection;
 #endif
@@ -20,7 +20,7 @@ namespace MetroTelegram.Crypto
         public static byte[] Seal(byte[] plain)
         {
             if (plain == null) return null;
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
             var provider = new DataProtectionProvider("LOCAL=user");
             var sealedBuffer = provider.ProtectAsync(plain.AsBuffer()).AsTask().GetAwaiter().GetResult();
             return sealedBuffer.ToArray();
@@ -35,7 +35,7 @@ namespace MetroTelegram.Crypto
             if (sealedData == null) return null;
             try
             {
-#if WINDOWS_UWP
+#if WINDOWS_UWP || WINDOWS_PHONE_APP
                 var provider = new DataProtectionProvider();
                 var plain = provider.UnprotectAsync(sealedData.AsBuffer()).AsTask().GetAwaiter().GetResult();
                 return plain.ToArray();
