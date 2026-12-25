@@ -147,6 +147,8 @@ namespace MetroTelegram.ViewModels
         /// <summary>An MDL2 glyph shown in place of the picture (Archived chats, Saved Messages, Stories).</summary>
         public string IconGlyph { get; set; }
         public Visibility IconVisibility => string.IsNullOrEmpty(IconGlyph) ? Visibility.Collapsed : Visibility.Visible;
+        /// <summary>Saved Messages shows a bookmark ribbon (drawn, MDL2 has none).</summary>
+        public Visibility SelfIconVisibility => IsSelf ? Visibility.Visible : Visibility.Collapsed;
         public int SecretChatId { get; set; }
 
         private string _avatarInitials;

@@ -12,6 +12,9 @@ def add(seq, path):
     k = norm(seq)
     if k in have: return
     have[k] = (path, seq)
+# our own drawings come first (overrides/, named like Twemoji's files)
+for p in glob.glob(os.path.dirname(os.path.abspath(__file__)) + "/overrides/*.svg"):
+    add(os.path.basename(p)[:-4].split("-"), p)
 FLAG_BASES = {"1f3c1", "1f6a9", "1f38c", "1f3f4", "1f3f3"}   # chequered, triangular, crossed, black, white
 def is_flag(seq):
     return seq[0] in FLAG_BASES or any(0x1F1E6 <= int(c, 16) <= 0x1F1FF for c in seq)

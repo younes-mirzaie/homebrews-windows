@@ -152,14 +152,16 @@ namespace RetroTel
             AddAccountButton.Visibility = free >= 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        static void SwitchTo(int slot)
+        internal static void SwitchTo(int slot)
         {
             TgSession.SwitchAccount(slot);
             MainPage.Model.Dialogs.Clear();
             App.StartOver(typeof(MainPage));
         }
 
-        void AddAccount_Click(object sender, RoutedEventArgs e)
+        void AddAccount_Click(object sender, RoutedEventArgs e) { AddAccount(); }
+
+        internal static void AddAccount()
         {
             int free = AuthKeyStorage.FreeSlot();
             if (free < 0) return;

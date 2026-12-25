@@ -234,7 +234,6 @@ namespace MetroTelegram.TL
                 LastMessage = message != null ? TgApi.Preview(message) : (info != null && info.IsChannel ? "Channel" : info != null && info.IsGroup ? "Group" : ""),
                 Date = message != null ? TgApi.FromUnix(message.Int("date")) : new DateTime(2000, 1, 1),
                 AvatarInitials = isSelf ? "" : TgApi.Initials(title),
-                IconGlyph = isSelf ? "\uE8A4" : null,   // MDL2 Bookmarks for Saved Messages
                 IsChannel = info != null && info.IsChannel,
                 IsSelf = isSelf
             };

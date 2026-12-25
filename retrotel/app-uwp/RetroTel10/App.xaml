@@ -96,6 +96,9 @@
                         </Ellipse>
                         <FontIcon FontFamily="{StaticResource IconFont}" Glyph="{Binding IconGlyph}" Visibility="{Binding IconVisibility}"
                                   FontSize="18" Foreground="White" />
+                        <!-- Saved Messages: a bookmark ribbon in MDL2's 1 px line (MDL2 has no ribbon glyph) -->
+                        <Path Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" Fill="White" Width="20" Height="20" Visibility="{Binding SelfIconVisibility}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
                         <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE718;" FontSize="12" Margin="0,0,6,0"

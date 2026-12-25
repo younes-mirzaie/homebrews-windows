@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using MetroTelegram;
 using MetroTelegram.Services;
 using MetroTelegram.TL;
+using MetroTelegram.Crypto;
 using MetroTelegram.ViewModels;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -49,6 +50,30 @@ namespace RetroTel
             // nothing is left in the "..." menu, so hide its button (15063 and later)
             if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.UI.Xaml.Controls.CommandBar", "OverflowButtonVisibility"))
                 Bar.OverflowButtonVisibility = CommandBarOverflowButtonVisibility.Collapsed;
+            // press and hold (or right-click) your picture: switch account or add one
+            var accounts = new MenuFlyout();
+            accounts.Opening += (s, e) => FillAccountsMenu(accounts);
+            MeButton.ContextFlyout = accounts;
+        }
+
+        static void FillAccountsMenu(MenuFlyout menu)
+        {
+            menu.Items.Clear();
+            foreach (var a in AuthKeyStorage.SignedInAccounts())
+            {
+                string name = string.IsNullOrEmpty(a.CurrentUserName) ? "+" + a.CurrentUserPhone : a.CurrentUserName;
+                int slot = a.Slot;
+                var item = new ToggleMenuFlyoutItem { Text = name, IsChecked = slot == TgSession.Storage.Slot };
+                item.Click += (s, e) => { if (slot != TgSession.Storage.Slot) SettingsPage.SwitchTo(slot); else ((ToggleMenuFlyoutItem)s).IsChecked = true; };
+                menu.Items.Add(item);
+            }
+            if (AuthKeyStorage.FreeSlot() >= 0)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+                var add = new MenuFlyoutItem { Text = "Add account" };
+                add.Click += (s, e) => SettingsPage.AddAccount();
+                menu.Items.Add(add);
+            }
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
