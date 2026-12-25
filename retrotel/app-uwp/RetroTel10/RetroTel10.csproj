@@ -139,6 +139,7 @@
     <Compile Include="..\..\app\MetroTelegram\Transport\MtprotoTcpTransport.cs"><Link>Core\Transport\MtprotoTcpTransport.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\ChatViewModel.cs"><Link>Core\ViewModels\ChatViewModel.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\MainViewModel.cs"><Link>Core\ViewModels\MainViewModel.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\PeerColors.cs"><Link>Core\ViewModels\PeerColors.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\ProfileViewModel.cs"><Link>Core\ViewModels\ProfileViewModel.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\SettingsViewModel.cs"><Link>Core\ViewModels\SettingsViewModel.cs</Link></Compile>
   </ItemGroup>
@@ -153,8 +154,10 @@
     <Compile Include="Core10\Links.cs" />
     <Compile Include="Core10\Pickers.cs" />
     <Compile Include="Core10\TitleBar.cs" />
+    <Compile Include="Core10\Accent.cs" />
     <Compile Include="Core10\UniformRow.cs" />
     <Compile Include="ChatPage.Bots.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="ChatPage.Keys.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Inline.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Stars.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Ai.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>

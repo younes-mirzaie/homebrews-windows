@@ -34,7 +34,7 @@
                 <Grid Margin="12,8,12,8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <Grid Width="64" Height="64">
-                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                        <Ellipse x:Name="MeCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
                         <TextBlock x:Name="MeInitials" Foreground="White" FontSize="24" FontWeight="SemiLight" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Ellipse x:Name="MePicture" Visibility="Collapsed">
                             <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
@@ -128,6 +128,14 @@
                     <RadioButton x:Name="ThemeSystem" Content="Use my Windows setting" GroupName="Theme" Checked="Theme_Checked" Tag="" />
                     <RadioButton x:Name="ThemeLight" Content="Light" GroupName="Theme" Checked="Theme_Checked" Tag="light" />
                     <RadioButton x:Name="ThemeDark" Content="Dark" GroupName="Theme" Checked="Theme_Checked" Tag="dark" />
+                </StackPanel>
+
+                <TextBlock Text="Accent color" Style="{StaticResource GroupHeader}" />
+                <StackPanel Margin="12,0,12,8">
+                    <RadioButton x:Name="AccentWindows" Content="Use my Windows accent color" GroupName="Accent" Checked="AccentWindows_Checked" />
+                    <RadioButton x:Name="AccentCustom" Content="Pick a color" GroupName="Accent" Checked="AccentCustom_Checked" />
+                    <VariableSizedWrapGrid x:Name="AccentSwatches" Orientation="Horizontal" MaximumRowsOrColumns="6"
+                                           ItemWidth="44" ItemHeight="44" Margin="0,8,0,0" HorizontalAlignment="Left" />
                 </StackPanel>
 
                 <TextBlock Text="About" Style="{StaticResource GroupHeader}" />

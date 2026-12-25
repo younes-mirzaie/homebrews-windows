@@ -140,6 +140,7 @@ namespace RetroTel
             bool back = _wide && (_detailPage != null || _listMode != null) || Frame.CanGoBack;
             SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
                 back ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+            TitleBar.PlaceCaption();
         }
 
         string _listMode;   // search or the archive, open over the list in a wide window

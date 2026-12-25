@@ -91,7 +91,7 @@ namespace RetroTel
                 var list = r as List<object>;
                 var me = TgApi.UserInfo(list != null && list.Count > 0 ? list[0] as TlObject : null);
                 if (me == null) return;
-                await OnUi(() => MeInitials.Text = me.Initials ?? "");
+                await OnUi(() => { MeInitials.Text = me.Initials ?? ""; MeCircle.Fill = PeerColors.Avatar(me.Id); });
                 if (me.PhotoId == 0) return;
                 byte[] bytes = await new MediaService(TgSession.RpcEngine).LoadAvatarBytesAsync(me.Id, me.AccessHash, 1, me.PhotoId);
                 await OnUi(async () =>

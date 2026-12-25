@@ -54,7 +54,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Margin="12,0" VerticalAlignment="Center" Tapped="Title_Tapped" Background="Transparent">
                 <Grid Width="32" Height="32" Margin="0,0,12,0">
-                    <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                    <Ellipse x:Name="HeaderCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
                     <TextBlock x:Name="HeaderInitials" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Ellipse x:Name="HeaderPicture" Visibility="Collapsed">
@@ -116,7 +116,7 @@
                     <!-- the sender's picture in groups; tap it for their profile -->
                     <Grid Width="32" Height="32" Margin="0,0,8,0" VerticalAlignment="Top" Visibility="{Binding AvatarSlotVisibility}">
                         <Grid Visibility="{Binding AvatarVisibility}" Tapped="Avatar_Tapped" Background="Transparent">
-                            <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                            <Ellipse Fill="{Binding AuthorBrush}" />
                             <TextBlock Text="{Binding AuthorInitials}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Ellipse Visibility="{Binding AuthorImageVisibility}">
@@ -130,7 +130,7 @@
                         <StackPanel>
                             <TextBlock Text="{Binding AuthorName}" Visibility="{Binding AuthorVisibility}" Tapped="Avatar_Tapped"
                                        Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
-                                       Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                                       Foreground="{Binding AuthorNameBrush}" />
                             <TextBlock Text="{Binding SponsorTitle}" Visibility="{Binding SponsorTitleVisibility}" Style="{StaticResource BaseTextBlockStyle}"
                                        Foreground="{Binding BubbleForeground}" Margin="0,2,0,2" />
                             <TextBlock Text="{Binding ViaBot}" Visibility="{Binding ViaBotVisibility}" Style="{StaticResource CaptionTextBlockStyle}"
@@ -276,7 +276,7 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <Grid Width="20" Height="20" Margin="0,0,-6,0">
-                                                            <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" Stroke="{ThemeResource SystemControlBackgroundChromeMediumBrush}" StrokeThickness="1" />
+                                                            <Ellipse Fill="{Binding AvatarBrush}" Stroke="{ThemeResource SystemControlBackgroundChromeMediumBrush}" StrokeThickness="1" />
                                                             <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                             <Ellipse Visibility="{Binding ImageVisibility}" Stroke="{ThemeResource SystemControlBackgroundChromeMediumBrush}" StrokeThickness="1">
                                                                 <Ellipse.Fill><ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill" /></Ellipse.Fill>

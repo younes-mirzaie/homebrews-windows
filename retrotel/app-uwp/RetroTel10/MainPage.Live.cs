@@ -65,7 +65,7 @@ namespace RetroTel
                     page._reload.Stop();
                     // off screen (a chat is open full screen): the list reloads when it comes back
                     if (page.Frame == null || page.Frame.Content != page) { page._reloadOnReturn = true; return; }
-                    await page.LoadAsync();
+                    await page.LoadAsync(true);
                     page.ReselectOpenChat();
                 };
             }

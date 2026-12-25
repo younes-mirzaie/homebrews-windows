@@ -15,6 +15,20 @@ namespace RetroTel
     {
         static readonly SemaphoreSlim _dialog = new SemaphoreSlim(1);
 
+        /// <summary>The first element of a type inside another one's template (a list's ScrollViewer).</summary>
+        public static T FindChild<T>(DependencyObject root) where T : DependencyObject
+        {
+            if (root == null) return null;
+            int n = Windows.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < n; i++)
+            {
+                var c = Windows.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+                var hit = c as T ?? FindChild<T>(c);
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+
         static async Task<bool> ShowAsync(string text, string title, string ok, string cancel)
         {
             await _dialog.WaitAsync();

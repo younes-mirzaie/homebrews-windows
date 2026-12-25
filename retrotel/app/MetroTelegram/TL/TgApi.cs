@@ -139,6 +139,7 @@ namespace MetroTelegram.TL
             if (user.Flag("deleted") && name.Length == 0) name = "Deleted account";
             if (name.Length == 0) name = user.Str("username");
             if (name.Length == 0) name = "User " + user.Long("id");
+            RememberColor(user);
             var photo = user.Obj("photo");
             if (photo != null && photo.Long("photo_id") != 0)
                 lock (Photos) Photos[user.Long("id")] = new[] { user.Long("access_hash"), photo.Long("photo_id") };
@@ -157,6 +158,13 @@ namespace MetroTelegram.TL
             };
         }
 
+        static void RememberColor(TlObject peer)
+        {
+            var color = peer.Obj("color");
+            if (color != null && color.Is("peerColor") && color.Has("color"))
+                MetroTelegram.ViewModels.PeerColors.Remember(peer.Long("id"), color.Int("color"));
+        }
+
         public static PeerInfo ChatInfo(TlObject chat)
         {
             if (chat == null) return null;
@@ -165,6 +173,7 @@ namespace MetroTelegram.TL
             bool broadcast = isChannel && chat.Flag("broadcast");
             string title = chat.Str("title");
             var photo = chat.Obj("photo");
+            RememberColor(chat);
             return new PeerInfo
             {
                 Id = chat.Long("id"),

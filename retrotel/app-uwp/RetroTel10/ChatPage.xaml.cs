@@ -50,6 +50,9 @@ namespace RetroTel
                 if (++_polls % 4 == 0) await RefreshLastSeenAsync();
             };
             BuildSendMenu();
+#if !WINDOWS_PHONE_APP
+            InitKeys();
+#endif
             InitBots();
             InitInline();
         }
@@ -82,6 +85,7 @@ namespace RetroTel
             TgApi.TopicPeerId = _chat.PeerId; TgApi.TopicId = _topicId;
             TitleText.Text = _topicId != 0 ? args.TopicTitle ?? "Topic" : _chat.Title;
             HeaderInitials.Text = TgApi.Initials(_chat.Title);
+            HeaderCircle.Fill = _chat.PeerId == TgApi.SelfId ? PeerColors.Accent : PeerColors.Avatar(_chat.PeerId);
             _subtitle = _topicId != 0 ? _chat.Title : args.PeerType == 3 ? "Channel" : args.PeerType == 2 ? "Group" : "";
             SubtitleText.Text = _subtitle;
 
@@ -193,11 +197,11 @@ namespace RetroTel
                     Windows.UI.Xaml.Media.Imaging.BitmapImage pic;
                     if (!m.IsSticker && shownPics.TryGetValue(m.Id, out pic)) m.PhotoImage = pic;
                 }
-                _chat.Messages.Clear();
-                foreach (var m in history) _chat.Messages.Add(m);
+                bool firstShow = _chat.Messages.Count == 0;
+                MergeHistory(history);
                 RegroupAlbums();
                 UpdateKeyboard();
-                ScrollToEnd();
+                if (firstShow) ScrollToEnd();   // the cached copy already scrolled; the bottom stays pinned
                 SetBusy(false);
 
                 try
@@ -213,10 +217,12 @@ namespace RetroTel
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)last.Id);
 
                 await ShowSponsoredAsync();
-                await LoadReactionFacesAsync(history);
+                var shown = _chat.Messages.ToList();
+                await LoadReactionFacesAsync(shown);
 
+                // pictures still missing (ones from last time are kept), newest first
                 var media = new MediaService(TgSession.RpcEngine);
-                foreach (var m in history.Where(x => x.PhotoId != 0 || x.DocumentThumb != null || x.IsSticker || x.IsGif).Reverse())
+                foreach (var m in shown.Where(x => (x.PhotoId != 0 || x.DocumentThumb != null || x.IsSticker || x.IsGif) && (x.PhotoImage == null || x.IsGif)).Reverse())
                     await LoadPhotoAsync(media, m);
             }
             catch (Exception ex)
@@ -225,6 +231,39 @@ namespace RetroTel
                 TgSession.Disconnect();
                 await Ui.ErrorAsync("Couldn't load messages.", ex);
             }
+        }
+
+        /// <summary>
+        /// Brings the shown messages (last time's copy) to Telegram's answer with as few changes as possible:
+        /// unchanged messages stay, so the chat doesn't redraw or jump while it opens.
+        /// </summary>
+        void MergeHistory(List<MessageItemViewModel> history)
+        {
+            var list = _chat.Messages;
+            var keep = new HashSet<long>(history.Select(h => h.Id));
+            for (int i = list.Count - 1; i >= 0; i--)
+                if (list[i].Id <= 0 || !keep.Contains(list[i].Id)) list.RemoveAt(i);
+            for (int i = 0; i < history.Count; i++)
+            {
+                var m = history[i];
+                if (i < list.Count && list[i].Id == m.Id)
+                {
+                    if (!SameShown(list[i], m)) list[i] = m;   // edited, or reactions changed
+                    continue;
+                }
+                int at = -1;
+                for (int j = i + 1; j < list.Count; j++) if (list[j].Id == m.Id) { at = j; break; }
+                if (at >= 0) { list.RemoveAt(at); }
+                list.Insert(i, m);
+            }
+            while (list.Count > history.Count) list.RemoveAt(list.Count - 1);
+        }
+
+        static bool SameShown(MessageItemViewModel a, MessageItemViewModel b)
+        {
+            if (a.Text != b.Text || a.PhotoId != b.PhotoId || a.DocumentId != b.DocumentId || a.IsPinned != b.IsPinned) return false;
+            Func<MessageItemViewModel, string> r = m => m.ReactionChips == null ? "" : string.Join(",", m.ReactionChips.Select(c => c.Label + c.Count + c.Mine));
+            return r(a) == r(b);
         }
 
         async Task LoadPhotoAsync(MediaService media, MessageItemViewModel m)
@@ -363,11 +402,13 @@ namespace RetroTel
                 // our own message comes back from the server: replace the "sending" copy
                 var mine = e.IsOut ? _chat.Messages.LastOrDefault(m => m.Id == 0 && m.IsOutgoing && m.Text == e.Text) : null;
                 if (mine != null) { mine.Id = e.MsgId; mine.DeliveryStatus = 1; return; }
+                bool wasNearEnd = NearEnd(true);
                 _chat.Messages.Add(msg);
                 RegroupAlbums();
                 if (msg.Keyboard != null) UpdateKeyboard();
                 if (!e.IsOut) StartBotButton.Visibility = Visibility.Collapsed;
-                ScrollToEnd();
+                // reading older messages: stay there
+                if (e.IsOut || wasNearEnd) ScrollToEnd();
                 if (msg.PhotoId != 0 || msg.DocumentThumb != null || msg.IsSticker || msg.IsGif) await LoadPhotoAsync(new MediaService(TgSession.RpcEngine), msg);
                 if (!e.IsOut && e.MsgId > 0 && TgSession.Updates != null)
                     await TgSession.Updates.ReadHistoryAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, (int)e.MsgId);
@@ -766,14 +807,18 @@ namespace RetroTel
             {
                 var m = list[i];
                 long g = m.GroupedId;
-                m.GroupAfterFirst = g != 0 && i > 0 && list[i - 1].GroupedId == g;
-                m.GroupBeforeLast = g != 0 && i + 1 < list.Count && list[i + 1].GroupedId == g;
+                // set only what changed, so one new message doesn't redraw every bubble
+                bool after = g != 0 && i > 0 && list[i - 1].GroupedId == g;
+                bool before = g != 0 && i + 1 < list.Count && list[i + 1].GroupedId == g;
+                if (m.GroupAfterFirst != after) m.GroupAfterFirst = after;
+                if (m.GroupBeforeLast != before) m.GroupBeforeLast = before;
                 // the picture sits beside the first message of a run, level with the name
                 var prev = i > 0 ? list[i - 1] : null;
-                m.AvatarSlot = _isGroup && !m.IsOutgoing && !m.IsService && m.FromId > 0;
+                bool slot = _isGroup && !m.IsOutgoing && !m.IsService && m.FromId > 0;
+                if (m.AvatarSlot != slot) m.AvatarSlot = slot;
                 bool sameAbove = prev != null && prev.FromId == m.FromId && !prev.IsService && !prev.IsOutgoing && !prev.IsSponsored;
-                m.SameAuthorAbove = m.AvatarSlot && sameAbove;
-                m.ShowAvatar = m.AvatarSlot && !sameAbove;
+                if (m.SameAuthorAbove != (slot && sameAbove)) m.SameAuthorAbove = slot && sameAbove;
+                if (m.ShowAvatar != (slot && !sameAbove)) m.ShowAvatar = slot && !sameAbove;
             }
             var u = LoadAuthorPicturesAsync();
         }
@@ -858,8 +903,12 @@ namespace RetroTel
             var files = await Pickers.PickFilesAsync(picker);
             if (files == null || files.Count == 0) return;
             if (files.Count > 1 && ttl == 0) { await SendAlbumAsync(files.Take(10).ToList()); return; }
-            StorageFile file = files[0];
+            await SendPhotoFileAsync(files[0], ttl);
+        }
 
+        /// <summary>One picture: caption step, then upload (from the picker or pasted).</summary>
+        async Task SendPhotoFileAsync(StorageFile file, int ttl = 0)
+        {
             string caption = await AskCaptionAsync(new List<StorageFile> { file });
             if (caption == null) return;
             MessageItemViewModel local = null;
@@ -1599,6 +1648,15 @@ namespace RetroTel
         }
 
         // ---------------- helpers ----------------
+
+        ScrollViewer _scroller;
+        /// <summary>True when the list is at (or close to) the newest message.</summary>
+        bool NearEnd(bool fallback)
+        {
+            if (_scroller == null) _scroller = Ui.FindChild<ScrollViewer>(MessagesList);
+            if (_scroller == null) return fallback;
+            return _scroller.VerticalOffset >= _scroller.ScrollableHeight - 120;
+        }
 
         void ScrollToEnd()
         {

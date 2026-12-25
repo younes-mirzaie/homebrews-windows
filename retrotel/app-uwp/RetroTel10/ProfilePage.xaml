@@ -13,7 +13,7 @@
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="12,24,12,24">
                 <Grid Width="96" Height="96" HorizontalAlignment="Left">
-                    <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                    <Ellipse x:Name="InitialsCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
                     <TextBlock x:Name="Initials" Foreground="White" Style="{StaticResource SubheaderTextBlockStyle}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Ellipse x:Name="Picture" Visibility="Collapsed">

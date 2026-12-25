@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MetroTelegram;
 using MetroTelegram.TL;
+using MetroTelegram.ViewModels;
 using MetroTelegram.Crypto;
 using Windows.ApplicationModel;
 using Windows.UI.Xaml;
@@ -30,6 +31,7 @@ namespace RetroTel
             NameText.Text = string.IsNullOrEmpty(s.CurrentUserName) ? "Telegram user" : s.CurrentUserName;
             PhoneText.Text = string.IsNullOrEmpty(s.CurrentUserPhone) ? "" : "+" + s.CurrentUserPhone;
             MeInitials.Text = Ui.Initials(NameText.Text);
+            if (TgApi.SelfId != 0) MeCircle.Fill = PeerColors.Avatar(TgApi.SelfId);
             ShowOtherAccounts();
             var me = LoadMeAsync();
             var v = Package.Current.Id.Version;
@@ -37,6 +39,9 @@ namespace RetroTel
             _loading = true;
             string theme = App.ThemeChoice;
             (theme == "light" ? ThemeLight : theme == "dark" ? ThemeDark : ThemeSystem).IsChecked = true;
+#if !WINDOWS_PHONE_APP
+            ShowAccent();
+#endif
             _loading = false;
             var u = LoadStarsAsync();
         }
@@ -160,6 +165,52 @@ namespace RetroTel
             if (_loading) return;
             App.ThemeChoice = (sender as FrameworkElement)?.Tag as string ?? "";
         }
+
+#if !WINDOWS_PHONE_APP
+        // ---- accent color: the Windows one, or one of the Windows 10 swatches ----
+
+        void ShowAccent()
+        {
+            string choice = Accent.Choice;
+            (choice == "" ? AccentWindows : AccentCustom).IsChecked = true;
+            AccentSwatches.Children.Clear();
+            string current = choice == "" ? null : choice;
+            foreach (var hex in Accent.Swatches)
+            {
+                var b = new Button
+                {
+                    Width = 40, Height = 40, Padding = new Thickness(0), BorderThickness = new Thickness(0), Tag = hex,
+                    Background = new Windows.UI.Xaml.Media.SolidColorBrush(Accent.Parse(hex)),
+                    Content = hex == current ? new FontIcon { Glyph = "\uE73E", FontSize = 16, Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.White) } : null,
+                };
+                Windows.UI.Xaml.Automation.AutomationProperties.SetName(b, "Accent color " + hex);
+                b.Click += Swatch_Click;
+                AccentSwatches.Children.Add(b);
+            }
+            AccentSwatches.Visibility = choice == "" ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        void AccentWindows_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            Accent.Choice = "";
+            ShowAccent();
+        }
+
+        void AccentCustom_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            AccentSwatches.Visibility = Visibility.Visible;
+        }
+
+        void Swatch_Click(object sender, RoutedEventArgs e)
+        {
+            Accent.Choice = (sender as FrameworkElement)?.Tag as string ?? "";
+            _loading = true;
+            ShowAccent();
+            _loading = false;
+        }
+#endif
 
         // the other accounts signed in on this phone, one tap to switch
         void ShowOtherAccounts()

@@ -255,7 +255,8 @@ namespace RetroTel
             ChatOpened(null);
         }
 
-        async Task LoadAsync()
+        /// <param name="quiet">only the chat list, merged in place, with no status text (a change while the app is open)</param>
+        async Task LoadAsync(bool quiet = false)
         {
             if (_loading) return;
             _loading = true;
@@ -272,11 +273,11 @@ namespace RetroTel
                     var pics = LoadAvatarsAsync(cached);
                 }
             }
-            SetBusy(true, "Connecting...");
+            if (!quiet) SetBusy(true, "Connecting...");
             try
             {
-                await TgSession.EnsureConnectedAsync(s => SetBusy(true, s));
-                SetBusy(true, "Updating chats...");
+                await TgSession.EnsureConnectedAsync(s => { if (!quiet) SetBusy(true, s); });
+                if (!quiet) SetBusy(true, "Updating chats...");
                 var dialogs = await new DialogsService(TgSession.RpcEngine).GetDialogsAsync(100);
                 List<ChatItemViewModel> archived = null;
                 try { archived = await new DialogsService(TgSession.RpcEngine).GetDialogsAsync(20, 1); }
@@ -290,14 +291,20 @@ namespace RetroTel
                         ChatItemViewModel old;
                         if (shown.TryGetValue(d.Id, out old) && old.PhotoId == d.PhotoId) d.AvatarImage = old.AvatarImage;
                     }
-                    Model.Dialogs.Clear();
                     // archived chats stay out of the list; one row on top opens them
-                    if (archived != null && archived.Count > 0) Model.Dialogs.Add(ArchiveRow(archived));
-                    foreach (var d in dialogs) if (!d.IsArchived) Model.Dialogs.Add(d);
+                    var fresh = new List<ChatItemViewModel>();
+                    if (archived != null && archived.Count > 0) fresh.Add(ArchiveRow(archived));
+                    foreach (var d in dialogs) if (!d.IsArchived) fresh.Add(d);
+                    Model.Merge(fresh);
                     AddSecretChats();
                     ChatsEmpty.Visibility = Model.Dialogs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 });
                 _loadedOnce = true;
+                if (quiet)
+                {
+                    await LoadAvatarsAsync(Model.Dialogs.ToList());
+                    return;
+                }
 
                 try
                 {
@@ -340,6 +347,7 @@ namespace RetroTel
                     App.StartOver(typeof(SignInPage));
                     return;
                 }
+                if (quiet) { CrashLog.Note("list refresh", ex); return; }
                 TgSession.Disconnect();
                 await Ui.ErrorAsync("Couldn't update your chats.", ex);
             }

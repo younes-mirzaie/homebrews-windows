@@ -167,11 +167,30 @@ namespace MetroTelegram.ViewModels
         }
 
         public int ReadOutboxMaxId { get; set; }
+
+        /// <summary>Placeholder picture color, the same as in official apps (accent for Saved, Archived and the top rows).</summary>
+        public Windows.UI.Xaml.Media.Brush AvatarBrush => SpecialRow == 1 || SpecialRow == 3 || SpecialRow == 4 || IsSelf ? PeerColors.Accent : PeerColors.Avatar(Id);
+
+        /// <summary>Takes a fresh copy's values, so the row on screen changes in place instead of being replaced.</summary>
+        public void CopyFrom(ChatItemViewModel f)
+        {
+            if (Title != f.Title) Title = f.Title;
+            if (LastMessage != f.LastMessage) LastMessage = f.LastMessage;
+            if (Date != f.Date) Date = f.Date;
+            if (UnreadCount != f.UnreadCount) UnreadCount = f.UnreadCount;
+            if (IsPinned != f.IsPinned) IsPinned = f.IsPinned;
+            if (IsMuted != f.IsMuted) IsMuted = f.IsMuted;
+            if (PhotoId != f.PhotoId) { PhotoId = f.PhotoId; AvatarImage = f.AvatarImage; }
+            AccessHash = f.AccessHash; IsArchived = f.IsArchived; IsContact = f.IsContact; IsBot = f.IsBot;
+            CanManage = f.CanManage; IsCreator = f.IsCreator; IsForum = f.IsForum; IsChannel = f.IsChannel;
+            Draft = f.Draft; ReadOutboxMaxId = f.ReadOutboxMaxId;
+        }
     }
 
     public class ContactItemViewModel
     {
         public long UserId { get; set; }
+        public Windows.UI.Xaml.Media.Brush AvatarBrush => PeerColors.Avatar(UserId);
         public long AccessHash { get; set; }
         public string FullName { get; set; }
         public string Phone { get; set; }
@@ -239,6 +258,37 @@ namespace MetroTelegram.ViewModels
         /// pinned chats (a chat pinned just now goes first), then the rest newest first.
         /// Moves rows in place, so the list animates instead of reloading.
         /// </summary>
+        /// <summary>
+        /// Brings the list to the fresh one with as few changes as possible: rows that stay are updated in place
+        /// and moved, so the list doesn't flash, keeps its scroll position and keeps the selected chat.
+        /// The top rows (stories, birthdays) and secret chats are left alone.
+        /// </summary>
+        public void Merge(List<ChatItemViewModel> fresh)
+        {
+            Func<ChatItemViewModel, bool> ours = d => d.SpecialRow == 0 || d.SpecialRow == 1;
+            var have = new Dictionary<string, ChatItemViewModel>();
+            foreach (var d in Dialogs.Where(ours)) have[d.SpecialRow + ":" + d.Id] = d;
+            var target = new List<ChatItemViewModel>();
+            foreach (var f in fresh)
+            {
+                ChatItemViewModel old;
+                string key = f.SpecialRow + ":" + f.Id;
+                if (have.TryGetValue(key, out old)) { old.CopyFrom(f); target.Add(old); have.Remove(key); }
+                else target.Add(f);
+            }
+            foreach (var gone in have.Values) Dialogs.Remove(gone);
+            // our rows go after the top rows, in the fresh order
+            int at = Dialogs.TakeWhile(d => d.SpecialRow == 3 || d.SpecialRow == 4).Count();
+            foreach (var row in target)
+            {
+                while (at < Dialogs.Count && Dialogs[at].SpecialRow == 2) at++; // secret chats are placed on their own
+                int now = Dialogs.IndexOf(row);
+                if (now < 0) Dialogs.Insert(at, row);
+                else if (now != at) Dialogs.Move(now, at);
+                at++;
+            }
+        }
+
         public void Reorder(ChatItemViewModel pinnedNow = null)
         {
             var top = new List<ChatItemViewModel>();

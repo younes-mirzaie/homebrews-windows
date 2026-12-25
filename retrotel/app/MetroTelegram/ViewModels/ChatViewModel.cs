@@ -21,6 +21,7 @@ namespace MetroTelegram.ViewModels
     {
         public long UserId { get; set; }
         public string Initials { get; set; }
+        public Windows.UI.Xaml.Media.Brush AvatarBrush => PeerColors.Avatar(UserId);
         private BitmapImage _image;
         public BitmapImage Image
         {
@@ -95,8 +96,8 @@ namespace MetroTelegram.ViewModels
         public int MediaHeight { get; set; }
         bool Sized => MediaWidth > 0 && MediaHeight > 0 && !IsSticker && !IsRound && (PhotoId != 0 || IsVideo);
         /// <summary>Shown width: 180 to 280 px, keeping the shape (very tall pictures are cropped).</summary>
-        public double PhotoWidth => Sized ? Math.Max(180, Math.Min(280, 240.0 * MediaWidth / MediaHeight)) : double.NaN;
-        public double PhotoHeight => Sized ? Math.Min(320, PhotoWidth * MediaHeight / MediaWidth) : double.NaN;
+        public double PhotoWidth => IsSticker ? 160 : Sized ? Math.Max(180, Math.Min(280, 240.0 * MediaWidth / MediaHeight)) : double.NaN;
+        public double PhotoHeight => IsSticker ? 160 : Sized ? Math.Min(320, PhotoWidth * MediaHeight / MediaWidth) : double.NaN;
         public Stretch PhotoStretch => Sized ? Stretch.UniformToFill : Stretch.Uniform;
         /// <summary>A captioned picture fills the bubble edge to edge; the caption wraps to its width.</summary>
         public double BubbleMaxWidth => Sized && !IsBare ? PhotoWidth + 20 : double.PositiveInfinity;
@@ -337,7 +338,8 @@ namespace MetroTelegram.ViewModels
         // a disappearing photo or video: the media to open (null once it's gone), and how long it shows
         public MessageItemViewModel SecretMedia { get; set; }
         public int SecretTtl { get; set; }
-        public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifSource != null || StickerFrame != null;
+        // stickers and sized pictures keep their room while loading, so the chat doesn't jump when they arrive
+        public bool HasPhoto => PhotoId != 0 || PhotoImage != null || GifSource != null || StickerFrame != null || IsSticker || Sized;
         public Visibility PhotoVisibility => HasPhoto ? Visibility.Visible : Visibility.Collapsed;
 
         private BitmapImage _photoImage;
@@ -407,6 +409,8 @@ namespace MetroTelegram.ViewModels
         public long AuthorAccessHash { get; set; }
         public long AuthorPhotoId { get; set; }
         public string AuthorInitials { get; set; }
+        public Windows.UI.Xaml.Media.Brush AuthorBrush => PeerColors.Avatar(FromId);
+        public Windows.UI.Xaml.Media.Brush AuthorNameBrush => PeerColors.Name(FromId);
         private BitmapImage _authorImage;
         public BitmapImage AuthorImage
         {

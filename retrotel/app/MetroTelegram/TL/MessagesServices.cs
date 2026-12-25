@@ -12,6 +12,7 @@ namespace MetroTelegram.TL
     {
         public long PeerId { get; set; }
         public long AccessHash { get; set; }
+        public Windows.UI.Xaml.Media.Brush AvatarBrush => PeerColors.Avatar(PeerId);
         public string Name { get; set; }
         public string Initials { get; set; }
         public bool Outgoing { get; set; }

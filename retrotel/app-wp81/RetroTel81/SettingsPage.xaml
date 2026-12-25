@@ -1,4 +1,4 @@
-<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="RetroTel.SettingsPage" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+﻿<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="RetroTel.SettingsPage" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
     <!-- Laid out like Windows 10 Mobile's own Settings: the account on top (picture, name, number),
          then groups of 48 to 64 px rows, each an MDL2 icon, a label and a secondary line. 12 px
          gutters, Subtitle group headers, one column up to 560 px. Long texts (licenses) open in a
@@ -30,7 +30,7 @@
                 <Grid Margin="12,8,12,8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <Grid Width="64" Height="64">
-                        <Rectangle Fill="{ThemeResource SystemControlBackgroundAccentBrush}"/>
+                        <Rectangle x:Name="MeCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}"/>
                         <TextBlock x:Name="MeInitials" Foreground="White" FontSize="24" FontWeight="SemiLight" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Rectangle x:Name="MePicture" Visibility="Collapsed">
                             <Rectangle.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill"/></Rectangle.Fill>

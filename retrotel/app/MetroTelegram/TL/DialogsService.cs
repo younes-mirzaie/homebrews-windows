@@ -35,6 +35,7 @@ namespace MetroTelegram.TL
         public long PhotoId { get; set; }
         public int Count { get; set; }
         public bool Unseen { get; set; }
+        public Windows.UI.Xaml.Media.Brush AvatarBrush => MetroTelegram.ViewModels.PeerColors.Avatar(Id);
         public string Subtitle => Count + (Count == 1 ? " story" : " stories") + (Unseen ? ", new" : "");
     }
 

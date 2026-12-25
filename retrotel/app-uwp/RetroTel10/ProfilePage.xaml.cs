@@ -36,6 +36,7 @@ namespace RetroTel
             if (_args == null) return;
             NameText.Text = _args.Title ?? "";
             Initials.Text = TgApi.Initials(_args.Title ?? "");
+            InitialsCircle.Fill = PeerColors.Avatar(_args.Id);
             ShowPicture(_args.Picture);
             MessageButton.Visibility = _args.CanMessage && _args.Id != TgApi.SelfId ? Visibility.Visible : Visibility.Collapsed;
             try

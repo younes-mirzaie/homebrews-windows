@@ -43,7 +43,7 @@
                 <Button x:Name="MeButton" Click="Settings_Click" Width="48" Height="48" Margin="2,0,0,0" Padding="0" VerticalAlignment="Center"
                         Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
                     <Grid Width="28" Height="28">
-                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                        <Ellipse x:Name="MeCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
                         <TextBlock x:Name="MeInitials" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Ellipse x:Name="MePicture" Visibility="Collapsed">
                             <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
@@ -97,7 +97,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid Width="40" Height="40">
-                                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                                        <Ellipse Fill="{Binding AvatarBrush}" />
                                         <TextBlock Text="{Binding Initials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Grid>
@@ -138,7 +138,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid Width="40" Height="40">
-                                        <Ellipse Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                                        <Ellipse Fill="{Binding AvatarBrush}" />
                                         <TextBlock Text="{Binding Initials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Grid>

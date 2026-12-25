@@ -82,6 +82,9 @@ namespace RetroTel
                 frame = new Frame();
                 Window.Current.Content = frame;
                 TitleBar.SetUp(frame);
+#if !WINDOWS_PHONE_APP
+                Accent.Apply();
+#endif
                 ApplyTheme();
 #if WINDOWS_PHONE_APP
                 // the phone's Back key: a page's own back first (close a panel), then the page before
@@ -108,6 +111,7 @@ namespace RetroTel
                     if (main != null) { main.ShowBackButton(); return; }   // it knows about its right pane
                     SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
                         frame.CanGoBack ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+                    TitleBar.PlaceCaption();
                 };
 #endif
             }
@@ -184,6 +188,7 @@ namespace RetroTel
             if (root == null) return;
             string choice = ThemeChoice;
             root.RequestedTheme = choice == "light" ? ElementTheme.Light : choice == "dark" ? ElementTheme.Dark : ElementTheme.Default;
+            MetroTelegram.ViewModels.PeerColors.Dark = choice == "dark" || (choice == "" && Application.Current.RequestedTheme == ApplicationTheme.Dark);
             TitleBar.ApplyColors();
             // the phone's status bar keeps the system theme, so give its text the app's colors
 #if WINDOWS_PHONE_APP

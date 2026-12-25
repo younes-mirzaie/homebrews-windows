@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- RetroTel for Windows Phone 8.1 (WinRT XAML, like Retrobird): its own Metro pages, with the
      shared core and the Windows 10 app's page code linked in (both compile with WINDOWS_PHONE_APP
      where 8.1 differs). Built with Visual Studio 2015 by ..\..\build-wp81.ps1. -->
@@ -88,6 +88,7 @@
     <Compile Include="..\..\app\MetroTelegram\Transport\MtprotoTcpTransport.cs"><Link>Core\Transport\MtprotoTcpTransport.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\ChatViewModel.cs"><Link>Core\ViewModels\ChatViewModel.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\MainViewModel.cs"><Link>Core\ViewModels\MainViewModel.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\PeerColors.cs"><Link>Core\ViewModels\PeerColors.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\ProfileViewModel.cs"><Link>Core\ViewModels\ProfileViewModel.cs</Link></Compile>
     <Compile Include="..\..\app\MetroTelegram\ViewModels\SettingsViewModel.cs"><Link>Core\ViewModels\SettingsViewModel.cs</Link></Compile>
   </ItemGroup>
