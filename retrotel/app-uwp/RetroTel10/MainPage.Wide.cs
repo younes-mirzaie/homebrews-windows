@@ -18,6 +18,7 @@ namespace RetroTel
         internal void ShowBackButton() { }
         public bool HandleBack() { return false; }
         void ChatOpened(ChatItemViewModel chat) { }
+        void ReselectOpenChat() { }
 #else
         const double WideFrom = 720;   // the master/details breakpoint
         const double ListWidth = 360;
@@ -76,6 +77,13 @@ namespace RetroTel
             DetailFrame.BackStack.Clear();
             ChatsList.SelectedItem = chat;
             ShowBackButton();
+        }
+
+        /// <summary>After the list reloaded: the open chat's row stays selected.</summary>
+        void ReselectOpenChat()
+        {
+            if (!_wide || _detailPage == null || ChatPage.OpenChatId == 0) return;
+            ChatsList.SelectedItem = Model.Dialogs.FirstOrDefault(d => d.SpecialRow == 0 && Math.Abs(d.Id) == ChatPage.OpenChatId);
         }
 
         /// <summary>The title bar's back button follows the right pane while the list is on screen.</summary>

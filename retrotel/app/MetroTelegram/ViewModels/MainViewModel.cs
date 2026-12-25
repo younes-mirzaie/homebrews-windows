@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 #if WINDOWS_UWP || WINDOWS_PHONE_APP
@@ -229,6 +230,37 @@ namespace MetroTelegram.ViewModels
             {
                 _isConnecting = value;
                 OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// Puts the list in Telegram's order: rows shown on top (stories, birthdays), the Archived row,
+        /// pinned chats (a chat pinned just now goes first), then the rest newest first.
+        /// Moves rows in place, so the list animates instead of reloading.
+        /// </summary>
+        public void Reorder(ChatItemViewModel pinnedNow = null)
+        {
+            var top = new List<ChatItemViewModel>();
+            var archive = new List<ChatItemViewModel>();
+            var pinned = new List<ChatItemViewModel>();
+            var rest = new List<ChatItemViewModel>();
+            foreach (var d in Dialogs)
+            {
+                if (d.SpecialRow == 3 || d.SpecialRow == 4) top.Add(d);
+                else if (d.SpecialRow == 1) archive.Add(d);
+                else if (d.IsPinned && d.SpecialRow == 0) pinned.Add(d);
+                else rest.Add(d);
+            }
+            if (pinnedNow != null && pinned.Remove(pinnedNow)) pinned.Insert(0, pinnedNow);
+            var order = new List<ChatItemViewModel>(Dialogs.Count);
+            order.AddRange(top);
+            order.AddRange(archive);
+            order.AddRange(pinned);
+            order.AddRange(rest.OrderByDescending(d => d.Date));   // stable, so equal times keep their order
+            for (int i = 0; i < order.Count; i++)
+            {
+                int at = Dialogs.IndexOf(order[i]);
+                if (at != i) Dialogs.Move(at, i);
             }
         }
 

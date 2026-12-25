@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -79,6 +79,8 @@ namespace MetroTelegram.TL
 
         /// <summary>Secret chat updates, for SecretChats (raised on a background thread).</summary>
         public static event EventHandler<EncryptedUpdateEventArgs> EncryptedUpdate;
+        /// <summary>Chats were pinned, unpinned, reordered or archived elsewhere: the list should reload.</summary>
+        public static event EventHandler DialogsChanged;
         public event EventHandler<IncomingMessageEventArgs> MessageReceived;
         public event EventHandler<OutboxReadEventArgs> OutboxRead;
         public event EventHandler<UserTypingEventArgs> UserTyping;
@@ -241,6 +243,11 @@ namespace MetroTelegram.TL
                     break;
                 case "updateChatUserTyping":
                     Raise(UserTyping, new UserTypingEventArgs { PeerId = up.Long("chat_id"), UserId = TgApi.PeerId(up.Obj("from_id")) });
+                    break;
+                case "updateDialogPinned":
+                case "updatePinnedDialogs":
+                case "updateFolderPeers":
+                    DialogsChanged?.Invoke(this, EventArgs.Empty);
                     break;
                 case "updateLoginToken":
                     if (LoginTokenUpdated != null) LoginTokenUpdated(this, EventArgs.Empty);

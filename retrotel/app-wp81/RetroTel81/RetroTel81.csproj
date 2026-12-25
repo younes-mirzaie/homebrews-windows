@@ -118,6 +118,7 @@
     <Compile Include="..\..\app-uwp\RetroTel10\MainPage.xaml.cs"><Link>MainPage.xaml.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\MainPage.Contacts.cs"><Link>MainPage.Contacts.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\MainPage.Wide.cs"><Link>MainPage.Wide.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\MainPage.Live.cs"><Link>MainPage.Live.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.xaml.cs"><Link>ChatPage.xaml.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\ChatListPage.xaml.cs"><Link>ChatListPage.xaml.cs</Link><DependentUpon>ChatListPage.xaml</DependentUpon></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\PhotoPage.xaml.cs"><Link>PhotoPage.xaml.cs</Link><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>

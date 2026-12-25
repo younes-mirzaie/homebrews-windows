@@ -57,6 +57,7 @@ namespace RetroTel
             accounts.Opening += (s, e) => FillAccountsMenu(accounts);
             Ui.SetContextMenu(MeButton, accounts);
             SetUpWide();
+            StartListening();
         }
 
         static void FillAccountsMenu(MenuFlyout menu)

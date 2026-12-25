@@ -1,5 +1,6 @@
 ﻿// Press and hold (or right-click) a chat in a list: pin, mute and archive, the same on every list.
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using MetroTelegram;
 using MetroTelegram.TL;
@@ -26,13 +27,26 @@ namespace RetroTel
             if (chat == null || chat.SpecialRow != 0) return;
             e.Handled = true;
             var menu = new MenuFlyout();
-            Add(menu, chat.IsPinned ? "Unpin" : "Pin to top", () => Run("Couldn't change the pin.", d => d.SetPinnedAsync(chat, !chat.IsPinned)));
-            Add(menu, chat.IsMuted ? "Unmute" : "Mute", () => Run("Couldn't change notifications.", d => d.SetMutedAsync(chat, !chat.IsMuted)));
+            Add(menu, chat.IsPinned ? "Unpin" : "Pin to top", () => Run("Couldn't change the pin.", async d =>
+            {
+                await d.SetPinnedAsync(chat, !chat.IsPinned);
+                var row = MainPage.Model.Dialogs.FirstOrDefault(r => r.SpecialRow == 0 && r.Id == chat.Id);
+                if (row != null && row != chat) row.IsPinned = chat.IsPinned;
+                MainPage.Model.Reorder(chat.IsPinned ? row : null);
+                MainPage.ListChanged();
+            }));
+            Add(menu, chat.IsMuted ? "Unmute" : "Mute", () => Run("Couldn't change notifications.", async d =>
+            {
+                await d.SetMutedAsync(chat, !chat.IsMuted);
+                var row = MainPage.Model.Dialogs.FirstOrDefault(r => r.SpecialRow == 0 && r.Id == chat.Id);
+                if (row != null) row.IsMuted = chat.IsMuted;
+            }));
             if (!chat.IsSelf)
                 Add(menu, chat.IsArchived ? "Unarchive" : "Archive", () => Run("Couldn't move the chat.", async d =>
                 {
                     await d.SetArchivedAsync(chat, !chat.IsArchived);
                     if (moved != null) moved(chat);
+                    MainPage.ListChanged();   // the Archived row and the main list both change
                 }));
             Ui.ShowMenu(menu, owner, e);
         }

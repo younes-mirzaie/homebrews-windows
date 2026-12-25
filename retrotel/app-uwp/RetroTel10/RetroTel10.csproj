@@ -175,6 +175,7 @@
     <Compile Include="MainPage.xaml.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="MainPage.Contacts.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="MainPage.Wide.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+    <Compile Include="MainPage.Live.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.xaml.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatListPage.xaml.cs"><DependentUpon>ChatListPage.xaml</DependentUpon></Compile>
     <Compile Include="PhotoPage.xaml.cs"><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>

@@ -26,6 +26,9 @@ namespace RetroTel
 {
     public sealed partial class ChatPage : Page
     {
+        /// <summary>The chat on screen (its id without sign), so the list doesn't count its messages as unread.</summary>
+        public static long OpenChatId;
+
         readonly ChatViewModel _chat = new ChatViewModel();
         readonly DispatcherTimer _typingReset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         readonly DispatcherTimer _reactionsPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
@@ -84,6 +87,7 @@ namespace RetroTel
 
             var row = MainPage.Model.Dialogs.FirstOrDefault(d => Math.Abs(d.Id) == Math.Abs(_chat.PeerId));
             if (row != null) row.UnreadCount = 0;
+            OpenChatId = Math.Abs(_chat.PeerId);
             _draftAtOpen = row != null ? row.Draft : null;
             if (!string.IsNullOrEmpty(_draftAtOpen)) ComposeBox.Text = _draftAtOpen;
             if (row != null && row.AvatarImage != null) { HeaderImage.ImageSource = row.AvatarImage; HeaderPicture.Visibility = Visibility.Visible; }
@@ -115,6 +119,7 @@ namespace RetroTel
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            if (OpenChatId == Math.Abs(_chat.PeerId)) OpenChatId = 0;
             TgSession.MessageReceived -= OnMessage;
             TgSession.OutboxRead -= OnOutboxRead;
             TgSession.UserTyping -= OnTyping;
