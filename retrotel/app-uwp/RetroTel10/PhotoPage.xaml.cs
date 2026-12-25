@@ -1,4 +1,4 @@
-// A photo at full size. The chat's small copy shows at once while the large one downloads.
+﻿// A photo at full size. The chat's small copy shows at once while the large one downloads.
 using System;
 using System.Runtime.InteropServices.WindowsRuntime;
 using MetroTelegram;
@@ -29,7 +29,19 @@ namespace RetroTel
         byte[] _bytes;
         PhotoArgs _args;
 
-        public PhotoPage() { InitializeComponent(); }
+        public PhotoPage()
+        {
+            InitializeComponent();
+#if !WINDOWS_PHONE_APP
+            // Esc goes back, Ctrl+S saves, as in the Photos app
+            Keys.On(this, (key, ctrl) =>
+            {
+                if (key == Windows.System.VirtualKey.Escape && Frame != null && Frame.CanGoBack) { Frame.GoBack(); return true; }
+                if (key == Windows.System.VirtualKey.S && ctrl && SaveButton.IsEnabled) { Save_Click(SaveButton, null); return true; }
+                return false;
+            });
+#endif
+        }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
@@ -81,6 +93,15 @@ namespace RetroTel
             Picture.Source = null;
             Windows.UI.ViewManagement.ApplicationView.GetForCurrentView().IsScreenCaptureEnabled = true;
             base.OnNavigatedFrom(e);
+        }
+
+        // double-tap zooms in on that spot, and back out again
+        void Picture_DoubleTapped(object sender, Windows.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+        {
+            if (Zoom.ZoomFactor > 1.05f) { Zoom.ChangeView(0, 0, 1); return; }
+            var p = e.GetPosition(Picture);
+            const float to = 2.5f;
+            Zoom.ChangeView(p.X * to - Zoom.ViewportWidth / 2, p.Y * to - Zoom.ViewportHeight / 2, to);
         }
 
         async void Save_Click(object sender, RoutedEventArgs e)

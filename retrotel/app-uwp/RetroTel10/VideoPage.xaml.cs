@@ -30,7 +30,19 @@ namespace RetroTel
         VideoArgs _args;
         StorageFile _file;
 
-        public VideoPage() { InitializeComponent(); }
+        public VideoPage()
+        {
+            InitializeComponent();
+#if !WINDOWS_PHONE_APP
+            // Esc goes back, Ctrl+S saves, as in the Photos app
+            Keys.On(this, (key, ctrl) =>
+            {
+                if (key == Windows.System.VirtualKey.Escape && Frame != null && Frame.CanGoBack) { Frame.GoBack(); return true; }
+                if (key == Windows.System.VirtualKey.S && ctrl && SaveButton.IsEnabled) { Save_Click(SaveButton, null); return true; }
+                return false;
+            });
+#endif
+        }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {

@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="RetroTel.TopicsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -10,7 +10,15 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="TitleText" Style="{StaticResource BarTitle}" Tapped="Title_Tapped" />
+        <!-- a button, so keyboards, screen readers and UI Automation can open the group's profile -->
+        <Button Click="Title_Click" AutomationProperties.Name="Profile" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Left">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent"><ContentPresenter VerticalAlignment="Center" /></Grid>
+                </ControlTemplate>
+            </Button.Template>
+            <TextBlock x:Name="TitleText" Style="{StaticResource BarTitle}" />
+        </Button>
         <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" />
         <ListView x:Name="List" Grid.Row="2" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Topic_Click"
                   ItemContainerStyle="{StaticResource RowContainer}">
@@ -34,8 +42,12 @@
                         <StackPanel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding DateText}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right"
                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                            <TextBlock Text="{Binding UnreadText}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right"
-                                       FontWeight="SemiBold" Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                            <!-- the same unread pill as the chat list -->
+                            <Border MinWidth="20" Height="20" Padding="6,0" Margin="0,2,0,0" CornerRadius="10" HorizontalAlignment="Right"
+                                    Background="{ThemeResource SystemControlBackgroundAccentBrush}" Visibility="{Binding UnreadVisibility}">
+                                <TextBlock Text="{Binding UnreadText}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
                         </StackPanel>
                     </Grid>
                 </DataTemplate>

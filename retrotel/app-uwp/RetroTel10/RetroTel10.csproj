@@ -155,6 +155,7 @@
     <Compile Include="Core10\Pickers.cs" />
     <Compile Include="Core10\TitleBar.cs" />
     <Compile Include="Core10\Accent.cs" />
+    <Compile Include="Core10\Keys.cs" />
     <Compile Include="Core10\UniformRow.cs" />
     <Compile Include="ChatPage.Bots.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Keys.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>

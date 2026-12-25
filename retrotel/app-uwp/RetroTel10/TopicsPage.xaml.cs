@@ -1,4 +1,4 @@
-// A forum group opens on its list of topics; each topic opens as its own chat.
+﻿// A forum group opens on its list of topics; each topic opens as its own chat.
 using System;
 using MetroTelegram;
 using MetroTelegram.TL;
@@ -45,6 +45,8 @@ namespace RetroTel
                 TopicId = t.Id, TopicTitle = t.Title
             });
         }
+
+        void Title_Click(object sender, RoutedEventArgs e) { Title_Tapped(sender, null); }
 
         void Title_Tapped(object sender, TappedRoutedEventArgs e)
         {

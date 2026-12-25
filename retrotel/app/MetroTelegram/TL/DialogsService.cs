@@ -52,6 +52,7 @@ namespace MetroTelegram.TL
         public string Initials => string.IsNullOrEmpty(Title) ? "#" : Title.Substring(0, char.IsSurrogate(Title[0]) && Title.Length > 1 ? 2 : 1).ToUpperInvariant();
         public string DateText => Date.Date == DateTime.Today ? Date.ToString("t") : Date.ToString("d");
         public string UnreadText => UnreadCount > 0 ? UnreadCount.ToString() : "";
+        public Windows.UI.Xaml.Visibility UnreadVisibility => UnreadCount > 0 ? Windows.UI.Xaml.Visibility.Visible : Windows.UI.Xaml.Visibility.Collapsed;
         public string Subtitle => (Closed ? "Closed. " : "") + (Preview ?? "");
     }
 
