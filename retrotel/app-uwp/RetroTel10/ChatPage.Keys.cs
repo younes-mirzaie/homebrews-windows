@@ -1,4 +1,4 @@
-#if !WINDOWS_PHONE_APP
+﻿#if !WINDOWS_PHONE_APP
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +24,34 @@ namespace RetroTel
             if (ApiInformation.IsEventPresent("Windows.UI.Xaml.UIElement", "PreviewKeyDown"))
                 ComposeBox.PreviewKeyDown += ComposeBox_PreviewKeyDown;
             ComposeBox.Paste += ComposeBox_Paste;
+            // keyboard shortcuts while this chat is on screen: Ctrl+F search, Esc closes search or the reply
+            Loaded += (s, e) =>
+            {
+                Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated += OnAccelerator;
+                // with a hardware keyboard on a PC, you can type right away (phones don't pop the keyboard up)
+                if (Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily == "Windows.Desktop"
+                    && new Windows.Devices.Input.KeyboardCapabilities().KeyboardPresent > 0
+                    && ComposeBox.Visibility == Visibility.Visible)
+                    ComposeBox.Focus(FocusState.Programmatic);
+            };
+            Unloaded += (s, e) => Window.Current.CoreWindow.Dispatcher.AcceleratorKeyActivated -= OnAccelerator;
+        }
+
+        void OnAccelerator(CoreDispatcher sender, AcceleratorKeyEventArgs e)
+        {
+            if (e.EventType != CoreAcceleratorKeyEventType.KeyDown || e.Handled) return;
+            if (Windows.UI.Xaml.Media.VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0) return;   // a menu or dialog takes the key
+            if (e.VirtualKey == VirtualKey.F && IsDown(VirtualKey.Control))
+            {
+                e.Handled = true;
+                SearchBar.Visibility = Visibility.Visible;
+                SearchBox.Focus(FocusState.Programmatic);
+            }
+            else if (e.VirtualKey == VirtualKey.Escape)
+            {
+                if (SearchBar.Visibility == Visibility.Visible) { e.Handled = true; CloseSearch_Click(null, null); }
+                else if (ReplyBar.Visibility == Visibility.Visible) { e.Handled = true; CancelReply_Click(this, null); }
+            }
         }
 
         static bool IsDown(VirtualKey key) =>

@@ -168,14 +168,20 @@
                         <Path Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" Fill="White" Width="20" Height="20" Visibility="{Binding SelfIconVisibility}"
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                    <!-- a grid, not a horizontal stack, so long names trim with an ellipsis before the time -->
+                    <Grid Grid.Column="1" Margin="12,0,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE718;" FontSize="12" Margin="0,0,6,0"
                                   Visibility="{Binding PinnedVisibility}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                        <TextBlock Text="{Binding Title, Converter={StaticResource EmojiText}}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
+                        <TextBlock Grid.Column="1" Text="{Binding Title, Converter={StaticResource EmojiText}}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" />
-                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="12" Margin="6,0,0,0"
+                        <FontIcon Grid.Column="2" FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="12" Margin="6,0,0,0"
                                   Visibility="{Binding MutedVisibility}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    </StackPanel>
+                    </Grid>
                     <TextBlock Grid.Column="2" Text="{Binding FormattedDate}" Margin="8,0,0,0" VerticalAlignment="Center"
                                Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastMessage, Converter={StaticResource EmojiText}}" Margin="12,0,0,0"
@@ -183,7 +189,7 @@
                                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                     <Border Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" MinWidth="20" Height="20" Padding="6,0"
                             CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Background="{ThemeResource SystemControlBackgroundAccentBrush}" Visibility="{Binding UnreadVisibility}">
+                            Background="{Binding UnreadBrush}" Visibility="{Binding UnreadVisibility}">
                         <TextBlock Text="{Binding UnreadCount}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
