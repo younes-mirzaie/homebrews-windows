@@ -102,3 +102,16 @@ namespace System.IO
         }
     }
 }
+
+namespace RetroTel
+{
+    /// <summary>StorageFolder.TryGetItemAsync is Windows 10 only: the same for 8.1 (null when missing).</summary>
+    public static class StorageFolderShim
+    {
+        public static async System.Threading.Tasks.Task<Windows.Storage.IStorageItem> TryGetItemAsync(this Windows.Storage.StorageFolder folder, string name)
+        {
+            try { return await folder.GetItemAsync(name); }
+            catch (System.IO.FileNotFoundException) { return null; }
+        }
+    }
+}

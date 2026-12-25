@@ -53,12 +53,14 @@ namespace RetroTel
             Web.NavigationCompleted += (s, e) => { Busy.Visibility = Visibility.Collapsed; var u = InjectAsync(); };
             Web.NavigationStarting += (s, e) => { if (IsEvent(e.Uri)) { e.Cancel = true; OnEvent(e.Uri); } };
             Web.FrameNavigationStarting += (s, e) => { if (IsEvent(e.Uri)) { e.Cancel = true; OnEvent(e.Uri); } };
+#if !WINDOWS_PHONE_APP
             Web.UnsupportedUriSchemeIdentified += (s, e) => { if (IsEvent(e.Uri)) { e.Handled = true; OnEvent(e.Uri); } };
             Web.NewWindowRequested += async (s, e) =>
             {
                 e.Handled = true;
                 if (e.Uri != null && (e.Uri.Scheme == "https" || e.Uri.Scheme == "http")) await Links.OpenAsync(e.Uri);
             };
+#endif
             Web.SizeChanged += (s, e) => SendViewport();
             _prolong.Tick += async (s, e) =>
             {

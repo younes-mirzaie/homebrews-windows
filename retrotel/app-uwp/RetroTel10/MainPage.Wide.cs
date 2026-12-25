@@ -20,6 +20,7 @@ namespace RetroTel
         public bool HandleBack() { return false; }
         void ChatOpened(ChatItemViewModel chat) { }
         void ReselectOpenChat() { }
+        public static bool CloseDetail(Page page) { return false; }
 #else
         const double WideFrom = 720;   // the master/details breakpoint
         const double ListWidth = 360;

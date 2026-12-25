@@ -275,7 +275,7 @@ namespace RetroTel
                     break;
                 }
             App.StartOver(typeof(MainPage));
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         void ShowStep(Step step)

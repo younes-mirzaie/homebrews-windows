@@ -546,7 +546,7 @@ namespace RetroTel
                 await Ui.AlertAsync("Pick a time in the future.", "Schedule message");
                 return;
             }
-            await SendTextAsync(false, (int)when.ToUnixTimeSeconds());
+            await SendTextAsync(false, (int)TgApi.ToUnix(when.UtcDateTime));
         }
 
         async Task ShowScheduledAsync()
@@ -617,7 +617,7 @@ namespace RetroTel
                 await Messages.SendMessageAsync(_chat.PeerId, _chat.AccessHash, _chat.PeerType, text, local.ReplyToMsgId, silent, scheduleUnix);
                 if (local.DeliveryStatus == 0) local.DeliveryStatus = 1;
                 if (scheduleUnix > 0)
-                    await Ui.AlertAsync("Scheduled for " + DateTimeOffset.FromUnixTimeSeconds(scheduleUnix).ToLocalTime().ToString("g") +
+                    await Ui.AlertAsync("Scheduled for " + TgApi.FromUnix(scheduleUnix).ToString("g") +
                         ". You can see it under More, Scheduled messages.", "Message scheduled");
             }
             catch (Exception ex)
@@ -1326,7 +1326,7 @@ namespace RetroTel
                     msg.DocumentId, msg.DocumentAccessHash, msg.DocumentFileReference, msg.DocumentSize);
                 string name = string.IsNullOrEmpty(msg.DocumentName) ? "file" : msg.DocumentName;
                 foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-                StorageFile file = await Windows.Storage.DownloadsFolder.CreateFileAsync(name, CreationCollisionOption.GenerateUniqueName);
+                StorageFile file = await Ui.CreateDownloadAsync(name);
                 await FileIO.WriteBytesAsync(file, bytes);
                 SetBusy(false);
                 if (!await Windows.System.Launcher.LaunchFileAsync(file))
@@ -1395,8 +1395,13 @@ namespace RetroTel
 
         async Task SendLocationAsync()
         {
+#if WINDOWS_PHONE_APP
+            // 8.1 asks no question first; reading the position fails when location is off
+            if (false)
+#else
             var access = await Windows.Devices.Geolocation.Geolocator.RequestAccessAsync();
             if (access != Windows.Devices.Geolocation.GeolocationAccessStatus.Allowed)
+#endif
             {
                 if (await Ui.ConfirmAsync("RetroTel can't use your location. You can turn it on in Settings, Privacy, Location.", "Location is off", "Open Settings"))
                     await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-location"));
@@ -1610,7 +1615,7 @@ namespace RetroTel
 
         Task OnUi(DispatchedHandler action)
         {
-            if (Dispatcher.HasThreadAccess) { action(); return Task.CompletedTask; }
+            if (Dispatcher.HasThreadAccess) { action(); return Task.FromResult(true); }
             return Dispatcher.RunAsync(CoreDispatcherPriority.Normal, action).AsTask();
         }
 

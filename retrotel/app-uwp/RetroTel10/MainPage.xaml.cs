@@ -375,7 +375,7 @@ namespace RetroTel
 
         Task OnUi(DispatchedHandler action)
         {
-            if (Dispatcher.HasThreadAccess) { action(); return Task.CompletedTask; }
+            if (Dispatcher.HasThreadAccess) { action(); return Task.FromResult(true); }
             return Dispatcher.RunAsync(CoreDispatcherPriority.Normal, action).AsTask();
         }
 

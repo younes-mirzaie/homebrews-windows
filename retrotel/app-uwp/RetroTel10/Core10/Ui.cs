@@ -174,6 +174,17 @@ namespace RetroTel
             return mdl2;
         }
 
+        /// <summary>A new file for a download: Downloads on Windows 10; on 8.1 (no Downloads folder for apps) RetroTel's own.</summary>
+        public static async System.Threading.Tasks.Task<Windows.Storage.StorageFile> CreateDownloadAsync(string name)
+        {
+#if WINDOWS_PHONE_APP
+            var folder = await Windows.Storage.ApplicationData.Current.LocalFolder.CreateFolderAsync("Downloads", Windows.Storage.CreationCollisionOption.OpenIfExists);
+            return await folder.CreateFileAsync(name, Windows.Storage.CreationCollisionOption.GenerateUniqueName);
+#else
+            return await Windows.Storage.DownloadsFolder.CreateFileAsync(name, Windows.Storage.CreationCollisionOption.GenerateUniqueName);
+#endif
+        }
+
         /// <summary>A menu for press and hold (and right-click on Windows 10).</summary>
         public static void SetContextMenu(FrameworkElement element, MenuFlyout menu)
         {

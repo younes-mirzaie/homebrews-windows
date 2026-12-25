@@ -119,7 +119,7 @@ namespace RetroTel
                 byte[] bytes = await new MediaService(TgSession.RpcEngine).LoadDocumentBytesAsync(m.DocumentId, m.DocumentAccessHash, m.DocumentFileReference, m.DocumentSize);
                 string name = string.IsNullOrEmpty(m.DocumentName) || voice ? "voice.ogg" : m.DocumentName;
                 foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-                var file = await DownloadsFolder.CreateFileAsync(name, CreationCollisionOption.GenerateUniqueName);
+                var file = await Ui.CreateDownloadAsync(name);
                 await FileIO.WriteBytesAsync(file, bytes);
                 Busy.Visibility = Visibility.Collapsed;
                 if (!await Windows.System.Launcher.LaunchFileAsync(file))

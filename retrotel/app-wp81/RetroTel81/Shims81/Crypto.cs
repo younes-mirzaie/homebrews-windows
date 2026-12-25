@@ -1,4 +1,4 @@
-// Windows Phone 8.1 (WinRT) has no System.Security.Cryptography. The shared core only needs a
+﻿// Windows Phone 8.1 (WinRT) has no System.Security.Cryptography. The shared core only needs a
 // random number generator and SHA-1/SHA-256, so these stand-ins give it the same names on top of
 // Windows.Security.Cryptography.
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -54,5 +54,12 @@ namespace System.Security.Cryptography
     {
         SHA256() : base(HashAlgorithmNames.Sha256) { }
         public static SHA256 Create() { return new SHA256(); }
+    }
+
+    /// <summary>Not in Windows Phone 8.1's .NET; the core throws it when a handshake check fails.</summary>
+    public class CryptographicException : Exception
+    {
+        public CryptographicException() { }
+        public CryptographicException(string message) : base(message) { }
     }
 }
