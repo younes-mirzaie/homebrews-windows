@@ -69,6 +69,7 @@ static class Program
             var pairing = new Pairing("123456");
             pairing.Changed += () => Console.WriteLine("linked: " + string.Join(", ", pairing.Devices.Select(d => d.Name)));
             var server = new WebServer(new Folder(a[1]), pairing, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../web/index.html")));
+            server.Name = "Stand-in " + a[2];
             server.Clearing.Changed += () => Console.WriteLine("clearing: " + server.Clearing.State.Replace('\n', ' ').Replace('\t', ' '));
             new Thread(() =>
             {

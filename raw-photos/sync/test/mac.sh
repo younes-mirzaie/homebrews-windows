@@ -77,7 +77,7 @@ ui settings "" || fail "opening the settings"
 wait_for "the update switch" 'ui AXCheckBox ""'
 wait_for "keeping the update setting" '[ "$(setting noUpdates)" = true ]'
 screencapture -x "$shots/mac-settings.png"
-wait_for "the unlink button" 'ui "button after" "Linked phone"'
+wait_for "the unlink button" 'ui "button after" "Stand-in 8096"'
 sleep 1; screencapture -x "$shots/mac-unlink.png"
 wait_for "the unlink question" 'ui AXButton "Unlink phone"'
 wait_for "unlinking" '[ -z "$(setting token)" ]'

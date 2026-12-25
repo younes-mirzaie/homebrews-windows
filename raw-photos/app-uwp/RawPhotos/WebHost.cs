@@ -22,6 +22,7 @@ using Windows.ApplicationModel.ExtendedExecution.Foreground;
 using Windows.Networking;
 using Windows.Networking.Connectivity;
 using Windows.Networking.Sockets;
+using Windows.Security.ExchangeActiveSyncProvisioning;
 using Windows.Storage;
 using Windows.System.Display;
 using Windows.UI.Core;
@@ -207,6 +208,7 @@ namespace RawPhotos
                         await s.CopyToAsync(m);
                         _server = new WebServer(_photos, Pairing, m.ToArray());
                     }
+                    _server.Name = new EasClientDeviceInformation().FriendlyName;
                     _server.Clearing = _photos.Clearing;
                     _server.Downloading += CountDownload;
                     _server.Closing = () => _closing?.Invoke() == true;
