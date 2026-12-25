@@ -60,5 +60,18 @@ save(M + "StoreLogo.png", 120, 120, 0.66, CYAN)
 save(M + "WideLogo.png", 744, 360, 0.46, CYAN, by_height=True)
 save(M + "BadgeLogo.png", 58, 58, 0.92)
 
+# Windows Phone 8.1 WinRT front (scale-240 = the 820's and 540's 1.5x is drawn from these; tiles
+# transparent over the manifest's #1BA1E2 background, like the Windows 10 front)
+W = "app-wp81/RetroTel81/Assets/"
+for sc, f in ((100, 1), (140, 1.4), (240, 2.4)):
+    i = lambda v: int(round(v * f))
+    save(W + "Square150x150Logo.scale-%d.png" % sc, i(150), i(150), 0.46)
+    save(W + "Square71x71Logo.scale-%d.png" % sc, i(71), i(71), 0.56)
+    save(W + "Wide310x150Logo.scale-%d.png" % sc, i(310), i(150), 0.46, by_height=True)
+    save(W + "Square44x44Logo.scale-%d.png" % sc, i(44), i(44), 0.72)
+    save(W + "SplashScreen.scale-%d.png" % sc, i(480), i(800), 0.36, CYAN)
+    save(W + "BadgeLogo.scale-%d.png" % sc, i(24), i(24), 0.92)
+    save(W + "StoreLogo.scale-%d.png" % sc, i(50), i(50), 0.66, CYAN)
+
 # Unesbrews catalog icon
 render(300, 300, 300 * 0.66, CYAN).save(os.path.join(ROOT, "art/catalog.png"), optimize=True)
