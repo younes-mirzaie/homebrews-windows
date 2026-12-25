@@ -52,6 +52,12 @@ namespace RetroTel
             accounts.Opening += (s, e) => FillAccountsMenu(accounts);
             Ui.SetContextMenu(MeButton, accounts);
             SetUpWide();
+            // rows carry their kind (never names or text) as an automation id, for UI checks
+            ChatsList.ContainerContentChanging += (s, a) =>
+            {
+                var c = a.Item as ChatItemViewModel;
+                if (c != null && a.ItemContainer != null) Windows.UI.Xaml.Automation.AutomationProperties.SetAutomationId(a.ItemContainer, c.RowKind);
+            };
             StartListening();
         }
 

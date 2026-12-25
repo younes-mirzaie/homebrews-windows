@@ -168,6 +168,10 @@ namespace MetroTelegram.ViewModels
 
         public int ReadOutboxMaxId { get; set; }
 
+        /// <summary>The row's kind for UI Automation (no names or text): channel, bot, group, user or special, then read or unread.</summary>
+        public string RowKind => (SpecialRow != 0 || IsSelf ? "special" : IsChannel ? "channel" : IsBot ? "bot" : PeerType == 1 ? "user" : "group")
+            + (UnreadCount > 0 ? "-unread" : "-read");
+
         /// <summary>Placeholder picture color, the same as in official apps (accent for Saved, Archived and the top rows).</summary>
         public Windows.UI.Xaml.Media.Brush AvatarBrush => SpecialRow == 1 || SpecialRow == 3 || SpecialRow == 4 || IsSelf ? PeerColors.Accent : PeerColors.Avatar(Id);
 
