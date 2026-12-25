@@ -29,9 +29,14 @@ namespace MetroTelegram.ViewModels
         public bool IsMuted
         {
             get { return _isMuted; }
-            set { _isMuted = value; OnPropertyChanged(); OnPropertyChanged(nameof(MutedVisibility)); }
+            set { _isMuted = value; OnPropertyChanged(); OnPropertyChanged(nameof(MutedVisibility)); OnPropertyChanged(nameof(UnreadBrush)); }
         }
         public Visibility MutedVisibility => IsMuted ? Visibility.Visible : Visibility.Collapsed;
+        /// <summary>Unread count badge: accent, or gray for a muted chat (as official apps do).</summary>
+        public Windows.UI.Xaml.Media.Brush UnreadBrush => IsMuted ? MutedGray : PeerColors.Accent;
+        // the same mid gray on light and dark, so white numbers stay readable on both
+        static Windows.UI.Xaml.Media.Brush _mutedGray;
+        static Windows.UI.Xaml.Media.Brush MutedGray => _mutedGray ?? (_mutedGray = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x8A, 0x8A, 0x8E)));
         public bool IsArchived { get; set; }
         public bool IsContact { get; set; }
         public bool IsBot { get; set; }

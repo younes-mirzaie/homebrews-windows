@@ -25,7 +25,7 @@
         </Style>
         <!-- one bot button: inline ones under a message, reply keyboard ones above the text box -->
         <DataTemplate x:Key="BotButtonTemplate">
-            <Button Click="BotButton_Click" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" MinHeight="40"
+            <Button Click="BotButton_Click" AutomationProperties.Name="{Binding Text}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" MinHeight="40"
                     Padding="8,4" Opacity="{Binding Opacity}">
                 <Grid>
                     <TextBlock Text="{Binding Text}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
@@ -79,8 +79,8 @@
             </StackPanel>
             </Button>
             <Button x:Name="MoreButton" Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center"
-                    Click="More_Click" ToolTipService.ToolTip="More">
-                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE712;" FontSize="16" />
+                    Click="More_Click" ToolTipService.ToolTip="More" AutomationProperties.Name="More">
+                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE712;" FontSize="20" />
             </Button>
         </Grid>
         <StackPanel Grid.Row="1">
@@ -103,8 +103,8 @@
                 <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search in this chat" QueryIcon="Find"
                                 QuerySubmitted="SearchBox_QuerySubmitted" />
                 <Button Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center" Click="CloseSearch_Click"
-                        ToolTipService.ToolTip="Close search">
-                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE711;" FontSize="16" />
+                        ToolTipService.ToolTip="Close search" AutomationProperties.Name="Close search">
+                    <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE711;" FontSize="20" />
                 </Button>
             </Grid>
             <ProgressBar x:Name="Busy" IsIndeterminate="False" Visibility="Collapsed" />
@@ -333,7 +333,7 @@
         </ListView>
         <!-- after jumping to an older pinned message -->
         <Button x:Name="LatestButton" Grid.Row="2" Visibility="Collapsed" Click="Latest_Click" Width="48" Height="48" Margin="0,0,12,12"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="0" ToolTipService.ToolTip="Latest messages"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="0" ToolTipService.ToolTip="Latest messages" AutomationProperties.Name="Latest messages"
                 Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
             <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74B;" FontSize="16" />
         </Button>
@@ -352,8 +352,8 @@
                 </StackPanel>
             </Border>
             <Button Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center" Click="CancelReply_Click"
-                    ToolTipService.ToolTip="Cancel reply">
-                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE711;" FontSize="16" />
+                    ToolTipService.ToolTip="Cancel reply" AutomationProperties.Name="Cancel reply">
+                <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE711;" FontSize="20" />
             </Button>
         </Grid>
 
@@ -453,7 +453,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="AttachButton" Style="{StaticResource ComposeButton}" Click="Attach_Click" ToolTipService.ToolTip="Send a photo or file">
+            <Button x:Name="AttachButton" Style="{StaticResource ComposeButton}" Click="Attach_Click" ToolTipService.ToolTip="Send a photo or file" AutomationProperties.Name="Send a photo or file">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE723;" FontSize="20" />
             </Button>
             <!-- flat, like the Edge address bar: no box, thin dividers between the parts -->
@@ -479,19 +479,19 @@
                        Fill="{ThemeResource SystemControlForegroundBaseLowBrush}" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button x:Name="PickerButton" Style="{StaticResource ComposeButton}" Click="PickerToggle_Click"
-                        ToolTipService.ToolTip="Emoji, stickers and GIFs">
+                        ToolTipService.ToolTip="Emoji, stickers and GIFs" AutomationProperties.Name="Emoji, stickers and GIFs">
                     <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE76E;" FontSize="20" />
                 </Button>
                 <Button x:Name="CommandsButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="Commands_Click"
-                        ToolTipService.ToolTip="Commands and quick replies">
+                        ToolTipService.ToolTip="Commands and quick replies" AutomationProperties.Name="Commands and quick replies">
                     <TextBlock Text="/" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 </Button>
                 <Button x:Name="KeyboardButton" Style="{StaticResource ComposeButton}" Visibility="Collapsed" Click="KeyboardToggle_Click"
-                        ToolTipService.ToolTip="Bot keyboard">
+                        ToolTipService.ToolTip="Bot keyboard" AutomationProperties.Name="Bot keyboard">
                     <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE765;" FontSize="20" />
                 </Button>
             </StackPanel>
-            <Button x:Name="SendButton" Grid.Column="3" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send (press and hold for more)">
+            <Button x:Name="SendButton" Grid.Column="3" Style="{StaticResource ComposeButton}" Click="Send_Click" ToolTipService.ToolTip="Send (press and hold for more)" AutomationProperties.Name="Send (press and hold for more)">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE724;" FontSize="20"
                           Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
             </Button>
@@ -503,13 +503,14 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="ChannelMuteButton" Style="{StaticResource ChannelBarButton}" Click="ChannelMute_Click">
+            <Button x:Name="ChannelMuteButton" Style="{StaticResource ChannelBarButton}" Click="ChannelMute_Click"
+                    AutomationProperties.Name="{Binding Text, ElementName=ChannelMuteText}">
                 <StackPanel>
                     <FontIcon x:Name="ChannelMuteIcon" FontFamily="{StaticResource IconFont}" Glyph="&#xE74F;" FontSize="20" />
                     <TextBlock x:Name="ChannelMuteText" Text="Mute" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="1" Style="{StaticResource ChannelBarButton}" Click="ChannelGift_Click">
+            <Button Grid.Column="1" Style="{StaticResource ChannelBarButton}" Click="ChannelGift_Click" AutomationProperties.Name="Gift" ToolTipService.ToolTip="Send a gift">
                 <StackPanel>
                     <!-- MDL2 on the 950 has no gift glyph, so it's drawn: a box, its lid and a ribbon -->
                     <Path Width="20" Height="20" HorizontalAlignment="Center" StrokeThickness="1.3" StrokeLineJoin="Round"
@@ -518,7 +519,7 @@
                     <TextBlock Text="Gift" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="2" Style="{StaticResource ChannelBarButton}" Click="ChannelSearch_Click">
+            <Button Grid.Column="2" Style="{StaticResource ChannelBarButton}" Click="ChannelSearch_Click" AutomationProperties.Name="Search" ToolTipService.ToolTip="Search in this channel">
                 <StackPanel>
                     <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" FontSize="20" />
                     <TextBlock Text="Search" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" Margin="0,4,0,0" />

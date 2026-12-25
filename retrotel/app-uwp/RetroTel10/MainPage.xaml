@@ -51,14 +51,14 @@
                     </Grid>
                 </Button>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <AppBarButton x:Name="AddContactButton" IsCompact="True" Width="48" Height="48" Label="Add contact" ToolTipService.ToolTip="Add contact"
+                    <AppBarButton x:Name="AddContactButton" IsCompact="True" Width="48" Height="48" Label="Add contact" ToolTipService.ToolTip="Add contact" AutomationProperties.Name="Add contact"
                                   Click="AddContact_Click" Visibility="Collapsed">
                         <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FA;" /></AppBarButton.Icon>
                     </AppBarButton>
-                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Search" ToolTipService.ToolTip="Search" Click="Search_Click">
+                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Search" ToolTipService.ToolTip="Search" AutomationProperties.Name="Search" Click="Search_Click">
                         <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" /></AppBarButton.Icon>
                     </AppBarButton>
-                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Saved" ToolTipService.ToolTip="Saved Messages" Click="Saved_Click">
+                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Saved" ToolTipService.ToolTip="Saved Messages" AutomationProperties.Name="Saved Messages" Click="Saved_Click">
                         <!-- a bookmark ribbon in MDL2's 1 px line; MDL2 has no ribbon glyph -->
                         <AppBarButton.Icon><PathIcon Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" /></AppBarButton.Icon>
                     </AppBarButton>
