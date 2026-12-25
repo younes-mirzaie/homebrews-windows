@@ -79,7 +79,7 @@ namespace MetroTelegram.TL
 
         /// <summary>Secret chat updates, for SecretChats (raised on a background thread).</summary>
         public static event EventHandler<EncryptedUpdateEventArgs> EncryptedUpdate;
-        /// <summary>Chats were pinned, unpinned, reordered or archived elsewhere: the list should reload.</summary>
+        /// <summary>Chats were pinned, archived, read, marked or moved between folders elsewhere: the list should reload.</summary>
         public static event EventHandler DialogsChanged;
         public event EventHandler<IncomingMessageEventArgs> MessageReceived;
         public event EventHandler<OutboxReadEventArgs> OutboxRead;
@@ -247,6 +247,12 @@ namespace MetroTelegram.TL
                 case "updateDialogPinned":
                 case "updatePinnedDialogs":
                 case "updateFolderPeers":
+                case "updateDialogUnreadMark":
+                case "updateReadHistoryInbox":
+                case "updateReadChannelInbox":
+                case "updateDialogFilter":
+                case "updateDialogFilters":
+                case "updateDialogFilterOrder":
                     DialogsChanged?.Invoke(this, EventArgs.Empty);
                     break;
                 case "updateLoginToken":
