@@ -27,6 +27,12 @@ namespace MetroTelegram.TL
         public MessageItemViewModel Message { get; set; }
     }
 
+    public class InboxReadEventArgs : EventArgs
+    {
+        public long PeerId { get; set; }
+        public int StillUnread { get; set; }
+    }
+
     public class EncryptedUpdateEventArgs : EventArgs
     {
         public TlObject Update;
@@ -81,6 +87,8 @@ namespace MetroTelegram.TL
         public static event EventHandler<EncryptedUpdateEventArgs> EncryptedUpdate;
         /// <summary>Chats were pinned, archived, read, marked or moved between folders elsewhere: the list should reload.</summary>
         public static event EventHandler DialogsChanged;
+        /// <summary>Messages in a chat were read (here or on another device): how many are still unread.</summary>
+        public static event EventHandler<InboxReadEventArgs> InboxRead;
         public event EventHandler<IncomingMessageEventArgs> MessageReceived;
         public event EventHandler<OutboxReadEventArgs> OutboxRead;
         public event EventHandler<UserTypingEventArgs> UserTyping;
@@ -248,12 +256,16 @@ namespace MetroTelegram.TL
                 case "updatePinnedDialogs":
                 case "updateFolderPeers":
                 case "updateDialogUnreadMark":
-                case "updateReadHistoryInbox":
-                case "updateReadChannelInbox":
                 case "updateDialogFilter":
                 case "updateDialogFilters":
                 case "updateDialogFilterOrder":
                     DialogsChanged?.Invoke(this, EventArgs.Empty);
+                    break;
+                case "updateReadHistoryInbox":
+                    InboxRead?.Invoke(this, new InboxReadEventArgs { PeerId = TgApi.PeerId(up.Obj("peer")), StillUnread = up.Int("still_unread_count") });
+                    break;
+                case "updateReadChannelInbox":
+                    InboxRead?.Invoke(this, new InboxReadEventArgs { PeerId = up.Long("channel_id"), StillUnread = up.Int("still_unread_count") });
                     break;
                 case "updateLoginToken":
                     if (LoginTokenUpdated != null) LoginTokenUpdated(this, EventArgs.Empty);

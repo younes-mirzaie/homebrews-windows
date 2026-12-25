@@ -37,7 +37,11 @@ namespace RetroTel
             // on a PC the backgrounds run up under the caption buttons; the content starts below them
             TitleBar.InsetChanged += (s, e) => ApplyTitleInset();
             ApplyTitleInset();
-            SizeChanged += (s, e) => ApplyWidth(e.NewSize.Width);
+            // not inside SizeChanged itself: going narrow can navigate, which must not happen mid-layout
+            SizeChanged += (s, e) =>
+            {
+                var u = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => { if (Frame != null && Frame.Content == this) ApplyWidth(ActualWidth); });
+            };
             DetailFrame.Navigated += (s, e) =>
             {
                 bool blank = e.SourcePageType == typeof(Page);

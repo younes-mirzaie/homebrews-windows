@@ -1,4 +1,4 @@
-// Keeps the chat list current while the app runs: new messages move their chat up, pins and
+﻿// Keeps the chat list current while the app runs: new messages move their chat up, pins and
 // archive changes (here or on another device) put rows where Telegram has them.
 using System;
 using System.Linq;
@@ -16,6 +16,7 @@ namespace RetroTel
         static MainPage _current;
         static bool _listening;
         DispatcherTimer _reload;
+        bool _reloadOnReturn;
 
         /// <summary>Called once from the constructor: the list listens for the whole time the app runs.</summary>
         void StartListening()
@@ -25,6 +26,12 @@ namespace RetroTel
             _listening = true;
             TgSession.MessageReceived += (s, e) => OnUiThread(() => OnListMessage(e));
             UpdatesService.DialogsChanged += (s, e) => OnUiThread(ListChanged);
+            UpdatesService.InboxRead += (s, e) => OnUiThread(() =>
+            {
+                long id = Math.Abs(e.PeerId);
+                var row = Model.Dialogs.FirstOrDefault(d => d.SpecialRow == 0 && Math.Abs(d.Id) == id);
+                if (row != null) row.UnreadCount = Math.Max(0, e.StillUnread);
+            });
         }
 
         static void OnUiThread(Action action)
@@ -56,6 +63,8 @@ namespace RetroTel
                 page._reload.Tick += async (s, e) =>
                 {
                     page._reload.Stop();
+                    // off screen (a chat is open full screen): the list reloads when it comes back
+                    if (page.Frame == null || page.Frame.Content != page) { page._reloadOnReturn = true; return; }
                     await page.LoadAsync();
                     page.ReselectOpenChat();
                 };

@@ -86,7 +86,9 @@ namespace RetroTel
             }
             SecretChats.Changed += OnSecretChanged;
             ShowBackButton();
-            if (!_loadedOnce || e.NavigationMode != NavigationMode.Back) await LoadAsync();
+            bool stale = _reloadOnReturn;
+            _reloadOnReturn = false;
+            if (!_loadedOnce || stale || e.NavigationMode != NavigationMode.Back) await LoadAsync();
             else AddSecretChats();
         }
 

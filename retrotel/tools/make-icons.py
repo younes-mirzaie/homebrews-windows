@@ -70,7 +70,8 @@ for sc, f in ((100, 1), (140, 1.4), (240, 2.4)):
     save(W + "Wide310x150Logo.scale-%d.png" % sc, i(310), i(150), 0.46, by_height=True)
     save(W + "Square44x44Logo.scale-%d.png" % sc, i(44), i(44), 0.72)
     save(W + "SplashScreen.scale-%d.png" % sc, i(480), i(800), 0.36, CYAN)
-    save(W + "BadgeLogo.scale-%d.png" % sc, i(24), i(24), 0.92)
+    # the 8.1 packager wants badges rounded down (33 px at 140%)
+    save(W + "BadgeLogo.scale-%d.png" % sc, int(24 * f), int(24 * f), 0.92)
     save(W + "StoreLogo.scale-%d.png" % sc, i(50), i(50), 0.66, CYAN)
 
 # Unesbrews catalog icon
