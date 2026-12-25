@@ -28,7 +28,9 @@ namespace RetroTel
             _args = e.Parameter as ProfileArgs;
             if (_args == null) return;
             Tabs.Title = (_args.Title ?? "Shared media").ToUpper();
-            var u = LoadAsync("photoVideo");
+            // opened from the profile's Files, Links or Voice: start there (the tab change loads it)
+            if (_args.Tab > 0 && _args.Tab < Tabs.Items.Count) Tabs.SelectedIndex = _args.Tab;
+            else { var u = LoadAsync("photoVideo"); }
         }
 
         void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -62,7 +64,7 @@ namespace RetroTel
             finally { Busy.Visibility = Visibility.Collapsed; }
         }
 
-        static async Task LoadThumbsAsync(List<MessageItemViewModel> list)
+        internal static async Task LoadThumbsAsync(IEnumerable<MessageItemViewModel> list)
         {
             var media = new MediaService(TgSession.RpcEngine);
             foreach (var m in list)
@@ -82,15 +84,26 @@ namespace RetroTel
         {
             var m = e.ClickedItem as MessageItemViewModel;
             if (m == null) return;
-            if (m.IsVideo || m.IsVoice)
+            if (m.IsVoice) { await OpenFileAsync(m, true); return; }
+            if (OpenMedia(m, _args.Title)) return;
+            if (m.HasDocument) { await OpenFileAsync(m, false); return; }
+            Uri uri;
+            string link = m.LinkLabel ?? "";
+            if (!link.Contains("://")) link = "http://" + link;
+            if (Uri.TryCreate(link, UriKind.Absolute, out uri)) await Links.OpenAsync(uri);
+        }
+
+        /// <summary>A photo or video opens full screen. False for anything else.</summary>
+        internal static bool OpenMedia(MessageItemViewModel m, string title)
+        {
+            if (m.IsVideo)
             {
-                if (m.IsVoice) { await OpenFileAsync(m, true); return; }
                 App.Root.Navigate(typeof(VideoPage), new VideoArgs
                 {
                     Id = m.DocumentId, AccessHash = m.DocumentAccessHash, FileReference = m.DocumentFileReference,
                     Size = m.DocumentSize, IsGif = m.IsGif, Name = m.DocumentName
                 });
-                return;
+                return true;
             }
             if (m.PhotoId != 0)
             {
@@ -98,15 +111,11 @@ namespace RetroTel
                 {
                     PhotoId = m.PhotoId, AccessHash = m.PhotoAccessHash, FileReference = m.PhotoFileReference,
                     Size = !string.IsNullOrEmpty(m.PhotoFullThumbSize) ? m.PhotoFullThumbSize : "y",
-                    Preview = m.PhotoImage, Title = _args.Title,
+                    Preview = m.PhotoImage, Title = title,
                 });
-                return;
+                return true;
             }
-            if (m.HasDocument) { await OpenFileAsync(m, false); return; }
-            Uri uri;
-            string link = m.LinkLabel ?? "";
-            if (!link.Contains("://")) link = "http://" + link;
-            if (Uri.TryCreate(link, UriKind.Absolute, out uri)) await Links.OpenAsync(uri);
+            return false;
         }
 
         // files open like in the chat: saved to Downloads, then opened with their app

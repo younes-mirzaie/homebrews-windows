@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using MetroTelegram;
+using MetroTelegram.Services;
 using MetroTelegram.TL;
 using MetroTelegram.ViewModels;
 using Windows.UI.Xaml;
@@ -20,6 +21,7 @@ namespace RetroTel
         public string Title;
         public BitmapImage Picture;
         public bool CanMessage;   // opened from a group: offer a private chat
+        public int Tab;           // shared media: 0 media, 1 files, 2 links, 3 voice
     }
 
     public sealed partial class ProfilePage : Page
@@ -28,6 +30,78 @@ namespace RetroTel
         FullProfileResult _profile;
 
         public ProfilePage() { InitializeComponent(); }
+
+#if !WINDOWS_PHONE_APP
+        // ---------------- shared photos and videos under the profile, loading as you scroll ----------------
+
+        readonly System.Collections.ObjectModel.ObservableCollection<MessageItemViewModel> _media = new System.Collections.ObjectModel.ObservableCollection<MessageItemViewModel>();
+        bool _mediaLoading, _mediaDone;
+        ScrollViewer _scroller;
+        const int MediaPage = 60;
+
+        void StartMedia()
+        {
+            MediaGrid.ItemsSource = _media;
+            MediaGrid.Loaded += (s, e) =>
+            {
+                _scroller = Ui.FindChild<ScrollViewer>(MediaGrid);
+                if (_scroller != null)
+                    _scroller.ViewChanged += (s2, e2) => { if (_scroller.VerticalOffset > _scroller.ScrollableHeight - 600) { var u = LoadMoreMediaAsync(); } };
+            };
+            var first = LoadMoreMediaAsync();
+        }
+
+        async Task LoadMoreMediaAsync()
+        {
+            if (_mediaLoading || _mediaDone || _args == null) return;
+            _mediaLoading = true;
+            try
+            {
+                await TgSession.EnsureConnectedAsync();
+                int offset = _media.Count > 0 ? (int)_media[_media.Count - 1].Id : 0;
+                var page = await new MessagesService(TgSession.RpcEngine).GetSharedAsync(_args.Id, _args.AccessHash, _args.PeerType, "photoVideo", MediaPage, offset);
+                if (page.Count < MediaPage) _mediaDone = true;
+                foreach (var m in page) _media.Add(m);
+                MediaEmpty.Visibility = _media.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                _mediaLoading = false;
+                await SharedMediaPage.LoadThumbsAsync(page);
+            }
+            catch (Exception ex) { CrashLog.Note("profile media", ex); _mediaDone = true; }   // the profile itself still shows
+            finally { _mediaLoading = false; }
+            // a short first page may not fill the screen: keep going
+            if (!_mediaDone && _scroller != null && _scroller.ScrollableHeight - _scroller.VerticalOffset < 600) await LoadMoreMediaAsync();
+        }
+
+        // three or more tiles across, edge to edge between the 12 px gutters
+        void MediaGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var panel = MediaGrid.ItemsPanelRoot as ItemsWrapGrid;
+            if (panel == null) return;
+            double avail = e.NewSize.Width - 24;
+            int cols = Math.Max(3, (int)(avail / 128));
+            double size = Math.Floor(avail / cols);
+            if (size > 0 && panel.ItemWidth != size) { panel.ItemWidth = size; panel.ItemHeight = size; }
+        }
+
+        void MediaItem_Click(object sender, ItemClickEventArgs e)
+        {
+            var m = e.ClickedItem as MessageItemViewModel;
+            if (m != null) SharedMediaPage.OpenMedia(m, NameText.Text);
+        }
+
+        void SharedKind_Click(object sender, RoutedEventArgs e)
+        {
+            int tab = int.Parse((string)((FrameworkElement)sender).Tag);
+            Frame.Navigate(typeof(SharedMediaPage), new ProfileArgs { Id = _args.Id, AccessHash = _args.AccessHash, PeerType = _args.PeerType, Title = NameText.Text, Tab = tab });
+        }
+
+        void ShowInfoSection()
+        {
+            bool any = UsernamePanel.Visibility == Visibility.Visible || PhonePanel.Visibility == Visibility.Visible || BirthdayPanel.Visibility == Visibility.Visible
+                || AboutPanel.Visibility == Visibility.Visible || NotePanel.Visibility == Visibility.Visible;
+            InfoSection.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        }
+#endif
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
@@ -39,6 +113,10 @@ namespace RetroTel
             InitialsCircle.Fill = PeerColors.Avatar(_args.Id);
             ShowPicture(_args.Picture);
             MessageButton.Visibility = _args.CanMessage && _args.Id != TgApi.SelfId ? Visibility.Visible : Visibility.Collapsed;
+#if !WINDOWS_PHONE_APP
+            InfoSection.Visibility = Visibility.Collapsed;
+            StartMedia();
+#endif
             try
             {
                 await TgSession.EnsureConnectedAsync();
@@ -81,6 +159,9 @@ namespace RetroTel
             NoteButton.Visibility = DeleteContactButton.Visibility = p.IsContact ? Visibility.Visible : Visibility.Collapsed;
             Show(BirthdayPanel, BirthdayText, p.Birthday);
             Show(NotePanel, NoteText, p.Note);
+#if !WINDOWS_PHONE_APP
+            ShowInfoSection();
+#endif
         }
 
         ContactsService Contacts { get { return new ContactsService(TgSession.RpcEngine); } }
@@ -152,10 +233,12 @@ namespace RetroTel
             panel.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
         }
 
+#if WINDOWS_PHONE_APP
         void Media_Click(object sender, RoutedEventArgs e)
         {
             Frame.Navigate(typeof(SharedMediaPage), new ProfileArgs { Id = _args.Id, AccessHash = _args.AccessHash, PeerType = _args.PeerType, Title = NameText.Text });
         }
+#endif
 
         void Message_Click(object sender, RoutedEventArgs e)
         {

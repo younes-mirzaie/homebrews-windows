@@ -1,78 +1,140 @@
-﻿<Page
+<Page
     x:Class="RetroTel.ProfilePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-    <!-- A person's, group's or channel's profile: picture, name, status, username, phone, bio, and members. -->
+    <!-- A person's, group's or channel's profile, Windows 10 style: picture and name, action rows with icons,
+         an Info section, members, then the shared photos and videos as one grid that keeps loading as you
+         scroll. The whole page scrolls as one; the grid is virtualized. Files, links and voice open from the
+         Media header. -->
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <GridView x:Name="MediaGrid" SelectionMode="None" IsItemClickEnabled="True" ItemClick="MediaItem_Click"
+                  Padding="12,0,12,24" SizeChanged="MediaGrid_SizeChanged">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" ItemWidth="112" ItemHeight="112" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="2" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </Style>
+            </GridView.ItemContainerStyle>
+            <GridView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+                        <Image Source="{Binding PhotoImage}" Stretch="UniformToFill" />
+                        <Border Visibility="{Binding VideoBadgeVisibility}" Background="#99000000" Padding="4,1" Margin="4"
+                                HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                            <TextBlock Text="{Binding VideoBadge}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="White" />
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+
+            <GridView.Header>
+                <StackPanel Margin="-12,0,-12,0">
+                    <!-- picture, name and status -->
+                    <Grid Padding="12,24,12,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="72" Height="72" VerticalAlignment="Center">
+                            <Ellipse x:Name="InitialsCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                            <TextBlock x:Name="Initials" Foreground="White" Style="{StaticResource TitleTextBlockStyle}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse x:Name="Picture" Visibility="Collapsed">
+                                <Ellipse.Fill><ImageBrush x:Name="PictureBrush" Stretch="UniformToFill" /></Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="NameText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            <TextBlock x:Name="StatusText" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- actions -->
+                    <Button x:Name="MessageButton" Style="{StaticResource ActionRow}" Tag="&#xE8BD;" Content="Send message" Visibility="Collapsed" Click="Message_Click" />
+                    <Button x:Name="SecretButton" Style="{StaticResource ActionRow}" Tag="&#xE72E;" Content="Start secret chat" Visibility="Collapsed" Click="Secret_Click" />
+                    <StackPanel x:Name="ContactButtons" Visibility="Collapsed">
+                        <Button x:Name="ContactButton" Style="{StaticResource ActionRow}" Tag="&#xE8FA;" Content="Add to contacts" Click="Contact_Click" />
+                        <Button x:Name="NoteButton" Style="{StaticResource ActionRow}" Tag="&#xE70B;" Content="Note" Click="Note_Click" Visibility="Collapsed" />
+                        <Button x:Name="DeleteContactButton" Style="{StaticResource ActionRow}" Tag="&#xE74D;" Content="Delete contact" Click="DeleteContact_Click" Visibility="Collapsed" />
+                    </StackPanel>
+                    <Button x:Name="GiftsButton" Style="{StaticResource ActionRow}" Tag="&#xE734;" Content="Gifts" Visibility="Collapsed" Click="Gifts_Click" />
+
+                    <!-- info: label over value, 16 px apart -->
+                    <StackPanel x:Name="InfoSection" Padding="12,0">
+                        <TextBlock Text="Info" Style="{StaticResource SectionHeader}" />
+                        <StackPanel x:Name="UsernamePanel" Visibility="Collapsed" Margin="0,0,0,16">
+                            <TextBlock Text="Username" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                            <TextBlock x:Name="UsernameText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                        <StackPanel x:Name="PhonePanel" Visibility="Collapsed" Margin="0,0,0,16">
+                            <TextBlock Text="Phone" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                            <TextBlock x:Name="PhoneText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                        <StackPanel x:Name="BirthdayPanel" Visibility="Collapsed" Margin="0,0,0,16">
+                            <TextBlock Text="Birthday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                            <TextBlock x:Name="BirthdayText" Style="{StaticResource BodyTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Margin="0,0,0,16">
+                            <TextBlock x:Name="AboutLabel" Text="Bio" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                            <TextBlock x:Name="AboutText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                        <StackPanel x:Name="NotePanel" Visibility="Collapsed" Margin="0,0,0,16">
+                            <TextBlock Text="Your note (only you see it)" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                            <TextBlock x:Name="NoteText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- members of a group or channel -->
+                    <TextBlock x:Name="MembersHeader" Text="Members" Style="{StaticResource SectionHeader}" Margin="12,8,12,8" Visibility="Collapsed" />
+                    <ListView x:Name="MembersList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Member_Click"
+                              ScrollViewer.VerticalScrollMode="Disabled" ItemContainerStyle="{StaticResource RowContainer}">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="40" Height="40" VerticalAlignment="Center">
+                                        <Ellipse Fill="{Binding AvatarBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FullName}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
+                                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <!-- shared media: the grid below; the other kinds one tap away -->
+                    <Grid Padding="12,0" Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Media" Style="{StaticResource SectionHeader}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,8">
+                            <HyperlinkButton Content="Files" Tag="1" Click="SharedKind_Click" Margin="12,0,0,0" />
+                            <HyperlinkButton Content="Links" Tag="2" Click="SharedKind_Click" Margin="12,0,0,0" />
+                            <HyperlinkButton Content="Voice" Tag="3" Click="SharedKind_Click" Margin="12,0,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="MediaEmpty" Style="{StaticResource SecondaryText}" Margin="12,0,12,8" Visibility="Collapsed" Text="No photos or videos." />
+                </StackPanel>
+            </GridView.Header>
+        </GridView>
         <ProgressBar x:Name="Busy" IsIndeterminate="True" VerticalAlignment="Top" />
-        <ScrollViewer Grid.Row="1">
-            <StackPanel Margin="12,24,12,24">
-                <Grid Width="96" Height="96" HorizontalAlignment="Left">
-                    <Ellipse x:Name="InitialsCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
-                    <TextBlock x:Name="Initials" Foreground="White" Style="{StaticResource SubheaderTextBlockStyle}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <Ellipse x:Name="Picture" Visibility="Collapsed">
-                        <Ellipse.Fill><ImageBrush x:Name="PictureBrush" Stretch="UniformToFill" /></Ellipse.Fill>
-                    </Ellipse>
-                </Grid>
-                <TextBlock x:Name="NameText" Style="{StaticResource TitleTextBlockStyle}" Margin="0,12,0,0" />
-                <TextBlock x:Name="StatusText" Style="{StaticResource SecondaryText}" />
-
-                <Button x:Name="MessageButton" Content="Send message" Margin="0,16,0,0" Visibility="Collapsed" Click="Message_Click" />
-                <Button x:Name="SecretButton" Content="Start secret chat" Margin="0,8,0,0" Visibility="Collapsed" Click="Secret_Click" />
-                <Button x:Name="GiftsButton" Content="Gifts" Margin="0,8,0,0" Visibility="Collapsed" Click="Gifts_Click" />
-                <Button x:Name="MediaButton" Content="Shared media" Margin="0,8,0,0" Click="Media_Click" />
-                <StackPanel x:Name="ContactButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-                    <Button x:Name="ContactButton" Content="Add to contacts" Click="Contact_Click" Margin="0,0,8,0" />
-                    <Button x:Name="NoteButton" Content="Note" Click="Note_Click" Margin="0,0,8,0" Visibility="Collapsed" />
-                    <Button x:Name="DeleteContactButton" Content="Delete contact" Click="DeleteContact_Click" Visibility="Collapsed" />
-                </StackPanel>
-
-                <StackPanel x:Name="UsernamePanel" Visibility="Collapsed" Margin="0,24,0,0">
-                    <TextBlock Text="Username" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    <TextBlock x:Name="UsernameText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
-                </StackPanel>
-                <StackPanel x:Name="PhonePanel" Visibility="Collapsed" Margin="0,16,0,0">
-                    <TextBlock Text="Phone" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    <TextBlock x:Name="PhoneText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
-                </StackPanel>
-                <StackPanel x:Name="BirthdayPanel" Visibility="Collapsed" Margin="0,16,0,0">
-                    <TextBlock Text="Birthday" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    <TextBlock x:Name="BirthdayText" Style="{StaticResource BodyTextBlockStyle}" />
-                </StackPanel>
-                <StackPanel x:Name="NotePanel" Visibility="Collapsed" Margin="0,16,0,0">
-                    <TextBlock Text="Your note (only you see it)" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    <TextBlock x:Name="NoteText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
-                </StackPanel>
-                <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Margin="0,16,0,0">
-                    <TextBlock x:Name="AboutLabel" Text="Bio" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                    <TextBlock x:Name="AboutText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" />
-                </StackPanel>
-
-                <TextBlock x:Name="MembersHeader" Text="Members" Style="{StaticResource SectionHeader}" Visibility="Collapsed" />
-                <ListView x:Name="MembersList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Member_Click"
-                          ScrollViewer.VerticalScrollMode="Disabled" Margin="-12,0" ItemContainerStyle="{StaticResource RowContainer}">
-                    <ListView.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Padding="0,8">
-                                <TextBlock Text="{Binding FullName}" Style="{StaticResource BodyTextBlockStyle}" />
-                                <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </StackPanel>
-        </ScrollViewer>
     </Grid>
 </Page>
