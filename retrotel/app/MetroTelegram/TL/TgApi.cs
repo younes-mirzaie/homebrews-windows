@@ -340,6 +340,25 @@ namespace MetroTelegram.TL
                 IsOutgoing = m.Flag("out")
             };
 
+            // Saved Messages: everything is ours (right side) except what was forwarded from someone else,
+            // which shows on the left under its original sender, as in official apps
+            var fwd = m.Obj("fwd_from");
+            if (fwd != null && SelfId != 0 && PeerId(m.Obj("peer_id")) == SelfId)
+            {
+                long orig = PeerId(fwd.Obj("from_id"));
+                if (orig != SelfId)
+                {
+                    PeerInfo who = orig != 0 ? Find(peers, orig) : null;
+                    string name = who != null && !string.IsNullOrEmpty(who.Title) ? who.Title : fwd.Str("from_name");
+                    if (string.IsNullOrEmpty(name)) name = "Forwarded message";
+                    vm.IsOutgoing = false;
+                    vm.FromId = orig;
+                    vm.AuthorName = name;
+                    vm.AuthorInitials = Initials(name);
+                }
+                else vm.IsOutgoing = true;
+            }
+
             var reply = m.Obj("reply_to");
             if (reply != null && reply.Is("messageReplyHeader"))
             {
