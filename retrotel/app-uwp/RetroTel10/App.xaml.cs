@@ -81,6 +81,7 @@ namespace RetroTel
             {
                 frame = new Frame();
                 Window.Current.Content = frame;
+                TitleBar.SetUp(frame);
                 ApplyTheme();
 #if WINDOWS_PHONE_APP
                 // the phone's Back key: a page's own back first (close a panel), then the page before
@@ -183,6 +184,7 @@ namespace RetroTel
             if (root == null) return;
             string choice = ThemeChoice;
             root.RequestedTheme = choice == "light" ? ElementTheme.Light : choice == "dark" ? ElementTheme.Dark : ElementTheme.Default;
+            TitleBar.ApplyColors();
             // the phone's status bar keeps the system theme, so give its text the app's colors
 #if WINDOWS_PHONE_APP
             if (true)

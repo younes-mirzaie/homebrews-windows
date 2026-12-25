@@ -34,6 +34,9 @@ namespace RetroTel
 
         void SetUpWide()
         {
+            // on a PC the backgrounds run up under the caption buttons; the content starts below them
+            TitleBar.InsetChanged += (s, e) => ApplyTitleInset();
+            ApplyTitleInset();
             SizeChanged += (s, e) => ApplyWidth(e.NewSize.Width);
             DetailFrame.Navigated += (s, e) =>
             {
@@ -73,6 +76,13 @@ namespace RetroTel
                 if (page != null) Frame.Navigate(page, args);
             }
             ShowBackButton();
+        }
+
+        void ApplyTitleInset()
+        {
+            var top = new Thickness(0, TitleBar.Inset, 0, 0);
+            ListPane.Padding = top;
+            DetailPane.Padding = top;
         }
 
         /// <summary>

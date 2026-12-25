@@ -100,6 +100,7 @@
     <Compile Include="..\..\app-uwp\RetroTel10\Core10\Formatted.cs"><Link>Core10\Formatted.cs</Link></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\Core10\Links.cs"><Link>Core10\Links.cs</Link></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\Core10\Pickers.cs"><Link>Core10\Pickers.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\TitleBar.cs"><Link>Core10\TitleBar.cs</Link></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\Core10\UniformRow.cs"><Link>Core10\UniformRow.cs</Link></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Bots.cs"><Link>ChatPage.Bots.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Inline.cs"><Link>ChatPage.Inline.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>

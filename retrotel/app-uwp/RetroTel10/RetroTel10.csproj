@@ -152,6 +152,7 @@
     <Compile Include="Core10\Formatted.cs" />
     <Compile Include="Core10\Links.cs" />
     <Compile Include="Core10\Pickers.cs" />
+    <Compile Include="Core10\TitleBar.cs" />
     <Compile Include="Core10\UniformRow.cs" />
     <Compile Include="ChatPage.Bots.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
     <Compile Include="ChatPage.Inline.cs"><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
