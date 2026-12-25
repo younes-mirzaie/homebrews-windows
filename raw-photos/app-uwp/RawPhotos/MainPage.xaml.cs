@@ -38,6 +38,7 @@ namespace RawPhotos
             _loading = true;
             try
             {
+                await App.Photos.ClearAsync();
                 do
                 {
                     _again = false;

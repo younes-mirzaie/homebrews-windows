@@ -152,6 +152,7 @@ namespace RawPhotos
                 _lastUse = DateTime.UtcNow;
                 while (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastMoment && DateTime.UtcNow - LastUse() < Quiet)
                     await Task.Delay(250);
+                if (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastStart) await _photos.ClearAsync();
             }
             _closing = null;
             if (!_inFront) await PauseAsync();
@@ -206,6 +207,7 @@ namespace RawPhotos
                         await s.CopyToAsync(m);
                         _server = new WebServer(_photos, Pairing, m.ToArray());
                     }
+                    _server.Clearing = _photos.Clearing;
                     _server.Downloading += CountDownload;
                     _server.Closing = () => _closing?.Invoke() == true;
                 }

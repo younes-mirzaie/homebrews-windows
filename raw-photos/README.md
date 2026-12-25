@@ -11,9 +11,13 @@ computer over Wi-Fi.
 - **Synced to a folder**: [Rawzy](sync) for Windows and Mac, copies new
   raws into a folder on the computer. Link it by scanning its QR code with the phone; Web access lists
   the linked devices and unlinks them one by one.
+- **Cleared after copying**, if you want: off by default. With Clear copied photos on, a raw is deleted from the
+  phone 30 days, 2 weeks, 1 week or 24 hours after a linked computer proved that it has an exact copy.
 
-Photos are deleted only in the app on the phone, and only the raw: a JPEG the camera saved with it
-stays. Browsers and the sync app can only read. The web side is plain http, so use it on a
+Only the app on the phone deletes photos, and only the raw: a JPEG the camera saved with it
+stays. Browsers and the sync app can only read. For clearing, the sync app sends the SHA-256 of its copy, read back
+from its drive, and the phone compares it with its own photo. The wait starts then; a photo that differs, or
+that was only downloaded in a browser, stays. Turning clearing off forgets every copy, so the wait starts anew. The web side is plain http, so use it on a
 network you trust. It answers while the app is open. With Sync in the
 background on, linked computers also get through while the app is closed: Windows keeps the port and
 wakes the app for up to half a minute when one connects.

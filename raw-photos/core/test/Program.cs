@@ -5,7 +5,8 @@
 //   DNG=<in.dng> dotnet run -- checks                       turning, names, damaged files
 //   dotnet run -- preview <in.dng> <long side> <out.jpg>
 //   dotnet run -- serve <folder> <port>                     the web side over a folder; code 123456;
-//                                                           a line of input is taken as a scanned QR code
+//                                                           a line of input is taken as a scanned QR code,
+//                                                           a number as the days copied photos stay
 //   dotnet run -- qr <in.ppm>                               the text of the QR code in a picture
 using System;
 using System.Collections.Generic;
@@ -67,8 +68,15 @@ static class Program
         {
             var pairing = new Pairing("123456");
             pairing.Changed += () => Console.WriteLine("linked: " + string.Join(", ", pairing.Devices.Select(d => d.Name)));
-            new Thread(() => { string line; while ((line = Console.ReadLine()) != null) Console.WriteLine("scanned: " + pairing.Link(line)); }) { IsBackground = true }.Start();
             var server = new WebServer(new Folder(a[1]), pairing, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../web/index.html")));
+            server.Clearing.Changed += () => Console.WriteLine("clearing: " + server.Clearing.State.Replace('\n', ' ').Replace('\t', ' '));
+            new Thread(() =>
+            {
+                string line;
+                int days;
+                while ((line = Console.ReadLine()) != null)
+                    if (int.TryParse(line, out days)) server.Clearing.SetDays(days); else Console.WriteLine("scanned: " + pairing.Link(line));
+            }) { IsBackground = true }.Start();
             var l = new TcpListener(IPAddress.Loopback, int.Parse(a[2]));
             l.Start();
             Console.WriteLine("ready");
@@ -106,6 +114,18 @@ static class Program
         { Console.WriteLine("stored devices: " + again.State); return 1; }
         again.Unlink("QUJD");
         if (again.Devices.Count != 1 || again.Devices[0].Name != "My Mac") { Console.WriteLine("unlink"); return 1; }
+        // clearing: off by default, waits, forgets when turned off, and drops damaged lines
+        var clear = new Clearing(null);
+        clear.Copied("a");
+        if (clear.Days != 0 || clear.Has("a")) { Console.WriteLine("clearing isn't off"); return 1; }
+        clear.SetDays(30);
+        clear.Copied("a");
+        clear = new Clearing(clear.State + "\nb\t2020-01-01 00:00\nc\t2020-01-01 0\nd");
+        if (!clear.Has("a") || clear.Has("c") || clear.Has("d") || string.Join(",", clear.Due(30)) != "b" || clear.Due(1).Count != 1 || clear.Due(0).Count != 0)
+        { Console.WriteLine("clearing: " + clear.State); return 1; }
+        clear.SetDays(0);
+        clear.SetDays(1);
+        if (clear.Has("a") || clear.Has("b") || clear.Due(1).Count != 0) { Console.WriteLine("clearing remembers"); return 1; }
         // a preview stored as plain RGB: 4x2, little-endian, two strips of one row
         var rgb = Enumerable.Range(1, 24).Select(i => (byte)i).ToArray();
         var tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };

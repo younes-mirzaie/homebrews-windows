@@ -30,6 +30,19 @@ namespace RawPhotos
         Dictionary<string, StorageFile> _files = new Dictionary<string, StorageFile>();
         StorageFileQueryResult _query;
 
+        /// <summary>Which raws are copied and may go after a while.</summary>
+        public Clearing Clearing { get; private set; }
+
+        public PhotoLibrary()
+        {
+            string file = Path.Combine(ApplicationData.Current.LocalFolder.Path, "clearing.txt");
+            string state = null;
+            try { if (File.Exists(file)) state = File.ReadAllText(file); }
+            catch (IOException) { }   // then clearing is off
+            Clearing = new Clearing(state);
+            Clearing.Changed += () => { lock (Clearing) File.WriteAllText(file, Clearing.State); };
+        }
+
         /// <summary>Raised, on any thread, when photos were added or taken away.</summary>
         public event Action Changed;
 
@@ -94,6 +107,17 @@ namespace RawPhotos
                 _files = _files.Where(p => p.Key != id).ToDictionary(p => p.Key, p => p.Value);
             }
             return true;
+        }
+
+        /// <summary>Deletes the raws whose time is up. One that is in use stays until the next time.</summary>
+        public async Task ClearAsync()
+        {
+            var due = Clearing.Due(Clearing.Days);
+            if (due.Count == 0) return;
+            await RefreshAsync();   // a raw that changed since has another id and stays
+            var gone = new List<string>();
+            foreach (var id in due) if (await DeleteAsync(id)) gone.Add(id);
+            Clearing.Forget(gone);
         }
 
         // ---- for the web server, on its own threads; it can't delete ----
