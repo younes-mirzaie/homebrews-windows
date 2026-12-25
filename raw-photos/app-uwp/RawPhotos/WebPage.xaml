@@ -11,23 +11,21 @@
         <TextBlock Text="WEB ACCESS" Style="{StaticResource PageTitle}" />
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="12,0,12,24" MaxWidth="600" HorizontalAlignment="Left">
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Get your raw photos on a computer on the same Wi-Fi." />
-                <ToggleSwitch x:Name="Switch" Margin="0,12,0,0" Toggled="Switch_Toggled" AutomationProperties.Name="Web access" />
+                <ToggleSwitch x:Name="Switch" Toggled="Switch_Toggled" AutomationProperties.Name="Web access" />
 
                 <StackPanel x:Name="Details" Visibility="Collapsed">
-                    <TextBlock Text="Rawzy for Windows and Mac" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,8" />
-                    <TextBlock Style="{StaticResource Note}"
-                               Text="Copies new photos to a folder on your computer. Open the address below in a browser there to get it, then scan the code it shows." />
-                    <Button x:Name="Scan" Content="Scan QR code" Margin="0,12,0,0" Click="Scan_Click" />
+                    <TextBlock Text="Rawzy Companion" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,8" />
+                    <Button x:Name="Scan" Content="Scan QR code" Click="Scan_Click" />
+                    <HyperlinkButton x:Name="GetCompanion" Content="Get Rawzy Companion on PC" Margin="0,4,0,0"
+                                     NavigateUri="https://github.com/younes-mirzaie/rawzy-companion/releases/latest" />
                     <ToggleSwitch x:Name="BackgroundSwitch" Header="Sync in the background" Margin="0,16,0,0" Toggled="Background_Toggled" />
-                    <TextBlock x:Name="BackgroundText" Style="{StaticResource Note}" />
-                    <ComboBox x:Name="ClearChoice" Header="Clear copied photos" Margin="0,16,0,4" MinWidth="200" SelectionChanged="Clear_Changed" />
-                    <TextBlock x:Name="ClearText" Style="{StaticResource Note}" />
+                    <TextBlock x:Name="BackgroundProblem" Style="{StaticResource Note}" Visibility="Collapsed" />
+                    <ComboBox x:Name="ClearChoice" Header="Clear copied photos" Margin="0,16,0,0" MinWidth="200" SelectionChanged="Clear_Changed" />
 
                     <TextBlock Text="Browser" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,24,0,8" />
                     <TextBlock Text="Address" Style="{StaticResource Note}" />
                     <TextBlock x:Name="AddressText" Style="{StaticResource TitleTextBlockStyle}" IsTextSelectionEnabled="True" />
-                    <TextBlock Text="Code, asked once on each computer" Style="{StaticResource Note}" Margin="0,12,0,0" />
+                    <TextBlock Text="Code" Style="{StaticResource Note}" Margin="0,12,0,0" />
                     <TextBlock x:Name="CodeText" Style="{StaticResource TitleTextBlockStyle}" CharacterSpacing="100" />
                 </StackPanel>
 
@@ -39,7 +37,7 @@
                 <TextBlock Text="About" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,32,0,8" />
                 <TextBlock x:Name="VersionText" Style="{StaticResource Note}" />
                 <TextBlock Style="{StaticResource Note}" Text="Open source under the Mozilla Public License 2.0. Reads QR codes with ZXing.Net (Apache License 2.0)." />
-                <HyperlinkButton Content="Source code and downloads" NavigateUri="https://github.com/younes-mirzaie/homebrews-windows/tree/main/raw-photos" />
+                <HyperlinkButton Content="Source code" NavigateUri="https://github.com/younes-mirzaie/homebrews-windows/tree/main/raw-photos" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

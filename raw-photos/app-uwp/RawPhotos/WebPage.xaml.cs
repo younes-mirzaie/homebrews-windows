@@ -4,9 +4,11 @@ using System;
 using System.Globalization;
 using System.Threading.Tasks;
 using Windows.ApplicationModel;
+using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
 
 namespace RawPhotos
@@ -46,12 +48,6 @@ namespace RawPhotos
             ClearChoice.SelectedIndex = Array.IndexOf(Waits, App.Photos.Clearing.Days);
             _filling = false;
             Details.Visibility = App.Web.On ? Visibility.Visible : Visibility.Collapsed;
-            BackgroundText.Text = App.Web.Background
-                ? "Linked computers copy new photos when the phone is awake or charging, even if this app is closed."
-                : "Keep this app open while copying.";
-            ClearText.Text = App.Photos.Clearing.Days == 0
-                ? "Raw photos stay on the phone until you delete them."
-                : "A raw is deleted here once a linked computer has had an exact copy for that long. Photos downloaded in a browser stay. Needs Rawzy 0.7 or later on the computer.";
             string ip = WebHost.Address;
             AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi" : ip + ":" + WebHost.Port);
             CodeText.Text = App.Web.Pairing.Code;
@@ -62,6 +58,7 @@ namespace RawPhotos
         {
             var all = App.Web.Pairing.Devices;
             Linked.Visibility = all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            GetCompanion.Visibility = all.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             Devices.Children.Clear();
             foreach (var d in all)
             {
@@ -69,7 +66,7 @@ namespace RawPhotos
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
                 text.Children.Add(new TextBlock { Text = LastUsed(d.Seen), Style = (Style)Application.Current.Resources["Note"] });
-                var unlink = new Button { Content = "Unlink", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                var unlink = new Button { Content = new FontIcon { Glyph = "\uECC9", FontSize = 20 }, Width = 48, Height = 48, Background = new SolidColorBrush(Colors.Transparent), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
                 AutomationProperties.SetName(unlink, "Unlink " + name);
                 string id = d.Id;
                 unlink.Click += async (s, e) => { if (await AskUnlinkAsync(name)) App.Web.Pairing.Unlink(id); };
@@ -112,7 +109,8 @@ namespace RawPhotos
             if (_filling) return;
             bool allowed = await App.Web.SetBackgroundAsync(BackgroundSwitch.IsOn);
             Fill();
-            if (!allowed) BackgroundText.Text = "The phone doesn't allow it. " + HowToAllow;
+            BackgroundProblem.Text = "The phone doesn't allow it. " + HowToAllow;
+            BackgroundProblem.Visibility = allowed ? Visibility.Collapsed : Visibility.Visible;
         }
 
         async void Clear_Changed(object sender, SelectionChangedEventArgs e)
