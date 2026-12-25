@@ -105,7 +105,7 @@ namespace RetroTel
         public void RefreshOnResume() { var unused = LoadAsync(); }
 
 
-        void Search_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Search); }
+        void Search_Click(object sender, RoutedEventArgs e) { OpenList(ChatListPage.Search); }
 
         void Settings_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(SettingsPage)); }
 
@@ -194,7 +194,7 @@ namespace RetroTel
         {
             var chat = e.ClickedItem as ChatItemViewModel;
             if (chat == null) return;
-            if (chat.SpecialRow == 1) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Archive); return; }
+            if (chat.SpecialRow == 1) { OpenList(ChatListPage.Archive); return; }
             if (chat.SpecialRow == 2) { ChatFrame.Navigate(typeof(SecretChatPage), chat.SecretChatId); ChatOpened(chat); return; }
             if (chat.SpecialRow == 4) { Frame.Navigate(typeof(StoriesPage)); return; }
             if (chat.SpecialRow == 3) { ChatFrame.Navigate(typeof(ChatPage), new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = 1, Title = chat.Title }); ChatOpened(chat); return; }

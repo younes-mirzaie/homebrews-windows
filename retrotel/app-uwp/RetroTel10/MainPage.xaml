@@ -24,14 +24,16 @@
     <!-- the list side: tabs above, and the bar under the list only, so a wide window's chat has none.
          In a wide window on Windows 10 1709 and later it gets the system's acrylic (see MainPage.Wide.cs). -->
     <Grid x:Name="ListPane">
+        <!-- row 0: the bar in wide windows (on top of the list), row 2: the bar on phones and narrow windows -->
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
             <!-- The bar: a 48 px row with your picture on the left (Settings) and compact app bar
                  buttons on the right. A CommandBar's Content area sits lower than its buttons on
                  desktop builds (40 px bars), so the row is laid out here, the same on every build. -->
-            <Grid x:Name="Bar" Grid.Row="1" Height="48" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+            <Grid x:Name="Bar" Grid.Row="2" Height="48" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -62,7 +64,7 @@
                     </AppBarButton>
                 </StackPanel>
             </Grid>
-        <Pivot x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+        <Pivot x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
             <PivotItem Header="Chats" Margin="0">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -158,10 +160,12 @@
 
         </Pivot>
         <!-- the busy line along the top, with what is happening -->
-        <StackPanel VerticalAlignment="Top" IsHitTestVisible="False">
+        <!-- wide windows: search and the archive open here, over the list, with the chat still on the right -->
+        <Frame x:Name="ListFrame" Grid.Row="1" Visibility="Collapsed" />
+        <StackPanel Grid.Row="1" VerticalAlignment="Top" IsHitTestVisible="False">
             <ProgressBar x:Name="Busy" IsIndeterminate="False" Visibility="Collapsed" />
         </StackPanel>
-        <TextBlock x:Name="StatusText" Style="{StaticResource CaptionTextBlockStyle}" Margin="12,4,12,0"
+        <TextBlock x:Name="StatusText" Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" Margin="12,4,12,0"
                    HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
     </Grid>

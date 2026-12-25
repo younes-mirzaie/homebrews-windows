@@ -31,6 +31,8 @@ namespace RetroTel
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            // over the list in a wide window: the list's own (acrylic) background shows through
+            if (Frame != App.Root) Background = null;
             if (e.NavigationMode == NavigationMode.Back) return;
             _mode = e.Parameter as string ?? Archive;
             _items.Clear();
@@ -108,6 +110,7 @@ namespace RetroTel
         {
             var chat = e.ClickedItem as ChatItemViewModel;
             if (chat == null) return;
+            if (MainPage.OpenFromList(this, chat)) return;   // wide window: the chat opens on the right
             ChatArgs.Open(Frame, chat);
         }
 

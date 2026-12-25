@@ -20,6 +20,8 @@ namespace RetroTel
         public bool HandleBack() { return false; }
         void ChatOpened(ChatItemViewModel chat) { }
         void ReselectOpenChat() { }
+        void OpenList(string mode) { Frame.Navigate(typeof(ChatListPage), mode); }
+        public static bool OpenFromList(Page page, ChatItemViewModel chat) { return false; }
         public static bool CloseDetail(Page page) { return false; }
 #else
         const double WideFrom = 720;   // the master/details breakpoint
@@ -52,6 +54,15 @@ namespace RetroTel
             DetailColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             DetailPane.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
             SetListBackdrop(wide);
+            // wide: the bar sits on top of the list; narrow: at the bottom, as on the phone
+            Grid.SetRow(Bar, wide ? 0 : 2);
+            if (!wide && _listMode != null)
+            {
+                // search or the archive was open in the list pane: carry on full screen
+                var mode = _listMode;
+                CloseList();
+                Frame.Navigate(typeof(ChatListPage), mode);
+            }
             ChatsList.SelectionMode = wide ? ListViewSelectionMode.Single : ListViewSelectionMode.None;
             if (!wide && _detailPage != null)
             {
@@ -112,15 +123,52 @@ namespace RetroTel
         internal void ShowBackButton()
         {
             if (Frame == null || Frame.Content != this) return;
-            bool back = _wide && _detailPage != null || Frame.CanGoBack;
+            bool back = _wide && (_detailPage != null || _listMode != null) || Frame.CanGoBack;
             SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
                 back ? AppViewBackButtonVisibility.Visible : AppViewBackButtonVisibility.Collapsed;
+        }
+
+        string _listMode;   // search or the archive, open over the list in a wide window
+
+        /// <summary>Search and the archive: over the list in a wide window, full screen otherwise.</summary>
+        void OpenList(string mode)
+        {
+            if (!_wide) { Frame.Navigate(typeof(ChatListPage), mode); return; }
+            _listMode = mode;
+            ListFrame.Navigate(typeof(ChatListPage), mode);
+            ListFrame.BackStack.Clear();
+            ListFrame.Visibility = Visibility.Visible;
+            Tabs.Visibility = Visibility.Collapsed;
+            ShowBackButton();
+        }
+
+        void CloseList()
+        {
+            if (_listMode == null) return;
+            _listMode = null;
+            ListFrame.Navigate(typeof(Page));   // lets the search page go
+            ListFrame.BackStack.Clear();
+            ListFrame.Visibility = Visibility.Collapsed;
+            Tabs.Visibility = Visibility.Visible;
+            ShowBackButton();
+        }
+
+        /// <summary>A chat picked in search or the archive over the list: it opens on the right.</summary>
+        public static bool OpenFromList(Page page, ChatItemViewModel chat)
+        {
+            var main = (Window.Current.Content as Frame)?.Content as MainPage;
+            if (main == null || page.Frame != main.ListFrame || !main._wide) return false;
+            ChatArgs.Open(main.DetailFrame, chat);
+            main.DetailFrame.BackStack.Clear();
+            main.ShowBackButton();
+            return true;
         }
 
         /// <summary>Back: the page in the right pane first (a panel it has open, then the page before it).</summary>
         public bool HandleBack()
         {
-            if (!_wide || _detailPage == null) return false;
+            if (!_wide) return false;
+            if (_detailPage == null) { if (_listMode == null) return false; CloseList(); return true; }
             var page = DetailFrame.Content as IBackHandler;
             if (page != null && page.HandleBack()) return true;
             if (DetailFrame.CanGoBack) { DetailFrame.GoBack(); ShowBackButton(); return true; }
