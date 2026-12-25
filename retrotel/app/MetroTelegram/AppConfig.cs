@@ -12,7 +12,7 @@
         public const string DeviceModel = "Windows Phone";
         public const string SystemVersion = "Windows Phone 8.1";
 #elif WINDOWS_UWP
-        public const string AppVersion = "0.9.23";
+        public const string AppVersion = "0.9.24";
         public const string DeviceModel = "Windows 10 device";
         public const string SystemVersion = "Windows 10";
 #else

@@ -107,6 +107,7 @@ namespace RetroTel
                 };
                 frame.Navigated += (s, a) =>
                 {
+                    CrashLog.Mark("page " + (a.SourcePageType != null ? a.SourcePageType.Name : "?"));
                     var main = frame.Content as MainPage;
                     if (main != null) { main.ShowBackButton(); return; }   // it knows about its right pane
                     SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
