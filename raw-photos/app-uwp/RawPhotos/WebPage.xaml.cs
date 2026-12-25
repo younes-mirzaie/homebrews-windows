@@ -63,7 +63,7 @@ namespace RawPhotos
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
                 text.Children.Add(new TextBlock { Text = LastUsed(d.Seen), Style = (Style)Application.Current.Resources["Note"] });
-                var unlink = new Button { Content = "Unlink", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                var unlink = new Button { Content = new FontIcon { Glyph = "\uECC9", FontSize = 20 }, Width = 48, Height = 48, Background = null, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
                 AutomationProperties.SetName(unlink, "Unlink " + name);
                 string id = d.Id;
                 unlink.Click += async (s, e) => { if (await AskUnlinkAsync(name)) App.Web.Pairing.Unlink(id); };
