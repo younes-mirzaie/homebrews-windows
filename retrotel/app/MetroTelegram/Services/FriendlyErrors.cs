@@ -22,7 +22,7 @@ namespace MetroTelegram.Services
                     : string.Format("Telegram asks you to wait {0} seconds before trying again.", seconds);
             }
 
-            if (raw.Contains("PHONE_NUMBER_INVALID")) return "That phone number doesn't look right. Include the country code, like +374 for Armenia.";
+            if (raw.Contains("PHONE_NUMBER_INVALID")) return "That phone number doesn't look right. Include the country code, like +1 for the US.";
             if (raw.Contains("PHONE_NUMBER_BANNED")) return "Telegram has blocked this phone number.";
             if (raw.Contains("PHONE_NUMBER_UNOCCUPIED")) return "There's no Telegram account for this number yet. Create one in the official Telegram app first.";
             if (raw.Contains("PHONE_CODE_INVALID")) return "That code isn't right. Check it and try again.";

@@ -196,7 +196,7 @@ namespace RetroTel
             string phone = (PhoneBox.Text ?? "").Trim();
             if (AuthService.SanitizePhoneNumber(phone).Length < 6)
             {
-                await Ui.AlertAsync("Enter your phone number with the country code, like +374 for Armenia.", "Phone number");
+                await Ui.AlertAsync("Enter your phone number with the country code, like +1 for the US.", "Phone number");
                 return;
             }
             SetBusy(true, "Connecting to Telegram...");
