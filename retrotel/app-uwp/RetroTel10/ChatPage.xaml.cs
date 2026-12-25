@@ -872,6 +872,8 @@ namespace RetroTel
 
         // ---------------- profiles ----------------
 
+        void Title_Click(object sender, RoutedEventArgs e) { Title_Tapped(sender, null); }
+
         void Title_Tapped(object sender, TappedRoutedEventArgs e)
         {
             if (_chat.PeerId == TgApi.SelfId) return;   // Saved Messages

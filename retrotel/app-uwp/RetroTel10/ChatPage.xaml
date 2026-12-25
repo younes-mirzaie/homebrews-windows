@@ -52,7 +52,17 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="48" />
             </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Margin="12,0" VerticalAlignment="Center" Tapped="Title_Tapped" Background="Transparent">
+            <!-- a button, so keyboards, screen readers and UI Automation can open the profile too -->
+            <Button x:Name="TitleButton" Click="Title_Click" AutomationProperties.Name="Profile" Padding="12,0" Height="48"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalAlignment="Center">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" />
+                        </Grid>
+                    </ControlTemplate>
+                </Button.Template>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Grid Width="32" Height="32" Margin="0,0,12,0">
                     <Ellipse x:Name="HeaderCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
                     <TextBlock x:Name="HeaderInitials" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}"
@@ -67,6 +77,7 @@
                            Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                 </StackPanel>
             </StackPanel>
+            </Button>
             <Button x:Name="MoreButton" Grid.Column="1" Style="{StaticResource ComposeButton}" VerticalAlignment="Center"
                     Click="More_Click" ToolTipService.ToolTip="More">
                 <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE712;" FontSize="16" />
