@@ -12,3 +12,8 @@ app-uwp/RetroTel10/AppPackages/
 app-uwp/RetroTel10/BundleArtifacts/
 # signing keys never go in git
 *.pfx
+# Windows Phone 8.1 build outputs
+app-wp81/packages/
+app-wp81/RetroTel81/bin/
+app-wp81/RetroTel81/obj/
+app-wp81/RetroTel81/AppPackages/

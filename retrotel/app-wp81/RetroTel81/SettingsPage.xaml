@@ -1,0 +1,157 @@
+<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="RetroTel.SettingsPage" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <!-- Laid out like Windows 10 Mobile's own Settings: the account on top (picture, name, number),
+         then groups of 48 to 64 px rows, each an MDL2 icon, a label and a secondary line. 12 px
+         gutters, Subtitle group headers, one column up to 560 px. Long texts (licenses) open in a
+         dialog instead of filling the page. -->
+    <Page.Resources>
+        <Style x:Key="SettingRow" TargetType="Button"><Setter Property="MinWidth" Value="0"/><Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="GroupHeader" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+            <Setter Property="Margin" Value="12,24,12,4"/>
+        </Style>
+    </Page.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleRow" Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="19,0,19,19"><TextBlock Text="RETROTEL" Style="{StaticResource AppTitle}"/><TextBlock x:Name="TitleBlock" Text="settings" Style="{StaticResource PageTitle}"/></StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,0,24" MaxWidth="560" HorizontalAlignment="Stretch">
+                <!-- you -->
+                <Grid Margin="12,8,12,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid Width="64" Height="64">
+                        <Rectangle Fill="{ThemeResource SystemControlBackgroundAccentBrush}"/>
+                        <TextBlock x:Name="MeInitials" Foreground="White" FontSize="24" FontWeight="SemiLight" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Rectangle x:Name="MePicture" Visibility="Collapsed">
+                            <Rectangle.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill"/></Rectangle.Fill>
+                        </Rectangle>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="NameText" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PhoneText" Style="{StaticResource SecondaryText}"/>
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="OtherAccounts"/>
+                <Button x:Name="AddAccountButton" Style="{StaticResource SettingRow}" Click="AddAccount_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE1E2;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Add account" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Sign in to another Telegram account" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button x:Name="SignOutButton" Style="{StaticResource SettingRow}" Click="SignOut_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE11F;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Sign out" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Your chats stay in your Telegram account" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+
+                <TextBlock Text="Profile" Style="{StaticResource GroupHeader}"/>
+                <Button Style="{StaticResource SettingRow}" Click="Birthday_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE163;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="My birthday" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Your contacts see it on your profile" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+
+                <TextBlock Text="Stars and Premium" Style="{StaticResource GroupHeader}"/>
+                <Button Style="{StaticResource SettingRow}" Click="StarsHistory_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE1CE;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Telegram Stars" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="StarsText" Text="Loading" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Style="{StaticResource SettingRow}" Click="Gifts_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE19F;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="My gifts" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Gifts people sent you" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Style="{StaticResource SettingRow}" Click="BuyStars_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE1CF;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Telegram Premium" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="PremiumText" Text="" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Style="{StaticResource SettingRow}" Click="Business_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE14D;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Telegram Business" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Hours, location, greeting and away messages" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <TextBlock Style="{StaticResource SecondaryText}" Margin="12,4,12,0" Text="RetroTel doesn't sell anything. Buying opens Telegram's own @PremiumBot."/>
+
+                <TextBlock Text="Theme" Style="{StaticResource GroupHeader}"/>
+                <StackPanel Margin="12,0">
+                    <RadioButton x:Name="ThemeSystem" Content="Use my Windows setting" GroupName="Theme" Checked="Theme_Checked" Tag=""/>
+                    <RadioButton x:Name="ThemeLight" Content="Light" GroupName="Theme" Checked="Theme_Checked" Tag="light"/>
+                    <RadioButton x:Name="ThemeDark" Content="Dark" GroupName="Theme" Checked="Theme_Checked" Tag="dark"/>
+                </StackPanel>
+
+                <TextBlock Text="About" Style="{StaticResource GroupHeader}"/>
+                <StackPanel Margin="12,0,12,8">
+                    <TextBlock x:Name="VersionText" Style="{StaticResource BodyTextBlockStyle}"/>
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0" Text="An unofficial Telegram client that uses the Telegram API. It talks to Telegram's servers directly (MTProto 2.0), so your messages go only between this device and Telegram."/>
+                </StackPanel>
+                <Button Style="{StaticResource SettingRow}" Click="Source_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE1A5;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Source code" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="On GitHub, open source" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button Style="{StaticResource SettingRow}" Click="Licenses_Click">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE130;" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Licenses" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="The open source parts RetroTel uses" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <TextBlock x:Name="LicenseText" Visibility="Collapsed" Text="RetroTel is based on Amigram by tallfly, MIT License. Copyright (c) tallfly and RetroTel contributors.&#10;&#10;Uses the Bouncy Castle cryptography library, MIT License. Copyright (c) The Legion of the Bouncy Castle Inc.&#10;&#10;Uses ZXing.Net for sign-in QR codes, Apache License 2.0. Copyright (c) ZXing authors.&#10;&#10;Uses Concentus (a C# port of the Opus codec) for voice messages, BSD License. Copyright (c) Xiph.Org Foundation, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Logan Stromberg.&#10;&#10;Uses SkiaSharp and Skia to show stickers, MIT and BSD Licenses. Copyright (c) Microsoft Corporation and Google Inc.&#10;&#10;Uses libvpx to play video stickers, BSD License with an additional patent grant. Copyright (c) The WebM project authors.&#10;&#10;Emoji from Microsoft's Fluent Emoji, MIT License. Copyright (c) Microsoft Corporation. Flags and a few others from Twemoji, graphics licensed CC-BY 4.0. Copyright (c) Twitter, Inc and other contributors.&#10;&#10;Telegram is a trademark of Telegram FZ-LLC. RetroTel is not made by Telegram."/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

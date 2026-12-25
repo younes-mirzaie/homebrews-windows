@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RetroTel for Windows Phone 8.1, as a WinRT app (the Silverlight builds up to 0.1.3 closed on
+     launch). A new identity, so it installs next to them; remove the old one by hand. -->
+<Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest" xmlns:m3="http://schemas.microsoft.com/appx/2014/manifest" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
+  <Identity Name="RetroTel81" Publisher="CN=RetroTel" Version="0.2.0.0" />
+  <mp:PhoneIdentity PhoneProductId="f5269e58-7882-44b5-9e9b-2deebe73a886" PhonePublisherId="ee09b082-9429-4183-a958-5b65ddd2ef49" />
+  <Properties>
+    <DisplayName>RetroTel</DisplayName>
+    <PublisherDisplayName>RetroTel</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Prerequisites>
+    <OSMinVersion>6.3.1</OSMinVersion>
+    <OSMaxVersionTested>6.3.1</OSMaxVersionTested>
+  </Prerequisites>
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="RetroTel.App">
+      <!-- Metro cyan tile, as on Windows 10 -->
+      <m3:VisualElements DisplayName="RetroTel" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" Description="Unofficial Telegram client" ForegroundText="light" BackgroundColor="#1BA1E2" ToastCapable="true">
+        <m3:DefaultTile Square71x71Logo="Assets\Square71x71Logo.png" Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="RetroTel">
+          <m3:ShowNameOnTiles>
+            <m3:ShowOn Tile="square150x150Logo" />
+            <m3:ShowOn Tile="wide310x150Logo" />
+          </m3:ShowNameOnTiles>
+        </m3:DefaultTile>
+        <m3:LockScreen Notification="badge" BadgeLogo="Assets\BadgeLogo.png" />
+        <m3:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1BA1E2" />
+        <m3:InitialRotationPreference>
+          <m3:Rotation Preference="portrait" />
+        </m3:InitialRotationPreference>
+      </m3:VisualElements>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClientServer" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>

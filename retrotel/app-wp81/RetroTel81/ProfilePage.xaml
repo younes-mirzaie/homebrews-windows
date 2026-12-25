@@ -1,0 +1,65 @@
+<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="RetroTel.ProfilePage" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <!-- A person's, group's or channel's profile: picture, name, status, username, phone, bio, and members. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <ProgressBar x:Name="Busy" IsIndeterminate="True" VerticalAlignment="Top"/>
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="12,24,12,24">
+                <Grid Width="96" Height="96" HorizontalAlignment="Left">
+                    <Rectangle Fill="{ThemeResource SystemControlBackgroundAccentBrush}"/>
+                    <TextBlock x:Name="Initials" Foreground="White" Style="{StaticResource SubheaderTextBlockStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Rectangle x:Name="Picture" Visibility="Collapsed">
+                        <Rectangle.Fill><ImageBrush x:Name="PictureBrush" Stretch="UniformToFill"/></Rectangle.Fill>
+                    </Rectangle>
+                </Grid>
+                <TextBlock x:Name="NameText" Style="{StaticResource TitleTextBlockStyle}" Margin="0,12,0,0"/>
+                <TextBlock x:Name="StatusText" Style="{StaticResource SecondaryText}"/>
+
+                <Button x:Name="MessageButton" Content="Send message" Margin="0,16,0,0" Visibility="Collapsed" Click="Message_Click"/>
+                <Button x:Name="SecretButton" Content="Start secret chat" Margin="0,8,0,0" Visibility="Collapsed" Click="Secret_Click"/>
+                <Button x:Name="GiftsButton" Content="Gifts" Margin="0,8,0,0" Visibility="Collapsed" Click="Gifts_Click"/>
+                <Button x:Name="MediaButton" Content="Shared media" Margin="0,8,0,0" Click="Media_Click"/>
+                <StackPanel x:Name="ContactButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                    <Button x:Name="ContactButton" Content="Add to contacts" Click="Contact_Click" Margin="0,0,8,0"/>
+                    <Button x:Name="NoteButton" Content="Note" Click="Note_Click" Margin="0,0,8,0" Visibility="Collapsed"/>
+                    <Button x:Name="DeleteContactButton" Content="Delete contact" Click="DeleteContact_Click" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <StackPanel x:Name="UsernamePanel" Visibility="Collapsed" Margin="0,24,0,0">
+                    <TextBlock Text="Username" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                    <TextBlock x:Name="UsernameText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True"/>
+                </StackPanel>
+                <StackPanel x:Name="PhonePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <TextBlock Text="Phone" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                    <TextBlock x:Name="PhoneText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True"/>
+                </StackPanel>
+                <StackPanel x:Name="BirthdayPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <TextBlock Text="Birthday" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                    <TextBlock x:Name="BirthdayText" Style="{StaticResource BodyTextBlockStyle}"/>
+                </StackPanel>
+                <StackPanel x:Name="NotePanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <TextBlock Text="Your note (only you see it)" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                    <TextBlock x:Name="NoteText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True"/>
+                </StackPanel>
+                <StackPanel x:Name="AboutPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                    <TextBlock x:Name="AboutLabel" Text="Bio" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                    <TextBlock x:Name="AboutText" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True"/>
+                </StackPanel>
+
+                <TextBlock x:Name="MembersHeader" Text="Members" Style="{StaticResource SectionHeader}" Visibility="Collapsed"/>
+                <ListView x:Name="MembersList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Member_Click" ScrollViewer.VerticalScrollMode="Disabled" Margin="-12,0" ItemContainerStyle="{StaticResource RowContainer}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel><Border Padding="0,8"><StackPanel><TextBlock Text="{Binding FullName}" Style="{StaticResource BodyTextBlockStyle}"/>
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                            </StackPanel></Border></StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>
