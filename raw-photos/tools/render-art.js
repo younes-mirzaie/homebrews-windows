@@ -1,6 +1,5 @@
-// Renders ../art into every icon the apps use: the phone app's tiles, icons and splash screen, the
-// catalog icon, the Windows app's icon.ico and the Mac app's icon.icns (needs Playwright's
-// Chromium): node render-art.js
+// Renders ../art into the phone app's tiles, icons and splash screen and the catalog icon (needs
+// Playwright's Chromium): node render-art.js
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -29,40 +28,6 @@ function bare(w, h, unit) {
   return img('picture.svg', Math.round((w - 24 * unit) / 2), Math.round((h - 24 * unit) / 2), 25 * unit, 24 * unit);
 }
 
-// macOS wants a rounded shape that fills 824 of 1024
-function mac(side) {
-  const k = side / 1024, plate = Math.round(824 * k / 2) * 2, at = (side - plate) / 2, unit = 24 * k;
-  return `<div style="${box(at, at, plate, plate, `background:${PLATE};border-radius:${185 * k}px`)}"></div>` +
-    img('picture.svg', (side - 24 * unit) / 2, (side - 24 * unit) / 2, 25 * unit, 24 * unit);
-}
-
-function ico(images) {   // [side, png]
-  const head = Buffer.alloc(6 + 16 * images.length);
-  head.writeUInt16LE(1, 2);
-  head.writeUInt16LE(images.length, 4);
-  let at = head.length;
-  images.forEach(([side, png], i) => {
-    const e = 6 + 16 * i;
-    head[e] = head[e + 1] = side % 256;   // 0 means 256
-    head.writeUInt16LE(1, e + 4);
-    head.writeUInt16LE(32, e + 6);
-    head.writeUInt32LE(png.length, e + 8);
-    head.writeUInt32LE(at, e + 12);
-    at += png.length;
-  });
-  return Buffer.concat([head, ...images.map(x => x[1])]);
-}
-
-function icns(images) {   // [type, png]
-  const part = (type, data) => {
-    const head = Buffer.alloc(8);
-    head.write(type, 0, 'latin1');
-    head.writeUInt32BE(data.length + 8, 4);
-    return Buffer.concat([head, data]);
-  };
-  return part('icns', Buffer.concat(images.map(([type, png]) => part(type, png))));
-}
-
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ deviceScaleFactor: 1 });
@@ -89,14 +54,5 @@ function icns(images) {   // [type, png]
     save(assets, `Square44x44Logo.targetsize-${t}_altform-unplated.png`, png);
   }
   save(path.join(root, 'art'), 'catalog.png', await draw(360, 360, plated(360)));
-
-  const win = [];
-  for (const t of [16, 20, 24, 32, 40, 48, 64, 128, 256]) win.push([t, await draw(t, t, plated(t))]);
-  save(path.join(root, 'sync', 'windows'), 'icon.ico', ico(win));
-
-  const apple = [];
-  for (const [type, t] of [['icp4', 16], ['icp5', 32], ['ic11', 32], ['ic12', 64], ['ic07', 128], ['ic13', 256],
-    ['ic08', 256], ['ic14', 512], ['ic09', 512], ['ic10', 1024]]) apple.push([type, await draw(t, t, mac(t))]);
-  save(path.join(root, 'sync', 'mac'), 'icon.icns', icns(apple));
   await browser.close();
 })();
