@@ -1,0 +1,201 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- RetroTel for Windows Phone 8.1 (WinRT XAML, like Retrobird): its own Metro pages, with the
+     shared core and the Windows 10 app's page code linked in (both compile with WINDOWS_PHONE_APP
+     where 8.1 differs). Built with Visual Studio 2015 by ..\..\build-wp81.ps1. -->
+<Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\packages\Microsoft.Net.Compilers.2.8.2\build\Microsoft.Net.Compilers.props" Condition="Exists('..\packages\Microsoft.Net.Compilers.2.8.2\build\Microsoft.Net.Compilers.props')" />
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">ARM</Platform>
+    <ProjectGuid>{E914DB95-6E9F-435B-AB19-9D8D4FE8181C}</ProjectGuid>
+    <OutputType>AppContainerExe</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>RetroTel</RootNamespace>
+    <AssemblyName>RetroTel81</AssemblyName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <TargetPlatformVersion>8.1</TargetPlatformVersion>
+    <MinimumVisualStudioVersion>12</MinimumVisualStudioVersion>
+    <FileAlignment>512</FileAlignment>
+    <ProjectTypeGuids>{76F1466A-8B6D-4E39-A767-685A06062A39};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <SynthesizeLinkMetadata>true</SynthesizeLinkMetadata>
+    <AppxBundle>Never</AppxBundle>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|ARM' ">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>bin\ARM\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE;NETFX_CORE;WINDOWS_PHONE_APP</DefineConstants>
+    <NoWarn>;2008;1998;4014</NoWarn>
+    <DebugType>full</DebugType>
+    <PlatformTarget>ARM</PlatformTarget>
+    <UseVSHostingProcess>false</UseVSHostingProcess>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|ARM' ">
+    <OutputPath>bin\ARM\Release\</OutputPath>
+    <DefineConstants>TRACE;NETFX_CORE;WINDOWS_PHONE_APP</DefineConstants>
+    <Optimize>true</Optimize>
+    <NoWarn>;2008;1998;4014</NoWarn>
+    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>ARM</PlatformTarget>
+    <UseVSHostingProcess>false</UseVSHostingProcess>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <!-- the shared core -->
+  <ItemGroup>
+    <Compile Include="..\..\app\MetroTelegram\AppConfig.cs"><Link>Core\AppConfig.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\AppConfig.Secrets.cs"><Link>Core\AppConfig.Secrets.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Core\TgSession.cs"><Link>Core\Core\TgSession.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\AesIge.cs"><Link>Core\Crypto\AesIge.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\AuthKeyHandshake.cs"><Link>Core\Crypto\AuthKeyHandshake.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\AuthKeyStorage.cs"><Link>Core\Crypto\AuthKeyStorage.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\Factorizer.cs"><Link>Core\Crypto\Factorizer.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\MtProtoKdf.cs"><Link>Core\Crypto\MtProtoKdf.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\Rng.cs"><Link>Core\Crypto\Rng.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\SecureStore.cs"><Link>Core\Crypto\SecureStore.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\Telegram2FaSrp.cs"><Link>Core\Crypto\Telegram2FaSrp.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Crypto\TelegramRsa.cs"><Link>Core\Crypto\TelegramRsa.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Services\FriendlyErrors.cs"><Link>Core\Services\FriendlyErrors.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\AuthService.cs"><Link>Core\TL\AuthService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\ContactsService.cs"><Link>Core\TL\ContactsService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\DialogsService.cs"><Link>Core\TL\DialogsService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\MediaService.cs"><Link>Core\TL\MediaService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\LocalCache.cs"><Link>Core\TL\LocalCache.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\MediaUploadService.cs"><Link>Core\TL\MediaUploadService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\MessagesServices.cs"><Link>Core\TL\MessagesServices.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\ProfileService.cs"><Link>Core\TL\ProfileService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\SecretChats.cs"><Link>Core\TL\SecretChats.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\BotsService.cs"><Link>Core\TL\BotsService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\StarsService.cs"><Link>Core\TL\StarsService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\AiService.cs"><Link>Core\TL\AiService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\BusinessService.cs"><Link>Core\TL\BusinessService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\StickersService.cs"><Link>Core\TL\StickersService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\ComposeService.cs"><Link>Core\TL\ComposeService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TelegramRpcEngine.cs"><Link>Core\TL\TelegramRpcEngine.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TgApi.cs"><Link>Core\TL\TgApi.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\Tl.cs"><Link>Core\TL\Tl.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TlSchema.g.cs"><Link>Core\TL\TlSchema.g.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TlBinaryReader.cs"><Link>Core\TL\TlBinaryReader.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\TlBinaryWriter.cs"><Link>Core\TL\TlBinaryWriter.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\TL\UpdatesService.cs"><Link>Core\TL\UpdatesService.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Transport\DataCenter.cs"><Link>Core\Transport\DataCenter.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Transport\ITcpTransport.cs"><Link>Core\Transport\ITcpTransport.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\Transport\MtprotoTcpTransport.cs"><Link>Core\Transport\MtprotoTcpTransport.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\ChatViewModel.cs"><Link>Core\ViewModels\ChatViewModel.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\MainViewModel.cs"><Link>Core\ViewModels\MainViewModel.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\PeerColors.cs"><Link>Core\ViewModels\PeerColors.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\ProfileViewModel.cs"><Link>Core\ViewModels\ProfileViewModel.cs</Link></Compile>
+    <Compile Include="..\..\app\MetroTelegram\ViewModels\SettingsViewModel.cs"><Link>Core\ViewModels\SettingsViewModel.cs</Link></Compile>
+  </ItemGroup>
+  <!-- the Windows 10 app's page code and helpers -->
+  <ItemGroup>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\BackgroundCheck.cs"><Link>Core10\BackgroundCheck.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\ChatMenu.cs"><Link>Core10\ChatMenu.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\CrashLog.cs"><Link>Core10\CrashLog.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\EmojiDisplay.cs"><Link>Core10\EmojiDisplay.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\Formatted.cs"><Link>Core10\Formatted.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\Links.cs"><Link>Core10\Links.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\Pickers.cs"><Link>Core10\Pickers.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\TitleBar.cs"><Link>Core10\TitleBar.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\UniformRow.cs"><Link>Core10\UniformRow.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Bots.cs"><Link>ChatPage.Bots.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Inline.cs"><Link>ChatPage.Inline.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Stars.cs"><Link>ChatPage.Stars.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Ai.cs"><Link>ChatPage.Ai.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Picker.cs"><Link>ChatPage.Picker.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Compose.cs"><Link>ChatPage.Compose.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Video.cs"><Link>ChatPage.Video.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.Channel.cs"><Link>ChatPage.Channel.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\Qr.cs"><Link>Core10\Qr.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\Voice.cs"><Link>Core10\Voice.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\IsolatedStorageSettings.cs"><Link>Core10\IsolatedStorageSettings.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\Core10\Ui.cs"><Link>Core10\Ui.cs</Link></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\App.xaml.cs"><Link>App.xaml.cs</Link><DependentUpon>App.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\SignInPage.xaml.cs"><Link>SignInPage.xaml.cs</Link><DependentUpon>SignInPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\MainPage.xaml.cs"><Link>MainPage.xaml.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\MainPage.Contacts.cs"><Link>MainPage.Contacts.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\MainPage.Wide.cs"><Link>MainPage.Wide.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\MainPage.Live.cs"><Link>MainPage.Live.cs</Link><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatPage.xaml.cs"><Link>ChatPage.xaml.cs</Link><DependentUpon>ChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ChatListPage.xaml.cs"><Link>ChatListPage.xaml.cs</Link><DependentUpon>ChatListPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\PhotoPage.xaml.cs"><Link>PhotoPage.xaml.cs</Link><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\SharedMediaPage.xaml.cs"><Link>SharedMediaPage.xaml.cs</Link><DependentUpon>SharedMediaPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\VideoPage.xaml.cs"><Link>VideoPage.xaml.cs</Link><DependentUpon>VideoPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\ProfilePage.xaml.cs"><Link>ProfilePage.xaml.cs</Link><DependentUpon>ProfilePage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\SecretChatPage.xaml.cs"><Link>SecretChatPage.xaml.cs</Link><DependentUpon>SecretChatPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\WebAppPage.xaml.cs"><Link>WebAppPage.xaml.cs</Link><DependentUpon>WebAppPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\BusinessPage.xaml.cs"><Link>BusinessPage.xaml.cs</Link><DependentUpon>BusinessPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\TopicsPage.xaml.cs"><Link>TopicsPage.xaml.cs</Link><DependentUpon>TopicsPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\StoriesPage.xaml.cs"><Link>StoriesPage.xaml.cs</Link><DependentUpon>StoriesPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\StoryPage.xaml.cs"><Link>StoryPage.xaml.cs</Link><DependentUpon>StoryPage.xaml</DependentUpon></Compile>
+    <Compile Include="..\..\app-uwp\RetroTel10\SettingsPage.xaml.cs"><Link>SettingsPage.xaml.cs</Link><DependentUpon>SettingsPage.xaml</DependentUpon></Compile>
+  </ItemGroup>
+  <!-- Windows Phone 8.1 stand-ins -->
+  <ItemGroup>
+    <Compile Include="Shims81\Crypto.cs" />
+    <Compile Include="Shims81\Files.cs" />
+    <Compile Include="Shims81\Menus.cs" />
+    <Compile Include="Shims81\Stickers.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></ApplicationDefinition>
+    <Page Include="SignInPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="MainPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="ChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="ChatListPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="PhotoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="SharedMediaPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="VideoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="ProfilePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="SecretChatPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="WebAppPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="BusinessPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="TopicsPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="StoriesPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="StoryPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="SettingsPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\*.png" />
+    <Content Include="..\..\app-uwp\RetroTel10\Assets\Fonts\RetroTelEmoji.ttf"><Link>Assets\Fonts\RetroTelEmoji.ttf</Link></Content>
+    <Content Include="..\..\app-uwp\RetroTel10\Assets\Fonts\*.txt"><Link>Assets\Fonts\%(Filename)%(Extension)</Link></Content>
+    <Content Include="..\..\app-uwp\RetroTel10\Assets\emoji.txt"><Link>Assets\emoji.txt</Link></Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BouncyCastle.Crypto">
+      <HintPath>..\packages\Portable.BouncyCastle.1.8.1.3\lib\portable-net40+sl5+win8+wp8+wpa81\BouncyCastle.Crypto.dll</HintPath>
+    </Reference>
+    <Reference Include="Concentus">
+      <HintPath>..\packages\Concentus.1.1.7\lib\portable-net45+win+wpa81+wp80\Concentus.dll</HintPath>
+    </Reference>
+    <Reference Include="Concentus.Oggfile">
+      <HintPath>..\packages\Concentus.Oggfile.1.0.4\lib\netstandard1.0\Concentus.Oggfile.dll</HintPath>
+    </Reference>
+    <Reference Include="zxing">
+      <HintPath>..\packages\ZXing.Net.0.16.9\lib\netstandard1.0\zxing.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ValueTuple">
+      <HintPath>..\packages\System.ValueTuple.4.5.0\lib\portable-net40+sl4+win8+wp8\System.ValueTuple.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <PropertyGroup Condition=" '$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '12.0' ">
+    <VisualStudioVersion>12.0</VisualStudioVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(TargetPlatformIdentifier)' == '' ">
+    <TargetPlatformIdentifier>WindowsPhoneApp</TargetPlatformIdentifier>
+  </PropertyGroup>
+  <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('..\packages\Microsoft.Net.Compilers.2.8.2\build\Microsoft.Net.Compilers.props')" Text="NuGet packages are missing. Run build-wp81.ps1, which restores them." />
+  </Target>
+</Project>

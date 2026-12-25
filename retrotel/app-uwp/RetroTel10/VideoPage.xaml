@@ -1,0 +1,22 @@
+<Page
+    x:Class="RetroTel.VideoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark" Background="Black">
+    <!-- A video or GIF full screen on black. Videos get the system playback controls; GIFs loop silently. -->
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar">
+            <AppBarButton x:Name="SaveButton" Label="Save" Click="Save_Click" IsEnabled="False">
+                <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE74E;" /></AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
+    </Page.BottomAppBar>
+    <Grid>
+        <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="True" Stretch="Uniform" />
+        <StackPanel x:Name="LoadingPanel" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <ProgressBar x:Name="Progress" Width="200" Maximum="100" />
+            <TextBlock x:Name="ProgressText" Margin="0,8,0,0" HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"
+                       Text="Downloading" />
+        </StackPanel>
+    </Grid>
+</Page>

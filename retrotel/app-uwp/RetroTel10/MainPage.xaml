@@ -1,0 +1,173 @@
+﻿<Page
+    x:Class="RetroTel.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <!-- Chats, Calls and Contacts as pivot pages; the command bar at the bottom has your picture
+         (Settings) on the left and Search and Saved Messages on the right, with no "More" menu. -->
+    <Page.Resources>
+        <CollectionViewSource x:Name="ContactGroups" IsSourceGrouped="True" />
+    </Page.Resources>
+
+    <!-- Wide windows (720 px and up): the list on the left at 360 px, the open chat on the right -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ListColumn" Width="*" />
+            <ColumnDefinition x:Name="DetailColumn" Width="0" />
+        </Grid.ColumnDefinitions>
+        <Grid x:Name="DetailPane" Grid.Column="1" Visibility="Collapsed" BorderThickness="1,0,0,0"
+              BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}">
+            <TextBlock x:Name="DetailEmpty" Style="{StaticResource EmptyText}" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextAlignment="Center" Text="Pick a chat to start messaging." />
+            <Frame x:Name="DetailFrame" />
+        </Grid>
+    <!-- the list side: tabs above, and the bar under the list only, so a wide window's chat has none.
+         In a wide window on Windows 10 1709 and later it gets the system's acrylic (see MainPage.Wide.cs). -->
+    <Grid x:Name="ListPane">
+        <!-- row 0: the bar in wide windows (on top of the list), row 2: the bar on phones and narrow windows -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+            <!-- The bar: a 48 px row with your picture on the left (Settings) and compact app bar
+                 buttons on the right. A CommandBar's Content area sits lower than its buttons on
+                 desktop builds (40 px bars), so the row is laid out here, the same on every build. -->
+            <Grid x:Name="Bar" Grid.Row="2" Height="48" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!-- you: opens Settings; the 28 px picture sits 12 px from the edge, like the page text -->
+                <Button x:Name="MeButton" Click="Settings_Click" Width="48" Height="48" Margin="2,0,0,0" Padding="0" VerticalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <Grid Width="28" Height="28">
+                        <Ellipse x:Name="MeCircle" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" />
+                        <TextBlock x:Name="MeInitials" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse x:Name="MePicture" Visibility="Collapsed">
+                            <Ellipse.Fill><ImageBrush x:Name="MeImage" Stretch="UniformToFill" /></Ellipse.Fill>
+                        </Ellipse>
+                    </Grid>
+                </Button>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <AppBarButton x:Name="AddContactButton" IsCompact="True" Width="48" Height="48" Label="Add contact" ToolTipService.ToolTip="Add contact"
+                                  Click="AddContact_Click" Visibility="Collapsed">
+                        <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE8FA;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Search" ToolTipService.ToolTip="Search" Click="Search_Click">
+                        <AppBarButton.Icon><FontIcon FontFamily="{StaticResource IconFont}" Glyph="&#xE721;" /></AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton IsCompact="True" Width="48" Height="48" Label="Saved" ToolTipService.ToolTip="Saved Messages" Click="Saved_Click">
+                        <!-- a bookmark ribbon in MDL2's 1 px line; MDL2 has no ribbon glyph -->
+                        <AppBarButton.Icon><PathIcon Data="M4,1 L16,1 L16,19 L10,14 L4,19 Z M5,2 L5,16.86 L10,12.7 L15,16.86 L15,2 Z" /></AppBarButton.Icon>
+                    </AppBarButton>
+                </StackPanel>
+            </Grid>
+        <Pivot x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
+            <PivotItem Header="Chats" Margin="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <!-- Telegram chat folders: All, then each folder -->
+                    <ScrollViewer x:Name="FolderStrip" Visibility="Collapsed" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                  HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
+                        <StackPanel x:Name="FolderButtons" Orientation="Horizontal" Margin="8,0,8,8" />
+                    </ScrollViewer>
+                    <ListView x:Name="ChatsList" Grid.Row="1" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Chat_Click"
+                              ItemContainerStyle="{StaticResource RowContainer}" ItemTemplate="{StaticResource ChatRow}"
+                              RightTapped="ChatsList_RightTapped">
+                    </ListView>
+                    <TextBlock x:Name="ChatsEmpty" Grid.Row="1" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed"
+                               Text="No chats yet." />
+                </Grid>
+            </PivotItem>
+
+            <PivotItem Header="Calls" Margin="0">
+                <Grid>
+                    <ListView x:Name="CallsList" IsItemClickEnabled="True" SelectionMode="None" ItemClick="Call_Click"
+                              ItemContainerStyle="{StaticResource RowContainer}">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="40" Height="40">
+                                        <Ellipse Fill="{Binding AvatarBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
+                                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="CallsEmpty" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed" TextWrapping="Wrap"
+                               Text="No calls yet. RetroTel can't make calls yet; your call history from other devices shows here." />
+                </Grid>
+            </PivotItem>
+
+            <PivotItem Header="Contacts" Margin="0">
+                <Grid>
+                    <ListView x:Name="ContactsList" ItemsSource="{Binding Source={StaticResource ContactGroups}}"
+                              IsItemClickEnabled="True" SelectionMode="None" ItemClick="Contact_Click"
+                              ItemContainerStyle="{StaticResource RowContainer}">
+                        <ListView.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Key}" Style="{StaticResource SubtitleTextBlockStyle}"
+                                                   Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListView.GroupStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="40" Height="40">
+                                        <Ellipse Fill="{Binding AvatarBrush}" />
+                                        <TextBlock Text="{Binding Initials}" Foreground="White" Style="{StaticResource BaseTextBlockStyle}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FullName}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="NoWrap"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Phone}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap"
+                                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="ContactsEmpty" Style="{StaticResource EmptyText}" Margin="12,8" Visibility="Collapsed"
+                               Text="No contacts." />
+                </Grid>
+            </PivotItem>
+
+
+        </Pivot>
+        <!-- the busy line along the top, with what is happening -->
+        <!-- wide windows: search and the archive open here, over the list, with the chat still on the right -->
+        <Frame x:Name="ListFrame" Grid.Row="1" Visibility="Collapsed" />
+        <StackPanel Grid.Row="1" VerticalAlignment="Top" IsHitTestVisible="False">
+            <ProgressBar x:Name="Busy" IsIndeterminate="False" Visibility="Collapsed" />
+        </StackPanel>
+        <TextBlock x:Name="StatusText" Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" Margin="12,4,12,0"
+                   HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
+                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+    </Grid>
+    </Grid>
+</Page>
