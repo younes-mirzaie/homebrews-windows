@@ -166,7 +166,7 @@ namespace MetroTelegram.TL
                     IsSelf = isSelf,
                     Date = top != null ? TgApi.FromUnix(top.Int("date")) : DateTime.Now,
                     UnreadCount = unread,
-                    AvatarInitials = isSelf ? "SM" : (info != null && !string.IsNullOrEmpty(info.Initials) ? info.Initials : TgApi.Initials(title)),
+                    AvatarInitials = isSelf ? "" : (info != null && !string.IsNullOrEmpty(info.Initials) ? info.Initials : TgApi.Initials(title)),
                     IsChannel = info != null ? info.IsChannel : peerType == TgApi.PeerChannel,
                     IsContact = info != null && info.IsContact,
                     IsBot = info != null && info.IsBot,
@@ -233,7 +233,8 @@ namespace MetroTelegram.TL
                 Title = title,
                 LastMessage = message != null ? TgApi.Preview(message) : (info != null && info.IsChannel ? "Channel" : info != null && info.IsGroup ? "Group" : ""),
                 Date = message != null ? TgApi.FromUnix(message.Int("date")) : new DateTime(2000, 1, 1),
-                AvatarInitials = isSelf ? "SM" : TgApi.Initials(title),
+                AvatarInitials = isSelf ? "" : TgApi.Initials(title),
+                IconGlyph = isSelf ? "\uE8A4" : null,   // MDL2 Bookmarks for Saved Messages
                 IsChannel = info != null && info.IsChannel,
                 IsSelf = isSelf
             };

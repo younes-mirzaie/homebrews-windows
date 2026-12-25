@@ -46,6 +46,9 @@ namespace RetroTel
             InitializeComponent();
             NavigationCacheMode = NavigationCacheMode.Required;
             ChatsList.ItemsSource = Model.Dialogs;
+            // nothing is left in the "..." menu, so hide its button (15063 and later)
+            if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent("Windows.UI.Xaml.Controls.CommandBar", "OverflowButtonVisibility"))
+                Bar.OverflowButtonVisibility = CommandBarOverflowButtonVisibility.Collapsed;
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -79,7 +82,7 @@ namespace RetroTel
 
         void Search_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Search); }
 
-        void Archive_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Archive); }
+        void Settings_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(SettingsPage)); }
 
         void Saved_Click(object sender, RoutedEventArgs e)
         {
@@ -89,7 +92,7 @@ namespace RetroTel
             Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = self, PeerType = 1, Title = "Saved Messages" });
         }
 
-        void Stories_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(StoriesPage)); }
+
 
         // Telegram chat folders as a strip of toggle buttons over the chat list: All, then each folder
         ChatFolder _folder;
@@ -123,11 +126,11 @@ namespace RetroTel
 
         // ---------------- calls and settings tabs ----------------
 
-        bool _callsLoaded;
+        bool _callsLoaded, _meShown;
 
         async void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (Tabs.SelectedItem == SettingsTab && SettingsFrame.Content == null) SettingsFrame.Navigate(typeof(SettingsPage), SettingsPage.InTab);
+            AddContactButton.Visibility = Tabs.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
             if (Tabs.SelectedIndex == 1 && !_callsLoaded) await LoadCallsAsync();
         }
 
@@ -166,6 +169,8 @@ namespace RetroTel
             if (chat == null) return;
             if (chat.SpecialRow == 1) { Frame.Navigate(typeof(ChatListPage), ChatListPage.Archive); return; }
             if (chat.SpecialRow == 2) { Frame.Navigate(typeof(SecretChatPage), chat.SecretChatId); return; }
+            if (chat.SpecialRow == 4) { Frame.Navigate(typeof(StoriesPage)); return; }
+            if (chat.SpecialRow == 3) { Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = chat.Id, AccessHash = chat.AccessHash, PeerType = 1, Title = chat.Title }); return; }
             ChatArgs.Open(Frame, chat);
         }
 
@@ -175,7 +180,8 @@ namespace RetroTel
             {
                 SpecialRow = 1,
                 Title = "Archived chats",
-                AvatarInitials = "\U0001F5C4",
+                AvatarInitials = "",
+                IconGlyph = "\uE7B8",   // MDL2 Package, a box
                 LastMessage = string.Join(", ", archived.Take(5).Select(c => c.Title)),
                 Date = archived.Max(c => c.Date),
                 UnreadCount = archived.Sum(c => c.UnreadCount),
@@ -287,6 +293,8 @@ namespace RetroTel
                 catch (Exception ex) { CrashLog.Note("contacts", ex); }
 
                 SetBusy(false);
+                await ShowTopRowsAsync();
+                if (!_meShown) { _meShown = true; var me = ShowMeAsync(); }
                 await LoadAvatarsAsync(dialogs);
             }
             catch (Exception ex)
@@ -310,7 +318,7 @@ namespace RetroTel
         async Task LoadAvatarsAsync(List<ChatItemViewModel> dialogs)
         {
             var media = new MediaService(TgSession.RpcEngine);
-            foreach (var d in dialogs.Where(x => x.PhotoId != 0 && x.AvatarImage == null))
+            foreach (var d in dialogs.Where(x => x.PhotoId != 0 && x.AvatarImage == null && !x.IsSelf && x.SpecialRow == 0))
             {
                 try
                 {

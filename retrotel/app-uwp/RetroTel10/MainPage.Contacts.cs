@@ -1,8 +1,11 @@
-// Adding a contact by phone number, and your contacts' upcoming birthdays.
+﻿// Adding a contact by phone number; the Stories and birthday-today rows on top of the chat list; your picture on the bar.
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using MetroTelegram;
 using MetroTelegram.TL;
+using MetroTelegram.ViewModels;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -45,35 +48,61 @@ namespace RetroTel
             return scope;
         }
 
-        async void Birthdays_Click(object sender, RoutedEventArgs e)
+        // ---------------- on top of the chat list: stories, and birthdays today ----------------
+
+        async Task ShowTopRowsAsync()
         {
-            System.Collections.Generic.List<BirthdayItem> list;
+            List<StoryPeer> stories = null;
+            List<BirthdayItem> birthdays = null;
+            try { stories = await new DialogsService(TgSession.RpcEngine).GetStoryPeersAsync(); } catch { }
+            try { birthdays = (await new ContactsService(TgSession.RpcEngine).GetBirthdaysAsync()).Where(b => b.DaysAway == 0).ToList(); } catch { }
+            await OnUi(() =>
+            {
+                foreach (var old in Model.Dialogs.Where(d => d.SpecialRow == 3 || d.SpecialRow == 4).ToList()) Model.Dialogs.Remove(old);
+                int at = 0;
+                if (stories != null && stories.Count > 0)
+                {
+                    var fresh = stories.Where(p => p.Unseen).ToList();
+                    Model.Dialogs.Insert(at++, new ChatItemViewModel
+                    {
+                        SpecialRow = 4, Title = "Stories", AvatarInitials = "", IconGlyph = "\uE722",   // MDL2 Camera
+                        LastMessage = string.Join(", ", (fresh.Count > 0 ? fresh : stories).Take(5).Select(p => p.Title)),
+                        UnreadCount = fresh.Count, Date = DateTime.MinValue,
+                    });
+                }
+                if (birthdays != null)
+                    foreach (var b in birthdays)
+                        Model.Dialogs.Insert(at++, new ChatItemViewModel
+                        {
+                            SpecialRow = 3, Id = b.UserId, AccessHash = b.AccessHash, PeerType = 1, Title = b.Name,
+                            AvatarInitials = "\U0001F382",   // birthday cake
+                            LastMessage = b.Year > 0 ? "Turns " + (DateTime.Today.Year - b.Year) + " today. Say happy birthday!" : "Birthday today. Say happy birthday!",
+                            Date = DateTime.MinValue,
+                        });
+            });
+        }
+
+        // your picture on the bar's Settings button
+        async Task ShowMeAsync()
+        {
             try
             {
-                await TgSession.EnsureConnectedAsync();
-                list = await new ContactsService(TgSession.RpcEngine).GetBirthdaysAsync();
+                var r = await TgSession.RpcEngine.CallAsync(Tl.New("users.getUsers", "id", new List<object> { Tl.New("inputUserSelf") }), 10000);
+                var list = r as List<object>;
+                var me = TgApi.UserInfo(list != null && list.Count > 0 ? list[0] as TlObject : null);
+                if (me == null) return;
+                await OnUi(() => MeInitials.Text = me.Initials ?? "");
+                if (me.PhotoId == 0) return;
+                byte[] bytes = await new MediaService(TgSession.RpcEngine).LoadAvatarBytesAsync(me.Id, me.AccessHash, 1, me.PhotoId);
+                await OnUi(async () =>
+                {
+                    var image = await Ui.ImageAsync(bytes, 56);
+                    if (image == null) return;
+                    MeImage.ImageSource = image;
+                    MePicture.Visibility = Visibility.Visible;
+                });
             }
-            catch (Exception ex) { await Ui.ErrorAsync("Couldn't load birthdays.", ex); return; }
-            if (list.Count == 0) { await Ui.AlertAsync("None of your contacts share their birthday with you.", "Birthdays"); return; }
-            var view = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
-            ContentDialog dialog = null;
-            foreach (var b in list)
-            {
-                string when = b.DaysAway == 0 ? "Today" : b.DaysAway == 1 ? "Tomorrow" : "In " + b.DaysAway + " days";
-                if (b.DaysAway == 0 && b.Year > 0) when += ", turns " + (DateTime.Today.Year - b.Year);
-                var row = new StackPanel { Padding = new Thickness(0, 6, 0, 6), Tag = b };
-                row.Children.Add(new TextBlock { Text = b.Name, Style = (Style)Application.Current.Resources[b.DaysAway == 0 ? "BaseTextBlockStyle" : "BodyTextBlockStyle"] });
-                row.Children.Add(new TextBlock { Text = b.Text + ". " + when, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Opacity = 0.7 });
-                view.Items.Add(row);
-            }
-            view.ItemClick += (s, a) =>
-            {
-                var b = (BirthdayItem)((FrameworkElement)a.ClickedItem).Tag;
-                dialog.Hide();
-                Frame.Navigate(typeof(ChatPage), new ChatArgs { Id = b.UserId, AccessHash = b.AccessHash, PeerType = 1, Title = b.Name });
-            };
-            dialog = new ContentDialog { Title = "Birthdays", Content = new ScrollViewer { Content = view, MaxHeight = 420 }, PrimaryButtonText = "Close" };
-            await dialog.ShowAsync();
+            catch { /* initials stay */ }
         }
     }
 }

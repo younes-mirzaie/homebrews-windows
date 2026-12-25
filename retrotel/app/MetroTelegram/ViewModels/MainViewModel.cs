@@ -141,8 +141,12 @@ namespace MetroTelegram.ViewModels
 
         public Visibility UnreadVisibility => UnreadCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        /// <summary>0 a normal chat; 1 the "Archived chats" row; 2 a secret chat (SecretChatId says which).</summary>
+        /// <summary>0 a normal chat; 1 the "Archived chats" row; 2 a secret chat (SecretChatId says which);
+        /// 3 a contact's birthday today; 4 the stories row.</summary>
         public int SpecialRow { get; set; }
+        /// <summary>An MDL2 glyph shown in place of the picture (Archived chats, Saved Messages, Stories).</summary>
+        public string IconGlyph { get; set; }
+        public Visibility IconVisibility => string.IsNullOrEmpty(IconGlyph) ? Visibility.Collapsed : Visibility.Visible;
         public int SecretChatId { get; set; }
 
         private string _avatarInitials;
