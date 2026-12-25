@@ -44,9 +44,15 @@ namespace RetroTel
             MediaGrid.ItemsSource = _media;
             MediaGrid.Loaded += (s, e) =>
             {
+                if (_scroller != null) return;   // Loaded can fire again
                 _scroller = Ui.FindChild<ScrollViewer>(MediaGrid);
                 if (_scroller != null)
-                    _scroller.ViewChanged += (s2, e2) => { if (_scroller.VerticalOffset > _scroller.ScrollableHeight - 600) { var u = LoadMoreMediaAsync(); } };
+                    _scroller.ViewChanged += (s2, e2) =>
+                    {
+                        // only once the scroll settles, and only near the end
+                        if (e2.IsIntermediate || _scroller.ScrollableHeight <= 0) return;
+                        if (_scroller.VerticalOffset > _scroller.ScrollableHeight - 600) { var u = LoadMoreMediaAsync(); }
+                    };
             };
             var first = LoadMoreMediaAsync();
         }
@@ -69,7 +75,11 @@ namespace RetroTel
             catch (Exception ex) { CrashLog.Note("profile media", ex); _mediaDone = true; }   // the profile itself still shows
             finally { _mediaLoading = false; }
             // a short first page may not fill the screen: keep going
-            if (!_mediaDone && _scroller != null && _scroller.ScrollableHeight - _scroller.VerticalOffset < 600) await LoadMoreMediaAsync();
+            if (!_mediaDone && _scroller != null && _scroller.ScrollableHeight - _scroller.VerticalOffset < 600 && _media.Count < 600)
+            {
+                await Task.Delay(100);   // let layout catch up first
+                await LoadMoreMediaAsync();
+            }
         }
 
         // three or more tiles across, edge to edge between the 12 px gutters
@@ -80,7 +90,7 @@ namespace RetroTel
             double avail = e.NewSize.Width - 24;
             int cols = Math.Max(3, (int)(avail / 128));
             double size = Math.Floor(avail / cols);
-            if (size > 0 && panel.ItemWidth != size) { panel.ItemWidth = size; panel.ItemHeight = size; }
+            if (size > 0 && Math.Abs(panel.ItemWidth - size) >= 1) { panel.ItemWidth = size; panel.ItemHeight = size; }
         }
 
         void MediaItem_Click(object sender, ItemClickEventArgs e)
@@ -328,9 +338,15 @@ namespace RetroTel
             }
         }
 
+#if WINDOWS_PHONE_APP
         void Member_Click(object sender, ItemClickEventArgs e)
         {
             var m = e.ClickedItem as ContactItemViewModel;
+#else
+        void Member_Click(object sender, RoutedEventArgs e)
+        {
+            var m = (sender as FrameworkElement)?.DataContext as ContactItemViewModel;
+#endif
             if (m == null) return;
             Frame.Navigate(typeof(ProfilePage), new ProfileArgs { Id = m.UserId, AccessHash = m.AccessHash, PeerType = 1, Title = m.FullName, CanMessage = true });
         }
