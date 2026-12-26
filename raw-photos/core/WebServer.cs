@@ -1,10 +1,9 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
-// The web side: the list, thumbnails and the raws, for Rawzy Companion on linked computers, always
-// encrypted (Secure.cs), and for browsers, with the page (web/index.html) and the code the phone shows.
-// Browsers use plain http, meant for the home network. Nothing here changes or deletes a photo: a linked computer can only prove that it has
-// an exact copy, which Clearing acts on when the person turned that on.
+// Gives Rawzy Companion on linked computers the list and the raws, always encrypted (Secure.cs).
+// Nothing here changes or deletes a photo: a computer can only prove that it has an exact copy,
+// which Clearing acts on when the person turned that on.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -21,6 +20,9 @@ namespace RawPhotos.Core
         public string Name;         // unique in the list
         public long Size;
         public DateTimeOffset Date;
+
+        /// <summary>What a screen reader calls it in a list.</summary>
+        public override string ToString() { return Name; }
 
         public static string MakeId(string path, long size, DateTimeOffset date)
         {
@@ -54,17 +56,15 @@ namespace RawPhotos.Core
         PhotoInfo Find(string id);
         /// <summary>A seekable stream, or null when the photo is gone.</summary>
         Stream Open(string id);
-        /// <summary>A small upright JPEG, or null.</summary>
-        byte[] Thumbnail(string id);
     }
 
-    /// <summary>A computer or browser that may read the photos.</summary>
+    /// <summary>A computer that may read the photos.</summary>
     public sealed class LinkedDevice
     {
-        /// <summary>SHA-256 of its key or cookie.</summary>
+        /// <summary>SHA-256 of its key.</summary>
         public string Id { get; internal set; }
         public string Name { get; internal set; }
-        /// <summary>From its QR code. Null for a browser.</summary>
+        /// <summary>From its QR code.</summary>
         internal byte[] Key;
         /// <summary>The day it was last here, UTC.</summary>
         public DateTime Seen { get; internal set; }
@@ -72,29 +72,25 @@ namespace RawPhotos.Core
         internal LinkedDevice Copy() { return (LinkedDevice)MemberwiseClone(); }
     }
 
-    /// <summary>Browsers and computers that are linked. The app stores State.</summary>
+    /// <summary>The linked computers. The app stores State.</summary>
     public sealed class Pairing
     {
-        const int MaxDevices = 20, MaxName = 40, TriesPerMinute = 5, TriesPerCode = 50;
+        const int MaxDevices = 20, MaxName = 40;
         readonly object _lock = new object();
         readonly List<LinkedDevice> _devices = new List<LinkedDevice>();
-        DateTime _minute;
-        int _tries, _triesOnCode;
 
-        public string Code { get; private set; }
-        /// <summary>Raised, on any thread, when State must be stored or the code changed.</summary>
+        /// <summary>Raised, on any thread, when State must be stored.</summary>
         public event Action Changed;
 
         public Pairing(string state)
         {
-            var parts = (state ?? "").Split('\n');
-            if (parts[0].Length == 6) Code = parts[0]; else NewCode();
-            for (int i = 1; i < parts.Length; i++)
+            // up to 0.7 a code for browsers came first, and browsers were listed without a key: both are dropped
+            foreach (var line in (state ?? "").Split('\n'))
             {
-                var d = parts[i].Split('\t');
+                var d = line.Split('\t');
                 DateTime seen;
-                if (d.Length != 4 || !DateTime.TryParseExact(d[2], Day, CultureInfo.InvariantCulture, DateTimeStyles.None, out seen)) continue;
-                _devices.Add(new LinkedDevice { Id = d[0], Name = d[1], Seen = seen, Key = d[3].Length > 0 ? Convert.FromBase64String(d[3]) : null });
+                if (d.Length != 4 || d[3].Length == 0 || !DateTime.TryParseExact(d[2], Day, CultureInfo.InvariantCulture, DateTimeStyles.None, out seen)) continue;
+                _devices.Add(new LinkedDevice { Id = d[0], Name = d[1], Seen = seen, Key = Convert.FromBase64String(d[3]) });
             }
         }
 
@@ -105,8 +101,8 @@ namespace RawPhotos.Core
             get
             {
                 lock (_lock)
-                    return Code + "\n" + string.Join("\n", _devices.Select(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture) +
-                        "\t" + (d.Key == null ? "" : Convert.ToBase64String(d.Key))));
+                    return string.Join("\n", _devices.Select(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture) +
+                        "\t" + Convert.ToBase64String(d.Key)));
             }
         }
 
@@ -123,9 +119,8 @@ namespace RawPhotos.Core
             return b.ToString().Trim();
         }
 
-        void Add(string token, string name, byte[] key = null)
+        void Add(string id, string name, byte[] key)
         {
-            string id = Hash(token);
             _devices.RemoveAll(d => d.Id == id);
             _devices.Add(new LinkedDevice { Id = id, Name = Clean(name), Seen = DateTime.UtcNow.Date, Key = key });
             if (_devices.Count > MaxDevices) _devices.RemoveAt(0);
@@ -145,86 +140,31 @@ namespace RawPhotos.Core
             foreach (char c in key) if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f')) return false;
             var secret = new byte[32];
             for (int i = 0; i < secret.Length; i++) secret[i] = Convert.ToByte(key.Substring(2 * i, 2), 16);
-            lock (_lock) Add(key, name, secret);
+            lock (_lock) Add(Hash(key), name, secret);
             Changed?.Invoke();
             return true;
         }
 
         public void Unlink(string id)
         {
-            lock (_lock)
-            {
-                var gone = _devices.Find(d => d.Id == id);
-                if (gone == null) return;
-                _devices.Remove(gone);
-                if (gone.Key == null) NewCode();   // it may have been told the old one
-            }
+            lock (_lock) if (_devices.RemoveAll(d => d.Id == id) == 0) return;
             Changed?.Invoke();
         }
 
-        void NewCode()
+        static string Hash(string key)
         {
-            Code = (BitConverter.ToUInt32(Random(4), 0) % 1000000).ToString("D6", CultureInfo.InvariantCulture);
-            _triesOnCode = 0;
+            using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(key)));
         }
 
-        static byte[] Random(int n)
-        {
-            var b = new byte[n];
-            using (var r = RandomNumberGenerator.Create()) r.GetBytes(b);
-            return b;
-        }
+        internal List<LinkedDevice> Computers { get { lock (_lock) return _devices.ToList(); } }
 
-        static string Hex(byte[] b, int n) { return BitConverter.ToString(b, 0, n).Replace("-", "").ToLowerInvariant(); }
-
-        static string Hash(string token)
-        {
-            using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(token)));
-        }
-
-        /// <summary>The cookie for a right code; null for a wrong one. Throws when tried too often.</summary>
-        internal string Try(string code, string name)
-        {
-            string token = null;
-            lock (_lock)
-            {
-                if (DateTime.UtcNow - _minute > TimeSpan.FromMinutes(1)) { _minute = DateTime.UtcNow; _tries = 0; }
-                if (_tries >= TriesPerMinute) throw new InvalidOperationException("too many tries");
-                if (code != Code)
-                {
-                    _tries++;
-                    if (++_triesOnCode < TriesPerCode) return null;
-                    NewCode();
-                }
-                else
-                {
-                    token = BitConverter.ToString(Random(24)).Replace("-", "").ToLowerInvariant();
-                    Add(token, name);
-                }
-            }
-            Changed?.Invoke();
-            return token;
-        }
-
-        internal List<LinkedDevice> Computers { get { lock (_lock) return _devices.Where(d => d.Key != null).ToList(); } }
-
-        /// <summary>Whether a computer is still linked.</summary>
-        internal bool Knows(LinkedDevice computer, string name) { return Seen(d => d.Id == computer.Id && d.Key != null, name); }
-
-        /// <summary>Whether a browser has this cookie from here.</summary>
-        internal bool Knows(string token, string name)
-        {
-            if (string.IsNullOrEmpty(token)) return false;
-            string id = Hash(token);
-            return Seen(d => d.Id == id && d.Key == null, name);
-        }
-
-        bool Seen(Predicate<LinkedDevice> which, string name)
+        /// <summary>Whether a computer is still linked. Notes that it was here, and its name now.</summary>
+        internal bool Knows(LinkedDevice computer, string name)
         {
             name = Clean(name);
             lock (_lock)
             {
-                var d = _devices.Find(which);
+                var d = _devices.Find(c => c.Id == computer.Id);
                 if (d == null) return false;
                 if (d.Seen == DateTime.UtcNow.Date && (name.Length == 0 || d.Name == name)) return true;
                 d.Seen = DateTime.UtcNow.Date;
@@ -240,7 +180,6 @@ namespace RawPhotos.Core
         const int MaxHead = 16384;
         readonly IPhotoLibrary _library;
         readonly Pairing _pairing;
-        readonly byte[] _page;
 
         /// <summary>True when no new raw may start, because Windows is about to pause the app. Null: always free.</summary>
         public Func<bool> Closing { get; set; }
@@ -254,67 +193,29 @@ namespace RawPhotos.Core
         /// <summary>Raised, on a worker thread, when a raw starts (+1) and ends (-1) downloading.</summary>
         public event Action<int> Downloading;
 
-        public WebServer(IPhotoLibrary library, Pairing pairing, byte[] page)
+        public WebServer(IPhotoLibrary library, Pairing pairing)
         {
-            _library = library; _pairing = pairing; _page = page;
+            _library = library; _pairing = pairing;
         }
 
-        /// <summary>Serves one connection until it ends. Blocks; the caller closes the socket.</summary>
-        public void Serve(Stream input, Stream output)
+        /// <summary>Serves one connection until it ends. Blocks; the caller closes the socket. Calls linked
+        /// for each request from a linked computer.</summary>
+        public void Serve(Stream input, Stream output, Action linked = null)
         {
-            var buffered = new BufferedInput(input);
-            if (buffered.Peek() != 0) { while (AnswerBrowser(buffered, output)) { } return; }
-            // no http request starts with a zero, and every encrypted connection does
-            using (var s = SecureStream.Open(buffered, output, _pairing.Computers))
-                while (s != null && AnswerComputer(s)) { }
+            using (var s = SecureStream.Open(input, output, _pairing.Computers))
+                while (s != null && Answer(s, linked)) { }
         }
 
-        bool AnswerComputer(SecureStream s)
+        bool Answer(SecureStream s, Action linked)
         {
             var r = Request.Read(s);
             if (r == null || !_pairing.Knows(s.Computer, r.Device)) return false;
+            linked?.Invoke();
             var a = new Reply(s, r);
             if (r.Method == "POST" && r.Path.StartsWith("/api/copied/")) return Copied(r, a);
             if (r.Method != "GET") return a.Text(405, "Not allowed");
             if (r.Path == "/api/hello") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes("{\"name\":" + Quote(Name) + "}"));
-            return Photos(r, a);
-        }
-
-        bool AnswerBrowser(Stream input, Stream output)
-        {
-            var r = Request.Read(input);
-            if (r == null) return false;
-            var a = new Reply(output, r);
-            if (r.Method == "POST" && r.Path == "/api/pair")
-            {
-                string token;
-                try { token = _pairing.Try(r.Body.Trim(), r.Device); }
-                catch (InvalidOperationException) { return a.Text(429, "Too many tries. Wait a minute and try again."); }
-                if (token == null) return a.Text(403, "That code isn't right. Check the code on the phone.");
-                a.Extra = "Set-Cookie: raws=" + token + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict\r\n";
-                return a.Text(200, "ok");
-            }
-            if (r.Method != "GET" && r.Method != "HEAD") return a.Text(405, "Not allowed");
-            if (r.Path == "/")
-            {
-                a.Extra = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'\r\n";
-                return a.Bytes(200, "text/html; charset=utf-8", _page);
-            }
-            if (r.Path == "/favicon.ico") return a.Text(404, "");
-            if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
-            return Photos(r, a);
-        }
-
-        bool Photos(Request r, Reply a)
-        {
             if (r.Path == "/api/list") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(ListJson()));
-            if (r.Path.StartsWith("/thumb/"))
-            {
-                var jpeg = _library.Thumbnail(r.Path.Substring(7));
-                if (jpeg == null) return a.Text(404, "");
-                a.Cache = "private, max-age=31536000, immutable";   // the id changes when the file does
-                return a.Bytes(200, "image/jpeg", jpeg);
-            }
             if (r.Path.StartsWith("/raw/"))
             {
                 if (Closing?.Invoke() == true) { a.Text(503, "The phone is pausing. Try again in a moment."); return false; }
@@ -344,19 +245,13 @@ namespace RawPhotos.Core
 
         bool Raw(Request r, Reply a)
         {
-            string id = r.Path.Substring(5), name = _library.Find(id)?.Name;
-            var file = name == null ? null : _library.Open(id);
+            string id = r.Path.Substring(5);
+            var file = _library.Find(id) == null ? null : _library.Open(id);
             if (file == null) return a.Text(404, "This photo isn't on the phone any more.");
             Downloading?.Invoke(1);
             try
             {
-                using (file)
-                {
-                    var ascii = new StringBuilder();
-                    foreach (char c in name) ascii.Append(c >= 32 && c < 127 && c != '"' && c != '\\' ? c : '_');
-                    a.Extra = "Content-Disposition: attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + Uri.EscapeDataString(name) + "\r\n";
-                    return a.File(file);
-                }
+                using (file) return a.File(file, "\"" + id + "-" + file.Length + "\"");
             }
             finally { Downloading?.Invoke(-1); }
         }
@@ -395,36 +290,10 @@ namespace RawPhotos.Core
 
             public string Header(string name) { string v; return _headers.TryGetValue(name, out v) ? v : ""; }
 
-            /// <summary>What to call the computer: the name Rawzy sends, or the browser and system.</summary>
-            public string Device
-            {
-                get
-                {
-                    string own = Header("x-device"), agent = Header("user-agent");
-                    if (own.Length > 0) return Uri.UnescapeDataString(own);
-                    string browser = First(agent, "Edg/", "Edge", "OPR/", "Opera", "Firefox/", "Firefox", "Chrome/", "Chrome", "Safari/", "Safari") ?? "Browser";
-                    string system = First(agent, "Windows", "Windows", "iPhone", "iPhone", "iPad", "iPad", "Macintosh", "Mac", "Android", "Android", "Linux", "Linux");
-                    return system == null ? browser : browser + " on " + system;
-                }
-            }
+            /// <summary>The computer's name.</summary>
+            public string Device { get { return Uri.UnescapeDataString(Header("x-device")); } }
 
-            static string First(string text, params string[] marksAndNames)
-            {
-                for (int i = 0; i < marksAndNames.Length; i += 2) if (text.Contains(marksAndNames[i])) return marksAndNames[i + 1];
-                return null;
-            }
-
-            public string Cookie(string name)
-            {
-                foreach (var part in Header("cookie").Split(';'))
-                {
-                    var c = part.Trim();
-                    if (c.StartsWith(name + "=")) return c.Substring(name.Length + 1);
-                }
-                return "";
-            }
-
-            /// <summary>The next request, or null when the browser is done or talks nonsense.</summary>
+            /// <summary>The next request, or null when the computer is done or talks nonsense.</summary>
             public static Request Read(Stream s)
             {
                 var head = new StringBuilder();
@@ -473,7 +342,7 @@ namespace RawPhotos.Core
         {
             readonly Stream _s;
             readonly Request _r;
-            public string Extra = "", Cache = "no-store";
+            string _extra = "";
 
             public Reply(Stream s, Request r) { _s = s; _r = r; }
 
@@ -481,8 +350,7 @@ namespace RawPhotos.Core
             {
                 string reason = status == 200 ? "OK" : status == 206 ? "Partial Content" : "Error";
                 var b = Encoding.UTF8.GetBytes("HTTP/1.1 " + status + " " + reason + "\r\nContent-Type: " + type +
-                    "\r\nContent-Length: " + length.ToString(CultureInfo.InvariantCulture) + "\r\nCache-Control: " + Cache +
-                    "\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" + Extra + "\r\n");
+                    "\r\nContent-Length: " + length.ToString(CultureInfo.InvariantCulture) + "\r\n" + _extra + "\r\n");
                 _s.Write(b, 0, b.Length);
             }
 
@@ -491,17 +359,19 @@ namespace RawPhotos.Core
             public bool Bytes(int status, string type, byte[] body)
             {
                 Head(status, type, body.Length);
-                if (_r.Method != "HEAD" && body.Length > 0) _s.Write(body, 0, body.Length);
+                if (body.Length > 0) _s.Write(body, 0, body.Length);
                 _s.Flush();
                 return true;
             }
 
-            public bool File(Stream f)
+            /// <summary>With the tag of an earlier part, a computer goes on where that ended.</summary>
+            public bool File(Stream f, string tag)
             {
                 long size = f.Length, from = 0, to = size - 1;
                 int status = 200;
-                var range = _r.Header("range");
-                if (range.StartsWith("bytes=") && range.IndexOf(',') < 0)
+                string range = _r.Header("range"), sameAs = _r.Header("if-range");
+                _extra = "ETag: " + tag + "\r\n";
+                if ((sameAs.Length == 0 || sameAs == tag) && range.StartsWith("bytes=") && range.IndexOf(',') < 0)
                 {
                     var ends = range.Substring(6).Split('-');
                     long a, b;
@@ -510,61 +380,22 @@ namespace RawPhotos.Core
                         from = a;
                         if (long.TryParse(ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out b) && b >= a && b < size) to = b;
                         status = 206;
-                        Extra += "Content-Range: bytes " + from + "-" + to + "/" + size + "\r\n";
+                        _extra += "Content-Range: bytes " + from + "-" + to + "/" + size + "\r\n";
                     }
                 }
-                Extra += "Accept-Ranges: bytes\r\n";
                 Head(status, "application/octet-stream", to - from + 1);
-                if (_r.Method != "HEAD")
+                f.Position = from;
+                var buf = new byte[131072];
+                for (long left = to - from + 1; left > 0;)
                 {
-                    f.Position = from;
-                    var buf = new byte[131072];
-                    for (long left = to - from + 1; left > 0;)
-                    {
-                        int n = f.Read(buf, 0, (int)Math.Min(buf.Length, left));
-                        if (n <= 0) return false;   // cut short: closing tells the browser
-                        _s.Write(buf, 0, n);
-                        left -= n;
-                    }
+                    int n = f.Read(buf, 0, (int)Math.Min(buf.Length, left));
+                    if (n <= 0) return false;   // cut short: closing tells the computer
+                    _s.Write(buf, 0, n);
+                    left -= n;
                 }
                 _s.Flush();
                 return true;
             }
-        }
-
-        /// <summary>Requests are read byte by byte; this keeps that off the socket.</summary>
-        sealed class BufferedInput : Stream
-        {
-            readonly Stream _i;
-            readonly byte[] _buf = new byte[4096];
-            int _at, _end;
-            public BufferedInput(Stream i) { _i = i; }
-
-            /// <summary>The next byte, which stays, or -1.</summary>
-            public int Peek()
-            {
-                if (_at == _end) { _at = 0; _end = Math.Max(0, _i.Read(_buf, 0, _buf.Length)); }
-                return _at == _end ? -1 : _buf[_at];
-            }
-
-            public override int Read(byte[] b, int o, int n)
-            {
-                Peek();
-                n = Math.Min(n, _end - _at);
-                Array.Copy(_buf, _at, b, o, n);
-                _at += n;
-                return n;
-            }
-
-            public override bool CanRead { get { return true; } }
-            public override bool CanSeek { get { return false; } }
-            public override bool CanWrite { get { return false; } }
-            public override long Length { get { throw new NotSupportedException(); } }
-            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
-            public override void Flush() { }
-            public override void Write(byte[] b, int o, int n) { throw new NotSupportedException(); }
-            public override long Seek(long o, SeekOrigin w) { throw new NotSupportedException(); }
-            public override void SetLength(long v) { throw new NotSupportedException(); }
         }
     }
 }

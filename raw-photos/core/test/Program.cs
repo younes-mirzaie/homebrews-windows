@@ -4,8 +4,8 @@
 //   dotnet run -- develop <in.dng> <long side> <out.ppm>    prints the time taken
 //   DNG=<in.dng> dotnet run -- checks                       turning, names, damaged files
 //   dotnet run -- preview <in.dng> <long side> <out.jpg>
-//   dotnet run -- serve <folder> <port>                     the web side over a folder; code 123456;
-//                                                           a line of input is taken as a scanned QR code (needs Windows),
+//   dotnet run -- serve <folder> <port>                     what linked computers get, over a folder (needs Windows);
+//                                                           a line of input is taken as a scanned QR code,
 //                                                           a number as the days copied photos stay
 //   dotnet run -- qr <in.ppm>                               the text of the QR code in a picture
 using System;
@@ -66,9 +66,9 @@ static class Program
         }
         if (a.Length == 3 && a[0] == "serve")
         {
-            var pairing = new Pairing("123456");
+            var pairing = new Pairing(null);
             pairing.Changed += () => Console.WriteLine("linked: " + string.Join(", ", pairing.Devices.Select(d => d.Name)));
-            var server = new WebServer(new Folder(a[1]), pairing, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../web/index.html")));
+            var server = new WebServer(new Folder(a[1]), pairing);
             server.Name = "Stand-in " + a[2];
             server.Clearing.Changed += () => Console.WriteLine("clearing: " + server.Clearing.State.Replace('\n', ' ').Replace('\t', ' '));
             new Thread(() =>
@@ -105,18 +105,16 @@ static class Program
         var l = new List<PhotoInfo> { new PhotoInfo { Id = "bbbbbbbb", Name = "a.dng" }, new PhotoInfo { Id = "aaaaaaaa", Name = "A.dng" } };
         PhotoInfo.MakeNamesUnique(l);
         if (l[1].Name != "A.dng" || l[0].Name != "a_bbbbbb.dng") { Console.WriteLine("names: " + l[0].Name); return 1; }
-        // linked devices: a stored browser, a scanned computer, damaged lines, unlinked
-        var old = new Pairing("123456\nQUJD\tFirefox\t2026-01-02\t\nold\nx\ty\tz\t");
+        // linked computers: the code and a browser from up to 0.7, a stored one, damaged lines, a scanned one, unlinked
+        var old = new Pairing("123456\nQUJD\tFirefox\t2026-01-02\t\nREVG\tPC\t2026-01-02\tAAAA\nold\nx\ty\tz\tAAAA");
         string key = string.Concat(Enumerable.Repeat("0a", 32));
         if (old.Devices.Count != 1 || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac%09") || old.Link("rawzy:link?key=abc") || old.Link("https://example.com")
             || old.Link("rawphotos:link?key=" + key.Substring(16)) || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac")) { Console.WriteLine("link"); return 1; }
         var again = new Pairing(old.State);
-        if (again.Code != "123456" || again.State != old.State || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "QUJD")
+        if (again.State != old.State || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "REVG")
         { Console.WriteLine("stored devices: " + again.State); return 1; }
         again.Unlink(again.Devices[0].Id);
-        if (again.Devices.Count != 1 || again.Code != "123456") { Console.WriteLine("unlink a computer"); return 1; }
-        again.Unlink("QUJD");
-        if (again.Devices.Count != 0) { Console.WriteLine("unlink"); return 1; }
+        if (again.Devices.Count != 1 || again.Devices[0].Id != "REVG") { Console.WriteLine("unlink"); return 1; }
         // clearing: off by default, waits, forgets when turned off, and drops damaged lines
         var clear = new Clearing(null);
         clear.Copied("a");
@@ -129,6 +127,10 @@ static class Program
         clear.SetDays(0);
         clear.SetDays(1);
         if (clear.Has("a") || clear.Has("b") || clear.Due(1).Count != 0) { Console.WriteLine("clearing remembers"); return 1; }
+        // a clock that is behind starts no wait, and one that was right before remembers it
+        clear = new Clearing("30\t2099-01-01 00:00");
+        clear.Copied("a");
+        if (clear.Has("a") || new Clearing(clear.State).State != clear.State) { Console.WriteLine("a wrong clock"); return 1; }
         // a preview stored as plain RGB: 4x2, little-endian, two strips of one row
         var rgb = Enumerable.Range(1, 24).Select(i => (byte)i).ToArray();
         var tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
@@ -141,6 +143,26 @@ static class Program
         tiff.AddRange(rgb);
         var plain = new RawFile(new MemoryStream(tiff.ToArray())).PlainPreview(4);
         if (plain == null || plain.Bgra[2] != 1 || plain.Bgra[0] != 3 || plain.Bgra[28] != 24 || plain.Bgra[30] != 22) { Console.WriteLine("plain preview"); return 1; }
+        // files that claim more than they hold must not fill the memory: many big tags, then a huge sensor
+        tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
+        number(300, 2);
+        for (int i = 0; i < 300; i++) { number(1000 + i, 2); number(1, 2); number(1000000, 4); number(4096, 4); }
+        tiff.AddRange(new byte[1100000]);
+        long before = GC.GetTotalAllocatedBytes();
+        new RawFile(new MemoryStream(tiff.ToArray()));
+        long tags = GC.GetTotalAllocatedBytes() - before;
+        tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
+        number(11, 2);
+        Action<int, int, int, int> entry = (t, kind, n, v) => { number(t, 2); number(kind, 2); number(n, 4); number(v, 4); };
+        entry(256, 4, 1, 14000); entry(257, 4, 1, 14000); entry(258, 3, 1, 16); entry(259, 3, 1, 1); entry(262, 3, 1, 32803); entry(273, 4, 1, 8);
+        entry(277, 3, 1, 1); entry(279, 4, 1, 100); entry(33421, 3, 2, 0x20002); entry(33422, 1, 4, 0x02010100); entry(50706, 1, 4, 1);
+        tiff.AddRange(new byte[4096]);
+        before = GC.GetTotalAllocatedBytes();
+        var huge = new RawFile(new MemoryStream(tiff.ToArray()));
+        bool refused = false;
+        try { huge.Develop(200); } catch (InvalidDataException) { refused = true; }
+        long sensor = GC.GetTotalAllocatedBytes() - before;
+        if (!refused || tags > 60000000 || sensor > 1000000) { Console.WriteLine("memory: " + tags + ", " + sensor); return 1; }
         // damaged files must fail, not hang or crash
         var good = File.ReadAllBytes(Environment.GetEnvironmentVariable("DNG"));
         var random = new Random(1);
@@ -172,12 +194,5 @@ static class Program
 
         string PathOf(string id) { return Path.Combine(_dir, Path.GetFileName(Uri.UnescapeDataString(id))); }
         public Stream Open(string id) { return File.Exists(PathOf(id)) ? File.OpenRead(PathOf(id)) : null; }
-
-        public byte[] Thumbnail(string id)
-        {
-            using (var f = Open(id))
-                try { return f == null ? null : new RawFile(f).Preview(320)?.Data; }
-                catch (Exception) { return null; }
-        }
     }
 }

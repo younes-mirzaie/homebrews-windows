@@ -1,7 +1,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
-// Runs the shared web server on the phone's Wi-Fi address while Web access is on.
+// Runs the shared server that linked computers copy from, on the phone's Wi-Fi address, while syncing is on.
 //
 // With background sync on, Windows' socket broker keeps the listening port when the app is paused or
 // closed. A computer that connects then starts the app for half a minute without its window, and the
@@ -33,7 +33,7 @@ namespace RawPhotos
     {
         public const string Port = "8096";
         const int MaxConnections = 24;
-        static readonly TimeSpan Idle = TimeSpan.FromMinutes(2);
+        static readonly TimeSpan Idle = TimeSpan.FromMinutes(2), Greeting = TimeSpan.FromSeconds(10);
 
         // Windows allows a background task 30 seconds
         static readonly TimeSpan LastStart = TimeSpan.FromSeconds(17), LastMoment = TimeSpan.FromSeconds(26), Quiet = TimeSpan.FromSeconds(3);
@@ -43,14 +43,15 @@ namespace RawPhotos
         CoreDispatcher _ui;   // null while there is no window
         bool _inFront;
         readonly ApplicationDataContainer _settings = ApplicationData.Current.LocalSettings;
-        readonly Dictionary<StreamSocket, DateTime> _open = new Dictionary<StreamSocket, DateTime>();
+        readonly Dictionary<StreamSocket, Visit> _open = new Dictionary<StreamSocket, Visit>();
         readonly DisplayRequest _screen = new DisplayRequest();
         readonly SemaphoreSlim _switching = new SemaphoreSlim(1);
         StreamSocketListener _listener;
         WebServer _server;
         Timer _sweep;
         int _downloads;
-        IDisposable _session;
+        bool _screenOn, _asking;
+        IDisposable _session;   // lets the app run behind others
         DateTime _lastUse;      // when the last connection ended
         Func<bool> _closing;    // set while a background task runs
 
@@ -73,7 +74,8 @@ namespace RawPhotos
 
         void SavePairing() { _settings.Values["links"] = Pairing.State; }
 
-        public void ShowIn(CoreDispatcher ui) { _ui = ui; }
+        /// <summary>On the UI thread. Copying may be under way already.</summary>
+        public void ShowIn(CoreDispatcher ui) { _ui = ui; KeepScreenOn(); }
 
         async void Tell()
         {
@@ -145,25 +147,30 @@ namespace RawPhotos
             if (_inFront || !On || !Background) return;
             if (task.Task.Name != ConnectedTask)
             {
-                if (SocketActivityInformation.AllSockets.ContainsKey(SocketId)) return;
+                // while a computer is served, that task has the port and gives it back
+                if (_closing != null || SocketActivityInformation.AllSockets.ContainsKey(SocketId)) return;
                 await ListenAsync();
+                if (_closing != null) return;
             }
             else
             {
                 _closing = () => !_inFront && clock.Elapsed > LastStart;
-                await ListenAsync();
-                _lastUse = DateTime.UtcNow;
-                while (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastMoment && DateTime.UtcNow - LastUse() < Quiet)
-                    await Task.Delay(250);
-                if (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastStart) await _photos.ClearAsync();
+                try
+                {
+                    await ListenAsync();
+                    _lastUse = DateTime.UtcNow;
+                    while (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastMoment && DateTime.UtcNow - LastUse() < Quiet)
+                        await Task.Delay(250);
+                    if (!_inFront && !stop.IsCancellationRequested && clock.Elapsed < LastStart) await _photos.ClearAsync();
+                }
+                finally { _closing = null; }
             }
-            _closing = null;
             if (!_inFront) await PauseAsync();
         }
 
         DateTime LastUse()
         {
-            lock (_open) return _open.Count == 0 ? _lastUse : _open.Values.Max();
+            lock (_open) return _open.Count == 0 ? _lastUse : _open.Values.Max(v => v.Last);
         }
 
         /// <summary>The phone's address on the local network, or null.</summary>
@@ -191,8 +198,9 @@ namespace RawPhotos
                 BackgroundExecutionManager.RemoveAccess();
                 await BackgroundExecutionManager.RequestAccessAsync();
             }
-            await StayAwakeAsync();
             await ListenAsync();
+            // with background sync Windows wakes the app instead, and it only stays awake while photos are copied
+            if (!Background) await StayAwakeAsync();
         }
 
         async Task ListenAsync()
@@ -203,13 +211,7 @@ namespace RawPhotos
                 if (_listener != null) return;
                 if (_server == null)
                 {
-                    var page = await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///index.html"));
-                    using (var s = await page.OpenStreamForReadAsync())
-                    using (var m = new MemoryStream())
-                    {
-                        await s.CopyToAsync(m);
-                        _server = new WebServer(_photos, Pairing, m.ToArray());
-                    }
+                    _server = new WebServer(_photos, Pairing);
                     _server.Name = new EasClientDeviceInformation().FriendlyName;
                     _server.Clearing = _photos.Clearing;
                     _server.Downloading += CountDownload;
@@ -230,18 +232,18 @@ namespace RawPhotos
                 };
                 if (!open) await l.BindServiceNameAsync(Port);
                 _listener = l;
-                _sweep = new Timer(s => Sweep(DateTime.UtcNow - Idle), null, 30000, 30000);
+                _sweep = new Timer(s => Tidy(), null, 30000, 30000);
                 Problem = null;
             }
             catch (Exception)
             {
-                Problem = "Web access couldn't start. Turn it off and on again.";
+                Problem = "Syncing couldn't start. Turn it off and on again.";
             }
             finally { _switching.Release(); }
             Tell();
         }
 
-        /// <summary>The app is about to be paused, or web access is off.</summary>
+        /// <summary>The app is about to be paused, or syncing is off.</summary>
         public async Task PauseAsync()
         {
             _inFront = false;
@@ -270,82 +272,121 @@ namespace RawPhotos
             _listener = null;
             _sweep?.Dispose();
             _sweep = null;
-            Sweep(DateTime.MaxValue);
-            var s = _session;
-            _session = null;
-            s?.Dispose();
+            Sweep(v => true);
+            Interlocked.Exchange(ref _session, null)?.Dispose();
         }
 
         /// <summary>Asks Windows to let the app go on answering while another app is in front.</summary>
         async Task StayAwakeAsync()
         {
-            if (_session != null) return;
+            if (_session != null || _asking) return;
+            _asking = true;
             try
             {
-                var s = new ExtendedExecutionForegroundSession { Reason = ExtendedExecutionForegroundReason.Unconstrained, Description = "Web access" };
-                s.Revoked += (o, a) => _session = null;
-                if (await s.RequestExtensionAsync() == ExtendedExecutionForegroundResult.Allowed) { _session = s; return; }
+                var s = await AskToStayAwakeAsync();
+                // it may have been turned off meanwhile
+                if (_listener == null) s?.Dispose(); else _session = s;
+            }
+            finally { _asking = false; }
+        }
+
+        /// <summary>Null when Windows doesn't let it.</summary>
+        async Task<IDisposable> AskToStayAwakeAsync()
+        {
+            try
+            {
+                var s = new ExtendedExecutionForegroundSession { Reason = ExtendedExecutionForegroundReason.Unconstrained, Description = "Syncing" };
+                s.Revoked += (o, a) => { Interlocked.CompareExchange(ref _session, null, s); s.Dispose(); };
+                if (await s.RequestExtensionAsync() == ExtendedExecutionForegroundResult.Allowed) return s;
                 s.Dispose();
             }
             catch (Exception) { }   // not on this version of Windows: ask for the ordinary kind
             try
             {
-                var s = new ExtendedExecutionSession { Reason = ExtendedExecutionReason.Unspecified, Description = "Web access" };
-                s.Revoked += (o, a) => _session = null;
-                if (await s.RequestExtensionAsync() == ExtendedExecutionResult.Allowed) { _session = s; return; }
+                var s = new ExtendedExecutionSession { Reason = ExtendedExecutionReason.Unspecified, Description = "Syncing" };
+                s.Revoked += (o, a) => { Interlocked.CompareExchange(ref _session, null, s); s.Dispose(); };
+                if (await s.RequestExtensionAsync() == ExtendedExecutionResult.Allowed) return s;
                 s.Dispose();
             }
             catch (Exception) { }   // works only while the app is in front, then
+            return null;
         }
 
         async void CountDownload(int change)
         {
-            if (_ui == null) return;
-            // the screen going off would drop Wi-Fi in the middle of a copy
-            await _ui.RunAsync(CoreDispatcherPriority.Normal, () =>
-            {
-                int before = _downloads;
-                _downloads += change;
-                if (before == 0 && _downloads == 1) _screen.RequestActive();
-                else if (before == 1 && _downloads == 0) _screen.RequestRelease();
-            });
+            Interlocked.Add(ref _downloads, change);
+            if (_ui != null) await _ui.RunAsync(CoreDispatcherPriority.Normal, KeepScreenOn);
+        }
+
+        /// <summary>The screen going off would drop Wi-Fi in the middle of a copy.</summary>
+        void KeepScreenOn()
+        {
+            bool copying = Volatile.Read(ref _downloads) > 0;
+            if (copying && _inFront && Background) { var unused = StayAwakeAsync(); }   // until Tidy finds it quiet
+            if (copying == _screenOn) return;
+            _screenOn = copying;
+            if (copying) _screen.RequestActive(); else _screen.RequestRelease();
         }
 
         void Serve(StreamSocket socket)
         {
             using (socket)
             {
+                var visit = new Visit { Came = DateTime.UtcNow, Last = DateTime.UtcNow };
+                StreamSocket last = null;
                 lock (_open)
                 {
-                    if (_open.Count >= MaxConnections) return;
-                    _open[socket] = _lastUse = DateTime.UtcNow;
+                    if (_open.Count >= MaxConnections)
+                    {
+                        // whoever hasn't shown a link makes room, so that nobody can keep linked computers out
+                        last = _open.Where(p => !p.Value.Linked).OrderBy(p => p.Value.Came).Select(p => p.Key).FirstOrDefault();
+                        if (last == null) return;
+                        _open.Remove(last);
+                    }
+                    _open[socket] = visit;
                 }
+                last?.Dispose();
                 try
                 {
-                    _server.Serve(new Watched(this, socket, socket.InputStream.AsStreamForRead(0)),
-                                  new Watched(this, socket, socket.OutputStream.AsStreamForWrite(0)));
+                    _server.Serve(new Watched(this, visit, socket.InputStream.AsStreamForRead(0)),
+                                  new Watched(this, visit, socket.OutputStream.AsStreamForWrite(0)), () => visit.Linked = true);
                 }
                 catch (Exception e) { Debug.WriteLine("connection ended: " + e.Message); }
                 finally { lock (_open) { _open.Remove(socket); _lastUse = DateTime.UtcNow; } }
             }
         }
 
-        void Sweep(DateTime quietSince)
+        /// <summary>Every half minute: ends idle connections, and lets the app sleep when nothing is copied.</summary>
+        void Tidy()
+        {
+            var now = DateTime.UtcNow;
+            Sweep(v => now - v.Last > Idle || !v.Linked && now - v.Came > Greeting);
+            if (Background && now - LastUse() > Quiet) Interlocked.Exchange(ref _session, null)?.Dispose();
+        }
+
+        void Sweep(Func<Visit, bool> which)
         {
             List<StreamSocket> old;
-            lock (_open) old = _open.Where(p => p.Value <= quietSince).Select(p => p.Key).ToList();
+            lock (_open) old = _open.Where(p => which(p.Value)).Select(p => p.Key).ToList();
             foreach (var s in old) s.Dispose();   // its thread then ends with an error and cleans up
+        }
+
+        /// <summary>One connection.</summary>
+        sealed class Visit
+        {
+            public DateTime Came, Last;   // Last: when it last did something
+            public bool Linked;           // a linked computer, as its key showed
         }
 
         /// <summary>Notes when a connection last did something.</summary>
         sealed class Watched : Stream
         {
             readonly WebHost _host;
-            readonly StreamSocket _socket;
+            readonly Visit _visit;
             readonly Stream _s;
-            public Watched(WebHost host, StreamSocket socket, Stream s) { _host = host; _socket = socket; _s = s; }
+            public Watched(WebHost host, Visit visit, Stream s) { _host = host; _visit = visit; _s = s; }
 
-            void Note() { lock (_host._open) if (_host._open.ContainsKey(_socket)) _host._open[_socket] = DateTime.UtcNow; }
+            void Note() { lock (_host._open) _visit.Last = DateTime.UtcNow; }
 
             public override int Read(byte[] b, int o, int n) { int r = _s.Read(b, o, n); Note(); return r; }
             public override void Write(byte[] b, int o, int n) { _s.Write(b, o, n); Note(); }

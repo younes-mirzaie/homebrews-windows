@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rawzy for Windows 10 Mobile (UWP, C#, .NET Native). The raw decoder, the web server and the
-     web page are the shared core in ..\..\core, linked, not copied. Build: ..\..\build-uwp.ps1 -->
+<!-- Rawzy for Windows 10 Mobile (UWP, C#, .NET Native). The raw decoder and the server for
+     linked computers are the shared core in ..\..\core, linked, not copied. Build: ..\..\build-uwp.ps1 -->
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -55,7 +55,6 @@
 
   <ItemGroup>
     <Compile Include="..\..\core\*.cs"><Link>Core\%(Filename)%(Extension)</Link></Compile>
-    <Content Include="..\..\core\web\index.html"><Link>index.html</Link></Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -68,7 +67,7 @@
     <Compile Include="PhotoPage.xaml.cs"><DependentUpon>PhotoPage.xaml</DependentUpon></Compile>
     <Compile Include="ScanPage.xaml.cs"><DependentUpon>ScanPage.xaml</DependentUpon></Compile>
     <Compile Include="WelcomePage.xaml.cs"><DependentUpon>WelcomePage.xaml</DependentUpon></Compile>
-    <Compile Include="WebPage.xaml.cs"><DependentUpon>WebPage.xaml</DependentUpon></Compile>
+    <Compile Include="SettingsPage.xaml.cs"><DependentUpon>SettingsPage.xaml</DependentUpon></Compile>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></ApplicationDefinition>
@@ -76,7 +75,7 @@
     <Page Include="PhotoPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="ScanPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="WelcomePage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
-    <Page Include="WebPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="SettingsPage.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   </ItemGroup>
 
   <ItemGroup>

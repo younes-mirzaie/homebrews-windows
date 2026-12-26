@@ -150,7 +150,7 @@ namespace RawPhotos.Core
                 var bits = d.Get(258); var at = d.Get(273); var len = d.Get(279);
                 if (d.Int(262, 0) != 2 || d.Int(259, 1) != 1 || d.Int(277, 1) != 3 || d.Int(284, 1) != 1 || at == null || len == null
                     || at.Length != len.Length || bits == null || bits[0] != 8 || w < 1 || h < 1 || w > 8192 || h > 8192
-                    || Math.Max(w, h) < longSide) continue;
+                    || Math.Max(w, h) < longSide || (long)w * h * 3 > _s.Length) continue;
                 var px = new byte[w * h * 4];
                 int o = 0, color = 0;
                 for (int i = 0; i < at.Length && o < px.Length; i++)
@@ -220,16 +220,37 @@ namespace RawPhotos.Core
                 return ((row - _top) % _rowStep) == 0 && ((col - _left) % _colStep) == 0;
             }
 
-            /// <summary>The gain at a place given as a share of the picture's height and width.</summary>
-            public float At(double v, double h)
+            int[] _column;      // for each output pixel of a row: the map's column to its left,
+            float[] _share;     // and how far it is to the next one
+            float[] _row;
+
+            /// <summary>Gets ready for rows whose pixels are at these shares of the picture's width.</summary>
+            public void Prepare(double first, double step, int pixels)
+            {
+                _column = new int[pixels];
+                _share = new float[pixels];
+                _row = new float[_cols + 1];
+                for (int i = 0; i < pixels; i++)
+                {
+                    double x = _cols == 1 ? 0 : Math.Min(_cols - 1, Math.Max(0, (first + i * step - _startH) / _stepH));
+                    _column[i] = Math.Min((int)x, Math.Max(0, _cols - 2));
+                    _share[i] = (float)(x - _column[i]);
+                }
+            }
+
+            /// <summary>Multiplies a row, at this share of the picture's height, by the gains there.</summary>
+            public void Apply(double v, float[] to)
             {
                 double y = _rows == 1 ? 0 : Math.Min(_rows - 1, Math.Max(0, (v - _startV) / _stepV));
-                double x = _cols == 1 ? 0 : Math.Min(_cols - 1, Math.Max(0, (h - _startH) / _stepH));
-                int r = Math.Min((int)y, Math.Max(0, _rows - 2)), c = Math.Min((int)x, Math.Max(0, _cols - 2));
-                int right = _cols > 1 ? 1 : 0, down = _rows > 1 ? _cols : 0, i = r * _cols + c;
-                double fy = y - r, fx = x - c;
-                return (float)((_gains[i] * (1 - fx) + _gains[i + right] * fx) * (1 - fy)
-                             + (_gains[i + down] * (1 - fx) + _gains[i + down + right] * fx) * fy);
+                int r = Math.Min((int)y, Math.Max(0, _rows - 2)), at = r * _cols, down = _rows > 1 ? _cols : 0;
+                float part = (float)(y - r);
+                for (int c = 0; c < _cols; c++) _row[c] = _gains[at + c] * (1 - part) + _gains[at + down + c] * part;
+                _row[_cols] = _row[_cols - 1];
+                for (int i = 0; i < to.Length; i++)
+                {
+                    int c = _column[i];
+                    to[i] *= _row[c] + (_row[c + 1] - _row[c]) * _share[i];
+                }
             }
         }
 
@@ -316,25 +337,24 @@ namespace RawPhotos.Core
                 scale[i] = gain[channel[i]] / (float)Math.Max(1, white - low[i]);
             // brighten what the lens darkened
             var maps = GainMap.Read(d.Get(51009));
+            foreach (var map in maps) map.Prepare((x0 - ax + n) / (double)aw, 2.0 * n / aw, ow);
             var shading = new float[4][];
+            var mapsFor = new List<GainMap>[4];
             for (int i = 0; i < 4; i++)
             {
+                mapsFor[i] = maps.FindAll(map => map.Covers(y0 - ay + (i >> 1), x0 - ax + (i & 1)));
                 shading[i] = new float[ow];
                 for (int x = 0; x < ow; x++) shading[i][x] = 1;
             }
             float[] s0 = shading[0], s1 = shading[1], s2 = shading[2], s3 = shading[3];
             for (int y = 0, o = 0; y < oh; y++)
             {
-                if (maps.Count > 0)
-                    for (int i = 0; i < 4; i++)
-                        for (int x = 0; x < ow; x++)
-                        {
-                            float g = 1;
-                            foreach (var map in maps)
-                                if (map.Covers(y0 - ay + (i >> 1), x0 - ax + (i & 1)))
-                                    g *= map.At((y0 - ay + (y + 0.5) * 2 * n) / ah, (x0 - ax + (x + 0.5) * 2 * n) / aw);
-                            shading[i][x] = g;
-                        }
+                for (int i = 0; i < 4; i++)
+                {
+                    if (mapsFor[i].Count == 0) continue;
+                    for (int x = 0; x < ow; x++) shading[i][x] = 1;
+                    foreach (var map in mapsFor[i]) map.Apply((y0 - ay + (y + 0.5) * 2 * n) / ah, shading[i]);
+                }
                 for (int x = 0; x < ow; x++, o += 3)
                 {
                     float c0 = 0, c1 = 0, c2 = 0, c3 = 0;
@@ -433,7 +453,6 @@ namespace RawPhotos.Core
 
         ushort[] ReadSensor(TiffDirectory d, int width, int height)
         {
-            var o = new ushort[width * height];
             bool tiled = d.Has(324);
             var at = d.Get(tiled ? 324 : 273);
             var len = d.Get(tiled ? 325 : 279);
@@ -443,6 +462,11 @@ namespace RawPhotos.Core
             if (tw <= 0 || th <= 0) throw new InvalidDataException("bad tile size");
             int across = (width + tw - 1) / tw, bits = d.Int(258, 16);
             bool jpeg = d.Int(259, 1) == 7;
+            // a damaged file must not claim more than it can hold: lossless JPEG takes a bit per sample or more
+            double stored = 0;
+            foreach (double l in len) stored += l;
+            if (stored > _s.Length || (double)width * height * (jpeg ? 1 : bits) / 8 > stored) throw new InvalidDataException("the sensor data is cut short");
+            var o = new ushort[width * height];
             for (int i = 0; i < at.Length; i++)
             {
                 int x = i % across * tw, y = i / across * th;
@@ -453,7 +477,7 @@ namespace RawPhotos.Core
                 if (jpeg)
                 {
                     int stride, lines;
-                    var px = LosslessJpeg.Decode(data, out stride, out lines);
+                    var px = LosslessJpeg.Decode(data, 2L * tw * th, out stride, out lines);
                     // some cameras code two sensor rows as one JPEG row: the samples still run on in order
                     if (stride != tw)
                     {

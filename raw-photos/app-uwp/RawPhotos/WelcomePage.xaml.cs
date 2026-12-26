@@ -12,6 +12,7 @@ namespace RawPhotos
     public sealed partial class WelcomePage : Page
     {
         const string Seen = "welcomed";
+        string _denied = "";
 
         public static bool IsNew { get { return !ApplicationData.Current.LocalSettings.Values.ContainsKey(Seen); } }
 
@@ -25,15 +26,14 @@ namespace RawPhotos
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             ApplicationData.Current.LocalSettings.Values[Seen] = true;
-            App.Web.Changed += ShowAddress;
+            App.Web.Changed += ShowProblem;
         }
 
-        protected override void OnNavigatedFrom(NavigationEventArgs e) { App.Web.Changed -= ShowAddress; }
+        protected override void OnNavigatedFrom(NavigationEventArgs e) { App.Web.Changed -= ShowProblem; }
 
-        void ShowAddress()
+        void ShowProblem()
         {
-            string ip = WebHost.Address;
-            AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi" : ip + ":" + WebHost.Port);
+            ProblemText.Text = App.Web.Problem ?? (WebHost.Address == null ? "Connect the phone to Wi-Fi." : _denied);
         }
 
         async void Next_Click(object sender, RoutedEventArgs e)
@@ -47,14 +47,14 @@ namespace RawPhotos
             NextButton.IsEnabled = false;
             if (ClearSwitch.IsOn != App.Photos.Clearing.Days > 0) App.Photos.Clearing.SetDays(ClearSwitch.IsOn ? 30 : 0);
             if (BackgroundSwitch.IsOn != App.Web.Background && !await App.Web.SetBackgroundAsync(BackgroundSwitch.IsOn))
-                ProblemText.Text = "The phone doesn't allow syncing in the background. " + WebPage.HowToAllow;
+                _denied = "The phone doesn't allow syncing in the background. " + SettingsPage.HowToAllow;
             await App.Web.SetOnAsync(true);   // a computer can't find the phone without it
             TitleText.Text = "YOUR COMPUTER";
             Choices.Visibility = Visibility.Collapsed;
             Computer.Visibility = Visibility.Visible;
             NextButton.Content = "Scan QR code";
             NextButton.IsEnabled = true;
-            ShowAddress();
+            ShowProblem();
         }
 
         void Skip_Click(object sender, RoutedEventArgs e) { Frame.GoBack(); }

@@ -13,8 +13,8 @@ using Windows.UI.Xaml.Navigation;
 
 namespace RawPhotos
 {
-    /// <summary>Turns web access on and links and unlinks computers.</summary>
-    public sealed partial class WebPage : Page
+    /// <summary>Syncing, the linked computers and what happens to copied photos.</summary>
+    public sealed partial class SettingsPage : Page
     {
         // how long a copied photo stays, in days; the first is off
         static readonly int[] Waits = { 0, 30, 14, 7, 1 };
@@ -22,7 +22,7 @@ namespace RawPhotos
         internal const string HowToAllow = "In its Settings, open Privacy, then Background apps, and turn on Rawzy.";
         bool _filling;
 
-        public WebPage()
+        public SettingsPage()
         {
             InitializeComponent();
             _filling = true;
@@ -49,8 +49,7 @@ namespace RawPhotos
             _filling = false;
             Details.Visibility = App.Web.On ? Visibility.Visible : Visibility.Collapsed;
             string ip = WebHost.Address;
-            AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi" : ip + ":" + WebHost.Port);
-            CodeText.Text = App.Web.Pairing.Code;
+            AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi." : "Phone address: " + ip);
             ShowDevices();
         }
 
@@ -62,7 +61,7 @@ namespace RawPhotos
             Devices.Children.Clear();
             foreach (var d in all)
             {
-                string name = d.Name.Length > 0 ? d.Name : "Computer or browser";
+                string name = d.Name.Length > 0 ? d.Name : "Computer";
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
                 text.Children.Add(new TextBlock { Text = LastUsed(d.Seen), Style = (Style)Application.Current.Resources["Note"] });
