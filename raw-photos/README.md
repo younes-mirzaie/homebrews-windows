@@ -19,7 +19,8 @@ stays. Turning clearing off forgets every copy, so the wait starts anew.
 
 The phone answers computers (port 8096) while Sync with computers is on and the app is open. With Sync in the
 background on, linked computers also get through while the app is closed: Windows keeps the port and
-wakes the app for up to half a minute when one connects.
+wakes the app for up to half a minute when one connects. It announces itself on the network by Bonjour
+(`_rawzy._tcp`), so that linked computers find it again when its address changes.
 
 ## Encryption
 

@@ -21,6 +21,7 @@ using Windows.ApplicationModel.ExtendedExecution;
 using Windows.ApplicationModel.ExtendedExecution.Foreground;
 using Windows.Networking;
 using Windows.Networking.Connectivity;
+using Windows.Networking.ServiceDiscovery.Dnssd;
 using Windows.Networking.Sockets;
 using Windows.Security.ExchangeActiveSyncProvisioning;
 using Windows.Storage;
@@ -47,6 +48,8 @@ namespace RawPhotos
         readonly DisplayRequest _screen = new DisplayRequest();
         readonly SemaphoreSlim _switching = new SemaphoreSlim(1);
         StreamSocketListener _listener;
+        DnssdServiceInstance _announced;   // ends with the listener it was made for
+        string _announcedAt;               // the phone's address then
         WebServer _server;
         Timer _sweep;
         int _downloads;
@@ -69,7 +72,7 @@ namespace RawPhotos
             Pairing = new Pairing(_settings.Values["links"] as string);
             SavePairing();
             Pairing.Changed += () => { SavePairing(); Tell(); };
-            NetworkInformation.NetworkStatusChanged += s => Tell();
+            NetworkInformation.NetworkStatusChanged += s => { Tell(); var unused = AnnounceAsync(); };
         }
 
         void SavePairing() { _settings.Values["links"] = Pairing.State; }
@@ -205,6 +208,7 @@ namespace RawPhotos
 
         async Task ListenAsync()
         {
+            bool fresh = false;
             await _switching.WaitAsync();
             try
             {
@@ -232,6 +236,8 @@ namespace RawPhotos
                 };
                 if (!open) await l.BindServiceNameAsync(Port);
                 _listener = l;
+                _announcedAt = null;
+                fresh = !open;
                 _sweep = new Timer(s => Tidy(), null, 30000, 30000);
                 Problem = null;
             }
@@ -241,6 +247,28 @@ namespace RawPhotos
             }
             finally { _switching.Release(); }
             Tell();
+            // a computer that woke the app has found it already
+            if (fresh || _inFront) { var unused = AnnounceAsync(); }
+        }
+
+        /// <summary>Tells the network by Bonjour (DNS-SD) that Rawzy is here, again after the phone's address
+        /// changed, so that linked computers find it. Without it they look through the network themselves.</summary>
+        async Task AnnounceAsync()
+        {
+            await _switching.WaitAsync();
+            try
+            {
+                string at = Address;
+                if (_listener == null || at == null || at == _announcedAt) return;
+                var phone = NetworkInformation.GetHostNames().FirstOrDefault(h => h.Type == HostNameType.DomainName && h.RawName.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
+                var service = new DnssdServiceInstance("Rawzy._rawzy._tcp.local", phone, ushort.Parse(Port));
+                var result = await service.RegisterStreamSocketListenerAsync(_listener);
+                if (result.Status != DnssdRegistrationStatus.Success) { Debug.WriteLine("announcing: " + result.Status); return; }
+                _announced = service;
+                _announcedAt = at;
+            }
+            catch (Exception e) { Debug.WriteLine("announcing: " + e.Message); }
+            finally { _switching.Release(); }
         }
 
         /// <summary>The app is about to be paused, or syncing is off.</summary>
@@ -268,8 +296,12 @@ namespace RawPhotos
 
         void Close()
         {
-            _listener?.Dispose();
-            _listener = null;
+            if (_listener != null)
+            {
+                _listener.Dispose();
+                _listener = null;
+                _announced = null;
+            }
             _sweep?.Dispose();
             _sweep = null;
             Sweep(v => true);
