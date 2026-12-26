@@ -1,9 +1,9 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
-// The web side: the page (web/index.html), pairing with the code the phone shows, the list,
-// thumbnails and the raws, for browsers and for the sync app (../sync). Plain http, meant for the
-// home network. Nothing here changes or deletes a photo: a linked computer can only prove that it has
+// The web side: the list, thumbnails and the raws, for Rawzy Companion on linked computers, always
+// encrypted (Secure.cs), and for browsers, with the page (web/index.html) and the code the phone shows.
+// Browsers use plain http, meant for the home network. Nothing here changes or deletes a photo: a linked computer can only prove that it has
 // an exact copy, which Clearing acts on when the person turned that on.
 using System;
 using System.Collections.Generic;
@@ -61,10 +61,11 @@ namespace RawPhotos.Core
     /// <summary>A computer or browser that may read the photos.</summary>
     public sealed class LinkedDevice
     {
-        /// <summary>SHA-256 of its cookie, which also names it here.</summary>
+        /// <summary>SHA-256 of its key or cookie.</summary>
         public string Id { get; internal set; }
-        /// <summary>Empty until a device linked by an older version comes back.</summary>
         public string Name { get; internal set; }
+        /// <summary>From its QR code. Null for a browser.</summary>
+        internal byte[] Key;
         /// <summary>The day it was last here, UTC.</summary>
         public DateTime Seen { get; internal set; }
 
@@ -90,11 +91,10 @@ namespace RawPhotos.Core
             if (parts[0].Length == 6) Code = parts[0]; else NewCode();
             for (int i = 1; i < parts.Length; i++)
             {
-                var d = parts[i].Split('\t');   // versions before 0.4 stored the id alone
-                if (d[0].Length == 0) continue;
+                var d = parts[i].Split('\t');
                 DateTime seen;
-                if (d.Length < 3 || !DateTime.TryParseExact(d[2], Day, CultureInfo.InvariantCulture, DateTimeStyles.None, out seen)) seen = default(DateTime);
-                _devices.Add(new LinkedDevice { Id = d[0], Name = d.Length > 1 ? d[1] : "", Seen = seen });
+                if (d.Length != 4 || !DateTime.TryParseExact(d[2], Day, CultureInfo.InvariantCulture, DateTimeStyles.None, out seen)) continue;
+                _devices.Add(new LinkedDevice { Id = d[0], Name = d[1], Seen = seen, Key = d[3].Length > 0 ? Convert.FromBase64String(d[3]) : null });
             }
         }
 
@@ -105,7 +105,8 @@ namespace RawPhotos.Core
             get
             {
                 lock (_lock)
-                    return Code + "\n" + string.Join("\n", _devices.Select(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture)));
+                    return Code + "\n" + string.Join("\n", _devices.Select(d => d.Id + "\t" + d.Name + "\t" + d.Seen.ToString(Day, CultureInfo.InvariantCulture) +
+                        "\t" + (d.Key == null ? "" : Convert.ToBase64String(d.Key))));
             }
         }
 
@@ -122,27 +123,29 @@ namespace RawPhotos.Core
             return b.ToString().Trim();
         }
 
-        void Add(string token, string name)
+        void Add(string token, string name, byte[] key = null)
         {
             string id = Hash(token);
             _devices.RemoveAll(d => d.Id == id);
-            _devices.Add(new LinkedDevice { Id = id, Name = Clean(name), Seen = DateTime.UtcNow.Date });
+            _devices.Add(new LinkedDevice { Id = id, Name = Clean(name), Seen = DateTime.UtcNow.Date, Key = key });
             if (_devices.Count > MaxDevices) _devices.RemoveAt(0);
         }
 
-        const string LinkPrefix = "rawphotos:link?key=";
+        const string LinkPrefix = "rawzy:link?key=";
 
         /// <summary>Links the computer whose QR code this is the text of. The code carries a new key
-        /// that only that computer has; it then finds the phone by asking for proof of it.</summary>
+        /// that only that computer has, and that encrypts everything between the two.</summary>
         public bool Link(string scanned)
         {
             if (scanned == null || !scanned.StartsWith(LinkPrefix, StringComparison.Ordinal)) return false;
             string key = scanned.Substring(LinkPrefix.Length), name = "";
             int n = key.IndexOf("&name=", StringComparison.Ordinal);
             if (n >= 0) { name = Uri.UnescapeDataString(key.Substring(n + 6)); key = key.Substring(0, n); }
-            if (key.Length != 48) return false;
+            if (key.Length != 64) return false;
             foreach (char c in key) if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f')) return false;
-            lock (_lock) Add(key, name);
+            var secret = new byte[32];
+            for (int i = 0; i < secret.Length; i++) secret[i] = Convert.ToByte(key.Substring(2 * i, 2), 16);
+            lock (_lock) Add(key, name, secret);
             Changed?.Invoke();
             return true;
         }
@@ -151,8 +154,10 @@ namespace RawPhotos.Core
         {
             lock (_lock)
             {
-                if (_devices.RemoveAll(d => d.Id == id) == 0) return;
-                NewCode();   // it may have been told the old one
+                var gone = _devices.Find(d => d.Id == id);
+                if (gone == null) return;
+                _devices.Remove(gone);
+                if (gone.Key == null) NewCode();   // it may have been told the old one
             }
             Changed?.Invoke();
         }
@@ -171,23 +176,6 @@ namespace RawPhotos.Core
         }
 
         static string Hex(byte[] b, int n) { return BitConverter.ToString(b, 0, n).Replace("-", "").ToLowerInvariant(); }
-
-        /// <summary>Lets the sync app tell its own phone from any other before it sends its token:
-        /// only a phone that knows the token can answer. Who is a short mark of the token's hash;
-        /// empty when no such computer is paired here.</summary>
-        internal string Prove(string who, string nonce)
-        {
-            if (who.Length != 16 || nonce.Length < 16 || nonce.Length > 64) return "";
-            string[] all;
-            lock (_lock) all = _devices.Select(d => d.Id).ToArray();
-            foreach (var t in all)
-            {
-                var key = Convert.FromBase64String(t);
-                using (var sha = SHA256.Create()) if (Hex(sha.ComputeHash(key), 8) != who) continue;
-                using (var mac = new HMACSHA256(key)) return Hex(mac.ComputeHash(Encoding.UTF8.GetBytes(nonce)), 32);
-            }
-            return "";
-        }
 
         static string Hash(string token)
         {
@@ -218,14 +206,25 @@ namespace RawPhotos.Core
             return token;
         }
 
+        internal List<LinkedDevice> Computers { get { lock (_lock) return _devices.Where(d => d.Key != null).ToList(); } }
+
+        /// <summary>Whether a computer is still linked.</summary>
+        internal bool Knows(LinkedDevice computer, string name) { return Seen(d => d.Id == computer.Id && d.Key != null, name); }
+
+        /// <summary>Whether a browser has this cookie from here.</summary>
         internal bool Knows(string token, string name)
         {
             if (string.IsNullOrEmpty(token)) return false;
             string id = Hash(token);
+            return Seen(d => d.Id == id && d.Key == null, name);
+        }
+
+        bool Seen(Predicate<LinkedDevice> which, string name)
+        {
             name = Clean(name);
             lock (_lock)
             {
-                var d = _devices.Find(x => x.Id == id);
+                var d = _devices.Find(which);
                 if (d == null) return false;
                 if (d.Seen == DateTime.UtcNow.Date && (name.Length == 0 || d.Name == name)) return true;
                 d.Seen = DateTime.UtcNow.Date;
@@ -263,11 +262,25 @@ namespace RawPhotos.Core
         /// <summary>Serves one connection until it ends. Blocks; the caller closes the socket.</summary>
         public void Serve(Stream input, Stream output)
         {
-            input = new BufferedInput(input);
-            while (Answer(input, output)) { }
+            var buffered = new BufferedInput(input);
+            if (buffered.Peek() != 0) { while (AnswerBrowser(buffered, output)) { } return; }
+            // no http request starts with a zero, and every encrypted connection does
+            using (var s = SecureStream.Open(buffered, output, _pairing.Computers))
+                while (s != null && AnswerComputer(s)) { }
         }
 
-        bool Answer(Stream input, Stream output)
+        bool AnswerComputer(SecureStream s)
+        {
+            var r = Request.Read(s);
+            if (r == null || !_pairing.Knows(s.Computer, r.Device)) return false;
+            var a = new Reply(s, r);
+            if (r.Method == "POST" && r.Path.StartsWith("/api/copied/")) return Copied(r, a);
+            if (r.Method != "GET") return a.Text(405, "Not allowed");
+            if (r.Path == "/api/hello") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes("{\"name\":" + Quote(Name) + "}"));
+            return Photos(r, a);
+        }
+
+        bool AnswerBrowser(Stream input, Stream output)
         {
             var r = Request.Read(input);
             if (r == null) return false;
@@ -281,25 +294,19 @@ namespace RawPhotos.Core
                 a.Extra = "Set-Cookie: raws=" + token + "; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict\r\n";
                 return a.Text(200, "ok");
             }
-            if (r.Method == "POST" && r.Path.StartsWith("/api/copied/"))
-            {
-                if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
-                return Copied(r, a);
-            }
             if (r.Method != "GET" && r.Method != "HEAD") return a.Text(405, "Not allowed");
             if (r.Path == "/")
             {
                 a.Extra = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'\r\n";
                 return a.Bytes(200, "text/html; charset=utf-8", _page);
             }
-            if (r.Path == "/api/hello")
-            {
-                string proof = _pairing.Prove(r.Query("who"), r.Query("nonce"));   // only a linked computer learns the name
-                return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes("{\"app\":\"Raw Photos\",\"proof\":" + Quote(proof) +
-                    (proof.Length > 0 ? ",\"name\":" + Quote(Name) : "") + "}"));
-            }
             if (r.Path == "/favicon.ico") return a.Text(404, "");
             if (!_pairing.Knows(r.Cookie("raws"), r.Device)) return a.Text(401, "Enter the code from the phone first.");
+            return Photos(r, a);
+        }
+
+        bool Photos(Request r, Reply a)
+        {
             if (r.Path == "/api/list") return a.Bytes(200, "application/json", Encoding.UTF8.GetBytes(ListJson()));
             if (r.Path.StartsWith("/thumb/"))
             {
@@ -384,17 +391,9 @@ namespace RawPhotos.Core
         sealed class Request
         {
             public string Method, Path, Body = "";
-            string _query = "";
             readonly Dictionary<string, string> _headers = new Dictionary<string, string>();
 
             public string Header(string name) { string v; return _headers.TryGetValue(name, out v) ? v : ""; }
-
-            /// <summary>A value from the address, for plain letters and digits only.</summary>
-            public string Query(string name)
-            {
-                foreach (var part in _query.Split('&')) if (part.StartsWith(name + "=")) return part.Substring(name.Length + 1);
-                return "";
-            }
 
             /// <summary>What to call the computer: the name Rawzy sends, or the browser and system.</summary>
             public string Device
@@ -403,7 +402,6 @@ namespace RawPhotos.Core
                 {
                     string own = Header("x-device"), agent = Header("user-agent");
                     if (own.Length > 0) return Uri.UnescapeDataString(own);
-                    if (agent.StartsWith("Go-http-client")) return "Rawzy";   // before 0.4
                     string browser = First(agent, "Edg/", "Edge", "OPR/", "Opera", "Firefox/", "Firefox", "Chrome/", "Chrome", "Safari/", "Safari") ?? "Browser";
                     string system = First(agent, "Windows", "Windows", "iPhone", "iPhone", "iPad", "iPad", "Macintosh", "Mac", "Android", "Android", "Linux", "Linux");
                     return system == null ? browser : browser + " on " + system;
@@ -446,7 +444,6 @@ namespace RawPhotos.Core
                 var r = new Request { Method = top[0] };
                 int q = top[1].IndexOf('?');
                 r.Path = q < 0 ? top[1] : top[1].Substring(0, q);
-                if (q >= 0) r._query = top[1].Substring(q + 1);
                 for (int i = 1; i < lines.Length; i++)
                 {
                     int c = lines[i].IndexOf(':');
@@ -543,9 +540,16 @@ namespace RawPhotos.Core
             int _at, _end;
             public BufferedInput(Stream i) { _i = i; }
 
-            public override int Read(byte[] b, int o, int n)
+            /// <summary>The next byte, which stays, or -1.</summary>
+            public int Peek()
             {
                 if (_at == _end) { _at = 0; _end = Math.Max(0, _i.Read(_buf, 0, _buf.Length)); }
+                return _at == _end ? -1 : _buf[_at];
+            }
+
+            public override int Read(byte[] b, int o, int n)
+            {
+                Peek();
                 n = Math.Min(n, _end - _at);
                 Array.Copy(_buf, _at, b, o, n);
                 _at += n;

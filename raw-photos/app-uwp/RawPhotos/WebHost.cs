@@ -63,13 +63,15 @@ namespace RawPhotos
         public WebHost(PhotoLibrary photos)
         {
             _photos = photos;
-            Pairing = new Pairing(_settings.Values["pairing"] as string);
+            // links from before syncing was encrypted don't count any more: their keys went over the network
+            _settings.Values.Remove("pairing");
+            Pairing = new Pairing(_settings.Values["links"] as string);
             SavePairing();
             Pairing.Changed += () => { SavePairing(); Tell(); };
             NetworkInformation.NetworkStatusChanged += s => Tell();
         }
 
-        void SavePairing() { _settings.Values["pairing"] = Pairing.State; }
+        void SavePairing() { _settings.Values["links"] = Pairing.State; }
 
         public void ShowIn(CoreDispatcher ui) { _ui = ui; }
 

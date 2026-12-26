@@ -5,7 +5,7 @@
 //   DNG=<in.dng> dotnet run -- checks                       turning, names, damaged files
 //   dotnet run -- preview <in.dng> <long side> <out.jpg>
 //   dotnet run -- serve <folder> <port>                     the web side over a folder; code 123456;
-//                                                           a line of input is taken as a scanned QR code,
+//                                                           a line of input is taken as a scanned QR code (needs Windows),
 //                                                           a number as the days copied photos stay
 //   dotnet run -- qr <in.ppm>                               the text of the QR code in a picture
 using System;
