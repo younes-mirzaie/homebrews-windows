@@ -130,7 +130,7 @@ namespace RawPhotos
             Photos.SelectionMode = on ? ListViewSelectionMode.Multiple : ListViewSelectionMode.None;
             Photos.IsItemClickEnabled = !on;
             DeleteButton.Visibility = CancelButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            SelectButton.Visibility = WebButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            SelectButton.Visibility = SettingsButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             var back = SystemNavigationManager.GetForCurrentView();
             if (on) back.BackRequested += Back; else back.BackRequested -= Back;
             ShowCount();
@@ -171,6 +171,6 @@ namespace RawPhotos
             finally { _deleting = false; ShowCount(); }
         }
 
-        void Web_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(WebPage)); }
+        void Settings_Click(object sender, RoutedEventArgs e) { Frame.Navigate(typeof(SettingsPage)); }
     }
 }

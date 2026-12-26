@@ -1,7 +1,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
-// Runs the shared web server on the phone's Wi-Fi address while Web access is on.
+// Runs the shared server that linked computers copy from, on the phone's Wi-Fi address, while syncing is on.
 //
 // With background sync on, Windows' socket broker keeps the listening port when the app is paused or
 // closed. A computer that connects then starts the app for half a minute without its window, and the
@@ -203,13 +203,7 @@ namespace RawPhotos
                 if (_listener != null) return;
                 if (_server == null)
                 {
-                    var page = await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///index.html"));
-                    using (var s = await page.OpenStreamForReadAsync())
-                    using (var m = new MemoryStream())
-                    {
-                        await s.CopyToAsync(m);
-                        _server = new WebServer(_photos, Pairing, m.ToArray());
-                    }
+                    _server = new WebServer(_photos, Pairing);
                     _server.Name = new EasClientDeviceInformation().FriendlyName;
                     _server.Clearing = _photos.Clearing;
                     _server.Downloading += CountDownload;
@@ -235,13 +229,13 @@ namespace RawPhotos
             }
             catch (Exception)
             {
-                Problem = "Web access couldn't start. Turn it off and on again.";
+                Problem = "Syncing couldn't start. Turn it off and on again.";
             }
             finally { _switching.Release(); }
             Tell();
         }
 
-        /// <summary>The app is about to be paused, or web access is off.</summary>
+        /// <summary>The app is about to be paused, or syncing is off.</summary>
         public async Task PauseAsync()
         {
             _inFront = false;
@@ -282,7 +276,7 @@ namespace RawPhotos
             if (_session != null) return;
             try
             {
-                var s = new ExtendedExecutionForegroundSession { Reason = ExtendedExecutionForegroundReason.Unconstrained, Description = "Web access" };
+                var s = new ExtendedExecutionForegroundSession { Reason = ExtendedExecutionForegroundReason.Unconstrained, Description = "Syncing" };
                 s.Revoked += (o, a) => _session = null;
                 if (await s.RequestExtensionAsync() == ExtendedExecutionForegroundResult.Allowed) { _session = s; return; }
                 s.Dispose();
@@ -290,7 +284,7 @@ namespace RawPhotos
             catch (Exception) { }   // not on this version of Windows: ask for the ordinary kind
             try
             {
-                var s = new ExtendedExecutionSession { Reason = ExtendedExecutionReason.Unspecified, Description = "Web access" };
+                var s = new ExtendedExecutionSession { Reason = ExtendedExecutionReason.Unspecified, Description = "Syncing" };
                 s.Revoked += (o, a) => _session = null;
                 if (await s.RequestExtensionAsync() == ExtendedExecutionResult.Allowed) { _session = s; return; }
                 s.Dispose();

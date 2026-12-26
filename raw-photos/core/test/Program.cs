@@ -4,8 +4,8 @@
 //   dotnet run -- develop <in.dng> <long side> <out.ppm>    prints the time taken
 //   DNG=<in.dng> dotnet run -- checks                       turning, names, damaged files
 //   dotnet run -- preview <in.dng> <long side> <out.jpg>
-//   dotnet run -- serve <folder> <port>                     the web side over a folder; code 123456;
-//                                                           a line of input is taken as a scanned QR code (needs Windows),
+//   dotnet run -- serve <folder> <port>                     what linked computers get, over a folder (needs Windows);
+//                                                           a line of input is taken as a scanned QR code,
 //                                                           a number as the days copied photos stay
 //   dotnet run -- qr <in.ppm>                               the text of the QR code in a picture
 using System;
@@ -66,9 +66,9 @@ static class Program
         }
         if (a.Length == 3 && a[0] == "serve")
         {
-            var pairing = new Pairing("123456");
+            var pairing = new Pairing(null);
             pairing.Changed += () => Console.WriteLine("linked: " + string.Join(", ", pairing.Devices.Select(d => d.Name)));
-            var server = new WebServer(new Folder(a[1]), pairing, File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../web/index.html")));
+            var server = new WebServer(new Folder(a[1]), pairing);
             server.Name = "Stand-in " + a[2];
             server.Clearing.Changed += () => Console.WriteLine("clearing: " + server.Clearing.State.Replace('\n', ' ').Replace('\t', ' '));
             new Thread(() =>
@@ -105,18 +105,16 @@ static class Program
         var l = new List<PhotoInfo> { new PhotoInfo { Id = "bbbbbbbb", Name = "a.dng" }, new PhotoInfo { Id = "aaaaaaaa", Name = "A.dng" } };
         PhotoInfo.MakeNamesUnique(l);
         if (l[1].Name != "A.dng" || l[0].Name != "a_bbbbbb.dng") { Console.WriteLine("names: " + l[0].Name); return 1; }
-        // linked devices: a stored browser, a scanned computer, damaged lines, unlinked
-        var old = new Pairing("123456\nQUJD\tFirefox\t2026-01-02\t\nold\nx\ty\tz\t");
+        // linked computers: the code and a browser from up to 0.7, a stored one, damaged lines, a scanned one, unlinked
+        var old = new Pairing("123456\nQUJD\tFirefox\t2026-01-02\t\nREVG\tPC\t2026-01-02\tAAAA\nold\nx\ty\tz\tAAAA");
         string key = string.Concat(Enumerable.Repeat("0a", 32));
         if (old.Devices.Count != 1 || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac%09") || old.Link("rawzy:link?key=abc") || old.Link("https://example.com")
             || old.Link("rawphotos:link?key=" + key.Substring(16)) || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac")) { Console.WriteLine("link"); return 1; }
         var again = new Pairing(old.State);
-        if (again.Code != "123456" || again.State != old.State || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "QUJD")
+        if (again.State != old.State || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "REVG")
         { Console.WriteLine("stored devices: " + again.State); return 1; }
         again.Unlink(again.Devices[0].Id);
-        if (again.Devices.Count != 1 || again.Code != "123456") { Console.WriteLine("unlink a computer"); return 1; }
-        again.Unlink("QUJD");
-        if (again.Devices.Count != 0) { Console.WriteLine("unlink"); return 1; }
+        if (again.Devices.Count != 1 || again.Devices[0].Id != "REVG") { Console.WriteLine("unlink"); return 1; }
         // clearing: off by default, waits, forgets when turned off, and drops damaged lines
         var clear = new Clearing(null);
         clear.Copied("a");
@@ -172,12 +170,5 @@ static class Program
 
         string PathOf(string id) { return Path.Combine(_dir, Path.GetFileName(Uri.UnescapeDataString(id))); }
         public Stream Open(string id) { return File.Exists(PathOf(id)) ? File.OpenRead(PathOf(id)) : null; }
-
-        public byte[] Thumbnail(string id)
-        {
-            using (var f = Open(id))
-                try { return f == null ? null : new RawFile(f).Preview(320)?.Data; }
-                catch (Exception) { return null; }
-        }
     }
 }

@@ -120,7 +120,7 @@ namespace RawPhotos
             Clearing.Forget(gone);
         }
 
-        // ---- for the web server, on its own threads; it can't delete ----
+        // ---- for linked computers, on their own threads; it can't delete ----
 
         public IList<PhotoInfo> List() { return RefreshAsync().GetAwaiter().GetResult(); }
 
@@ -132,16 +132,6 @@ namespace RawPhotos
             if (f == null) return null;
             try { return f.OpenStreamForReadAsync().GetAwaiter().GetResult(); }
             catch (Exception) { return null; }   // deleted meanwhile
-        }
-
-        public byte[] Thumbnail(string id)
-        {
-            try
-            {
-                var f = ThumbnailAsync(id, CancellationToken.None).GetAwaiter().GetResult();
-                return f == null ? null : FileIO.ReadBufferAsync(f).AsTask().GetAwaiter().GetResult().ToArray();
-            }
-            catch (Exception) { return null; }
         }
 
         // ---- pictures ----

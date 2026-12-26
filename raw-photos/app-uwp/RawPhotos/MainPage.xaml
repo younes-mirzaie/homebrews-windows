@@ -57,11 +57,7 @@
                     <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE762;" />
                 </AppBarButton.Icon>
             </AppBarButton>
-            <AppBarButton x:Name="WebButton" Label="Web access" Click="Web_Click">
-                <AppBarButton.Icon>
-                    <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE774;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
+            <AppBarButton x:Name="SettingsButton" Icon="Setting" Label="Settings" Click="Settings_Click" />
         </CommandBar>
     </Page.BottomAppBar>
 </Page>
