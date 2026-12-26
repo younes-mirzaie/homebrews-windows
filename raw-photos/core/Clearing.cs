@@ -15,6 +15,9 @@ namespace RawPhotos.Core
         const string Minute = "yyyy-MM-dd HH:mm";
         readonly object _lock = new object();
         readonly Dictionary<string, DateTime> _copied = new Dictionary<string, DateTime>();   // UTC
+        // The latest time seen. An empty battery can set the clock back by years; a wait that started then
+        // would be over as soon as the clock is right again.
+        DateTime _latest = new DateTime(2026, 12, 26, 0, 0, 0, DateTimeKind.Utc);
 
         /// <summary>How long a copied raw stays on the phone; 0 when clearing is off.</summary>
         public int Days { get; private set; }
@@ -24,17 +27,25 @@ namespace RawPhotos.Core
         public Clearing(string state)
         {
             var lines = (state ?? "").Split('\n');
+            var top = lines[0].Split('\t');   // the days, and since 0.8 the latest time seen
             int days;
-            if (!int.TryParse(lines[0], NumberStyles.None, CultureInfo.InvariantCulture, out days) || days == 0) return;
+            DateTime latest;
+            if (!int.TryParse(top[0], NumberStyles.None, CultureInfo.InvariantCulture, out days) || days == 0) return;
             Days = days;
+            if (top.Length == 2 && Time(top[1], out latest) && latest > _latest) _latest = latest;
             foreach (var line in lines.Skip(1))
             {
                 var p = line.Split('\t');
                 DateTime at;
                 // a line cut short is dropped: the computer then proves its copy again
-                if (p.Length == 2 && DateTime.TryParseExact(p[1], Minute, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out at))
+                if (p.Length == 2 && Time(p[1], out at))
                     _copied[p[0]] = at;
             }
+        }
+
+        static bool Time(string text, out DateTime time)
+        {
+            return DateTime.TryParseExact(text, Minute, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out time);
         }
 
         public string State
@@ -43,7 +54,7 @@ namespace RawPhotos.Core
             {
                 lock (_lock)
                 {
-                    var s = new StringBuilder(Days.ToString(CultureInfo.InvariantCulture));
+                    var s = new StringBuilder(Days.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(_latest.ToString(Minute, CultureInfo.InvariantCulture));
                     foreach (var c in _copied) s.Append('\n').Append(c.Key).Append('\t').Append(c.Value.ToString(Minute, CultureInfo.InvariantCulture));
                     return s.ToString();
                 }
@@ -61,13 +72,16 @@ namespace RawPhotos.Core
             Changed?.Invoke();
         }
 
-        /// <summary>A computer has an exact copy: the wait starts, or starts again.</summary>
+        /// <summary>A computer has an exact copy: the wait starts, or starts again. While the clock is
+        /// behind, it doesn't, and the computer is asked for proof again next time.</summary>
         public void Copied(string id)
         {
             lock (_lock)
             {
-                if (Days == 0) return;
-                _copied[id] = DateTime.UtcNow;
+                var now = DateTime.UtcNow;
+                if (Days == 0 || now < _latest.AddHours(-1)) return;
+                if (now > _latest) _latest = now;
+                _copied[id] = now;
             }
             Changed?.Invoke();
         }
@@ -77,7 +91,11 @@ namespace RawPhotos.Core
         /// <summary>The raws that waited so many days.</summary>
         public List<string> Due(int days)
         {
-            var until = DateTime.UtcNow.AddDays(-days);
+            var now = DateTime.UtcNow;
+            var until = now.AddDays(-days);
+            bool later;
+            lock (_lock) if (later = Days > 0 && now > _latest.AddDays(1)) _latest = now;
+            if (later) Changed?.Invoke();
             lock (_lock) return days == 0 ? new List<string>() : _copied.Where(c => c.Value <= until).Select(c => c.Key).ToList();
         }
 

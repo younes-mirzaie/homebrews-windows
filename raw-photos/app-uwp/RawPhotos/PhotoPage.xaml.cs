@@ -33,7 +33,9 @@ namespace RawPhotos
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             string id = (string)e.Parameter;
-            var all = await App.Photos.RefreshAsync();
+            var all = App.Photos.Latest;
+            if (!all.Exists(p => p.Id == id)) all = await App.Photos.RefreshAsync();
+            if (all.Count == 0) { Frame.GoBack(); return; }
             _all = new ObservableCollection<PhotoInfo>(all);
             Flip.ItemsSource = _all;
             Flip.SelectedIndex = Math.Max(0, all.FindIndex(p => p.Id == id));

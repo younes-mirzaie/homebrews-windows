@@ -36,6 +36,7 @@ namespace RawPhotos
         {
             if (_loading) { _again = true; return; }
             _loading = true;
+            bool found = false;
             try
             {
                 await App.Photos.ClearAsync();
@@ -46,7 +47,7 @@ namespace RawPhotos
                 }
                 while (_again);
                 Empty.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (!_cleaned) { _cleaned = true; await App.Photos.CleanCacheAsync(); }
+                found = true;
             }
             catch (UnauthorizedAccessException)
             {
@@ -55,6 +56,7 @@ namespace RawPhotos
                 Empty.Visibility = Visibility.Visible;
             }
             finally { _loading = false; Busy.IsIndeterminate = false; Busy.Visibility = Visibility.Collapsed; }
+            if (found && !_cleaned) { _cleaned = true; await App.Photos.CleanCacheAsync(); }
         }
 
         /// <summary>Adds and removes only what changed, so the grid keeps its place.</summary>

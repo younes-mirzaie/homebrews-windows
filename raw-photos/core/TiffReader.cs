@@ -33,11 +33,12 @@ namespace RawPhotos.Core
     public sealed class TiffReader
     {
         // a damaged file must not make the app allocate gigabytes
-        const int MaxValues = 1 << 20;
+        const int MaxValues = 1 << 20, MaxInFile = 1 << 22;
         const int MaxDirectories = 64;
 
         readonly Stream _s;
         readonly long _base;
+        long _values;
         public bool LittleEndian { get; private set; }
         public List<TiffDirectory> Directories { get; private set; }
 
@@ -72,7 +73,7 @@ namespace RawPhotos.Core
                 int p = i * 12, tag = U16(raw, p), type = U16(raw, p + 2);
                 long n = U32(raw, p + 4);
                 int size = SizeOf(type);
-                if (size == 0 || n == 0 || n > MaxValues) continue;
+                if (size == 0 || n == 0 || n > MaxValues || _values + n > MaxInFile) continue;
                 byte[] data = raw;
                 int o = p + 8;
                 if (n * size > 4)
@@ -82,6 +83,7 @@ namespace RawPhotos.Core
                     data = Bytes(where, (int)(n * size));
                     o = 0;
                 }
+                _values += n;
                 var v = new double[n];
                 for (int k = 0; k < n; k++) v[k] = Value(data, o + k * size, type);
                 d.Tags[tag] = v;

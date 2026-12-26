@@ -38,7 +38,7 @@ Anything that can't be shown still appears by name and can be copied.
 | | |
 |---|---|
 | `core/` | raw decoder and the server for linked computers, plain C# |
-| `core/test/` | runs the core on any computer and compares its pictures with LibRaw's |
+| `core/test/` | runs the core on any computer, compares its pictures with LibRaw's, and syncs Rawzy Companion's own code with it (Windows) |
 | `app-uwp/` | the Windows 10 app |
 | `art/`, `tools/` | icon sources and the script that renders them |
 

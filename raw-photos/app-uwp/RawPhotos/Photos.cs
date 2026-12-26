@@ -84,6 +84,9 @@ namespace RawPhotos
             finally { _listing.Release(); }
         }
 
+        /// <summary>The photos as last found, without looking again.</summary>
+        public List<PhotoInfo> Latest { get { lock (_lock) return _photos; } }
+
         StorageFile FileOf(string id)
         {
             lock (_lock) { StorageFile f; return _files.TryGetValue(id, out f) ? f : null; }

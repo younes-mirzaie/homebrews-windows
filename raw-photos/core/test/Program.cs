@@ -127,6 +127,10 @@ static class Program
         clear.SetDays(0);
         clear.SetDays(1);
         if (clear.Has("a") || clear.Has("b") || clear.Due(1).Count != 0) { Console.WriteLine("clearing remembers"); return 1; }
+        // a clock that is behind starts no wait, and one that was right before remembers it
+        clear = new Clearing("30\t2099-01-01 00:00");
+        clear.Copied("a");
+        if (clear.Has("a") || new Clearing(clear.State).State != clear.State) { Console.WriteLine("a wrong clock"); return 1; }
         // a preview stored as plain RGB: 4x2, little-endian, two strips of one row
         var rgb = Enumerable.Range(1, 24).Select(i => (byte)i).ToArray();
         var tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
@@ -139,6 +143,26 @@ static class Program
         tiff.AddRange(rgb);
         var plain = new RawFile(new MemoryStream(tiff.ToArray())).PlainPreview(4);
         if (plain == null || plain.Bgra[2] != 1 || plain.Bgra[0] != 3 || plain.Bgra[28] != 24 || plain.Bgra[30] != 22) { Console.WriteLine("plain preview"); return 1; }
+        // files that claim more than they hold must not fill the memory: many big tags, then a huge sensor
+        tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
+        number(300, 2);
+        for (int i = 0; i < 300; i++) { number(1000 + i, 2); number(1, 2); number(1000000, 4); number(4096, 4); }
+        tiff.AddRange(new byte[1100000]);
+        long before = GC.GetTotalAllocatedBytes();
+        new RawFile(new MemoryStream(tiff.ToArray()));
+        long tags = GC.GetTotalAllocatedBytes() - before;
+        tiff = new List<byte> { 0x49, 0x49, 42, 0, 8, 0, 0, 0 };
+        number(11, 2);
+        Action<int, int, int, int> entry = (t, kind, n, v) => { number(t, 2); number(kind, 2); number(n, 4); number(v, 4); };
+        entry(256, 4, 1, 14000); entry(257, 4, 1, 14000); entry(258, 3, 1, 16); entry(259, 3, 1, 1); entry(262, 3, 1, 32803); entry(273, 4, 1, 8);
+        entry(277, 3, 1, 1); entry(279, 4, 1, 100); entry(33421, 3, 2, 0x20002); entry(33422, 1, 4, 0x02010100); entry(50706, 1, 4, 1);
+        tiff.AddRange(new byte[4096]);
+        before = GC.GetTotalAllocatedBytes();
+        var huge = new RawFile(new MemoryStream(tiff.ToArray()));
+        bool refused = false;
+        try { huge.Develop(200); } catch (InvalidDataException) { refused = true; }
+        long sensor = GC.GetTotalAllocatedBytes() - before;
+        if (!refused || tags > 60000000 || sensor > 1000000) { Console.WriteLine("memory: " + tags + ", " + sensor); return 1; }
         // damaged files must fail, not hang or crash
         var good = File.ReadAllBytes(Environment.GetEnvironmentVariable("DNG"));
         var random = new Random(1);

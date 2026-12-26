@@ -1,0 +1,42 @@
+# Rawzy's core: the decoder's checks, and syncing with Rawzy Companion's own code. On Windows, because
+# the encryption is Windows' own. The app itself is built with raw-photos/build-uwp.ps1.
+name: Rawzy
+on:
+  push:
+    branches: [main]
+    paths: ["raw-photos/**", ".github/workflows/rawzy.yml"]
+  pull_request:
+    paths: ["raw-photos/**", ".github/workflows/rawzy.yml"]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: younes-mirzaie/rawzy-companion
+          path: companion
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: companion/core/go.mod
+          cache-dependency-path: companion/core/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Decoder
+        run: |
+          pip install numpy pillow rawpy
+          mkdir dngs
+          python raw-photos/core/test/make_dngs.py dngs
+      - name: Syncing
+        shell: bash
+        run: |
+          cp raw-photos/core/test/phone_test.go companion/core/
+          cd companion/core
+          SERVER="$GITHUB_WORKSPACE/raw-photos/core/test/bin/Release/net8.0/Tests.dll" go test -run "^TestPhone$" -v .

@@ -15,8 +15,8 @@ namespace RawPhotos.Core
             public readonly ushort[] Lookup = new ushort[65536];
         }
 
-        /// <summary>Decodes into rows of width*components samples.</summary>
-        public static ushort[] Decode(byte[] d, out int samplesPerRow, out int rows)
+        /// <summary>Decodes into rows of width*components samples. One with more samples than most is refused.</summary>
+        public static ushort[] Decode(byte[] d, long most, out int samplesPerRow, out int rows)
         {
             var tables = new Huffman[4];
             int precision = 0, comps = 0, width = 0, restart = 0;
@@ -62,6 +62,7 @@ namespace RawPhotos.Core
                         }
                         int predictor = d[q + 1 + comps * 2], shift = d[q + 3 + comps * 2] & 15;
                         samplesPerRow = width * comps;
+                        if ((long)samplesPerRow * rows > most) throw new InvalidDataException("bad tile size");
                         return Scan(d, end, use, width, rows, comps, precision, predictor, shift, restart);
                     default:
                         if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC8 && marker != 0xCC)
@@ -95,7 +96,6 @@ namespace RawPhotos.Core
                              int precision, int predictor, int shift, int restart)
         {
             int stride = width * comps;
-            if ((long)stride * rows > 200000000) throw new InvalidDataException("image too large");
             var o = new ushort[stride * rows];
             int start = 1 << (precision - shift - 1);
             uint acc = 0;      // bits, left aligned

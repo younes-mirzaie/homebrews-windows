@@ -21,6 +21,9 @@ namespace RawPhotos.Core
         public long Size;
         public DateTimeOffset Date;
 
+        /// <summary>What a screen reader calls it in a list.</summary>
+        public override string ToString() { return Name; }
+
         public static string MakeId(string path, long size, DateTimeOffset date)
         {
             using (var sha = SHA256.Create())
@@ -195,17 +198,19 @@ namespace RawPhotos.Core
             _library = library; _pairing = pairing;
         }
 
-        /// <summary>Serves one connection until it ends. Blocks; the caller closes the socket.</summary>
-        public void Serve(Stream input, Stream output)
+        /// <summary>Serves one connection until it ends. Blocks; the caller closes the socket. Calls linked
+        /// for each request from a linked computer.</summary>
+        public void Serve(Stream input, Stream output, Action linked = null)
         {
             using (var s = SecureStream.Open(input, output, _pairing.Computers))
-                while (s != null && Answer(s)) { }
+                while (s != null && Answer(s, linked)) { }
         }
 
-        bool Answer(SecureStream s)
+        bool Answer(SecureStream s, Action linked)
         {
             var r = Request.Read(s);
             if (r == null || !_pairing.Knows(s.Computer, r.Device)) return false;
+            linked?.Invoke();
             var a = new Reply(s, r);
             if (r.Method == "POST" && r.Path.StartsWith("/api/copied/")) return Copied(r, a);
             if (r.Method != "GET") return a.Text(405, "Not allowed");
@@ -246,7 +251,7 @@ namespace RawPhotos.Core
             Downloading?.Invoke(1);
             try
             {
-                using (file) return a.File(file);
+                using (file) return a.File(file, "\"" + id + "-" + file.Length + "\"");
             }
             finally { Downloading?.Invoke(-1); }
         }
@@ -359,12 +364,14 @@ namespace RawPhotos.Core
                 return true;
             }
 
-            public bool File(Stream f)
+            /// <summary>With the tag of an earlier part, a computer goes on where that ended.</summary>
+            public bool File(Stream f, string tag)
             {
                 long size = f.Length, from = 0, to = size - 1;
                 int status = 200;
-                var range = _r.Header("range");
-                if (range.StartsWith("bytes=") && range.IndexOf(',') < 0)
+                string range = _r.Header("range"), sameAs = _r.Header("if-range");
+                _extra = "ETag: " + tag + "\r\n";
+                if ((sameAs.Length == 0 || sameAs == tag) && range.StartsWith("bytes=") && range.IndexOf(',') < 0)
                 {
                     var ends = range.Substring(6).Split('-');
                     long a, b;
@@ -373,7 +380,7 @@ namespace RawPhotos.Core
                         from = a;
                         if (long.TryParse(ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out b) && b >= a && b < size) to = b;
                         status = 206;
-                        _extra = "Content-Range: bytes " + from + "-" + to + "/" + size + "\r\n";
+                        _extra += "Content-Range: bytes " + from + "-" + to + "/" + size + "\r\n";
                     }
                 }
                 Head(status, "application/octet-stream", to - from + 1);
