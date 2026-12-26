@@ -67,7 +67,7 @@ namespace RawPhotos
             {
                 var all = await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture);
                 var back = all.FirstOrDefault(d => d.EnclosureLocation?.Panel == Windows.Devices.Enumeration.Panel.Back) ?? all.FirstOrDefault();
-                if (back == null) { Note.Text = "This device has no camera. Type the phone's code on the computer instead."; return; }
+                if (back == null) { Note.Text = "This device has no camera."; return; }
                 camera = new MediaCapture();
                 await camera.InitializeAsync(new MediaCaptureInitializationSettings
                 {

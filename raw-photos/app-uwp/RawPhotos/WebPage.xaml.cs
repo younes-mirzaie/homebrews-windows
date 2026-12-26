@@ -82,7 +82,6 @@ namespace RawPhotos
 
         static string LastUsed(DateTime day)
         {
-            if (day == default(DateTime)) return "Linked with an older version";
             int ago = (DateTime.UtcNow.Date - day).Days;
             return ago <= 0 ? "Last used today" : ago == 1 ? "Last used yesterday" : "Last used " + day.ToString("MMMM d, yyyy", new CultureInfo("en-US"));
         }

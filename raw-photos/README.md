@@ -9,18 +9,25 @@ computer over Wi-Fi.
 - **In a browser**: turn on Web access in the app and open the address it shows (port 8096) on the
   same Wi-Fi. The browser asks once for the code on the phone, then shows the grid with downloads.
 - **Synced to a folder**: [Rawzy for Windows and Mac](https://github.com/younes-mirzaie/rawzy-companion) copies new
-  raws into a folder on the computer. Link it by scanning its QR code with the phone; Web access lists
-  the linked devices and unlinks them one by one.
+  raws into a folder on the computer, encrypted all the way. Link it by scanning its QR code with the phone;
+  Web access lists the linked devices and unlinks them one by one.
 - **Cleared after copying**, if you want: off by default. With Clear copied photos on, a raw is deleted from the
   phone 30 days, 2 weeks, 1 week or 24 hours after a linked computer proved that it has an exact copy.
 
 Only the app on the phone deletes photos, and only the raw: a JPEG the camera saved with it
-stays. Browsers and the sync app can only read. For clearing, the sync app sends the SHA-256 of its copy, read back
+stays. Browsers and linked computers can only read. For clearing, the sync app sends the SHA-256 of its copy, read back
 from its drive, and the phone compares it with its own photo. The wait starts then; a photo that differs, or
-that was only downloaded in a browser, stays. Turning clearing off forgets every copy, so the wait starts anew. The web side is plain http, so use it on a
-network you trust. It answers while the app is open. With Sync in the
+that was only downloaded in a browser, stays. Turning clearing off forgets every copy, so the wait starts anew. The web side answers while the app is open. With Sync in the
 background on, linked computers also get through while the app is closed: Windows keeps the port and
 wakes the app for up to half a minute when one connects.
+
+## Encryption
+
+A linked computer and the phone share a secret key from the QR code, new for each link. Every connection starts
+with a [Noise](https://noiseprotocol.org) handshake that needs it (`NNpsk0`, X25519, AES-256-GCM, SHA-256), and
+there is no unencrypted way to sync. `core/Secure.cs` has the details; it needs version 0.12 or later of the computer app.
+
+Browsers can't do this, so downloads there are plain http behind the code: use them on a network you trust.
 
 ## Raw formats
 
