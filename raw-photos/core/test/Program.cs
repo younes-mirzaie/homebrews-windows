@@ -105,16 +105,18 @@ static class Program
         var l = new List<PhotoInfo> { new PhotoInfo { Id = "bbbbbbbb", Name = "a.dng" }, new PhotoInfo { Id = "aaaaaaaa", Name = "A.dng" } };
         PhotoInfo.MakeNamesUnique(l);
         if (l[1].Name != "A.dng" || l[0].Name != "a_bbbbbb.dng") { Console.WriteLine("names: " + l[0].Name); return 1; }
-        // linked devices: stored by 0.3, scanned, unlinked
-        var old = new Pairing("123456\nQUJD");
-        string key = new string('a', 48);
-        if (old.Devices.Count != 1 || !old.Link("rawphotos:link?key=" + key + "&name=My%20Mac%09") || old.Link("rawphotos:link?key=abc") || old.Link("https://example.com")
-            || !old.Link("rawphotos:link?key=" + key + "&name=My%20Mac")) { Console.WriteLine("link"); return 1; }
+        // linked devices: a stored browser, a scanned computer, damaged lines, unlinked
+        var old = new Pairing("123456\nQUJD\tFirefox\t2026-01-02\t\nold\nx\ty\tz\t");
+        string key = string.Concat(Enumerable.Repeat("0a", 32));
+        if (old.Devices.Count != 1 || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac%09") || old.Link("rawzy:link?key=abc") || old.Link("https://example.com")
+            || old.Link("rawphotos:link?key=" + key.Substring(16)) || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac")) { Console.WriteLine("link"); return 1; }
         var again = new Pairing(old.State);
-        if (again.Code != "123456" || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "QUJD")
+        if (again.Code != "123456" || again.State != old.State || again.Devices.Count != 2 || again.Devices[0].Name != "My Mac" || again.Devices[0].Seen != DateTime.UtcNow.Date || again.Devices[1].Id != "QUJD")
         { Console.WriteLine("stored devices: " + again.State); return 1; }
+        again.Unlink(again.Devices[0].Id);
+        if (again.Devices.Count != 1 || again.Code != "123456") { Console.WriteLine("unlink a computer"); return 1; }
         again.Unlink("QUJD");
-        if (again.Devices.Count != 1 || again.Devices[0].Name != "My Mac") { Console.WriteLine("unlink"); return 1; }
+        if (again.Devices.Count != 0) { Console.WriteLine("unlink"); return 1; }
         // clearing: off by default, waits, forgets when turned off, and drops damaged lines
         var clear = new Clearing(null);
         clear.Copied("a");
