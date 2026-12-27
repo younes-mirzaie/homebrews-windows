@@ -48,8 +48,8 @@ namespace RawPhotos
             ClearChoice.SelectedIndex = Array.IndexOf(Waits, App.Photos.Clearing.Days);
             _filling = false;
             Details.Visibility = App.Web.On ? Visibility.Visible : Visibility.Collapsed;
-            string ip = WebHost.Address;
-            AddressText.Text = App.Web.Problem ?? (ip == null ? "Connect the phone to Wi-Fi." : "Phone address: " + ip);
+            ProblemText.Text = App.Web.Problem ?? (WebHost.Address == null ? "Connect the phone to Wi-Fi." : "");
+            ProblemText.Visibility = ProblemText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             ShowDevices();
         }
 

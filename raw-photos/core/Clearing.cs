@@ -27,12 +27,13 @@ namespace RawPhotos.Core
         public Clearing(string state)
         {
             var lines = (state ?? "").Split('\n');
-            var top = lines[0].Split('\t');   // the days, and since 0.8 the latest time seen
+            var top = lines[0].Split('\t');   // the days and the latest time seen
             int days;
             DateTime latest;
-            if (!int.TryParse(top[0], NumberStyles.None, CultureInfo.InvariantCulture, out days) || days == 0) return;
+            if (top.Length != 2 || !int.TryParse(top[0], NumberStyles.None, CultureInfo.InvariantCulture, out days) || days == 0
+                || !Time(top[1], out latest)) return;
             Days = days;
-            if (top.Length == 2 && Time(top[1], out latest) && latest > _latest) _latest = latest;
+            if (latest > _latest) _latest = latest;
             foreach (var line in lines.Skip(1))
             {
                 var p = line.Split('\t');
