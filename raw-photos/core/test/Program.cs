@@ -105,8 +105,8 @@ static class Program
         var l = new List<PhotoInfo> { new PhotoInfo { Id = "bbbbbbbb", Name = "a.dng" }, new PhotoInfo { Id = "aaaaaaaa", Name = "A.dng" } };
         PhotoInfo.MakeNamesUnique(l);
         if (l[1].Name != "A.dng" || l[0].Name != "a_bbbbbb.dng") { Console.WriteLine("names: " + l[0].Name); return 1; }
-        // linked computers: the code and a browser from up to 0.7, a stored one, damaged lines, a scanned one, unlinked
-        var old = new Pairing("123456\nQUJD\tFirefox\t2026-01-02\t\nREVG\tPC\t2026-01-02\tAAAA\nold\nx\ty\tz\tAAAA");
+        // linked computers: one without a key, a stored one, damaged lines, a scanned one, unlinked
+        var old = new Pairing("QUJD\tFirefox\t2026-01-02\t\nREVG\tPC\t2026-01-02\tAAAA\nold\nx\ty\tz\tAAAA");
         string key = string.Concat(Enumerable.Repeat("0a", 32));
         if (old.Devices.Count != 1 || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac%09") || old.Link("rawzy:link?key=abc") || old.Link("https://example.com")
             || old.Link("rawphotos:link?key=" + key.Substring(16)) || !old.Link("rawzy:link?key=" + key + "&name=My%20Mac")) { Console.WriteLine("link"); return 1; }

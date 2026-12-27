@@ -84,7 +84,7 @@ namespace RawPhotos.Core
 
         public Pairing(string state)
         {
-            // up to 0.7 a code for browsers came first, and browsers were listed without a key: both are dropped
+            // damaged lines, and any without a key, are dropped
             foreach (var line in (state ?? "").Split('\n'))
             {
                 var d = line.Split('\t');
@@ -367,26 +367,22 @@ namespace RawPhotos.Core
             /// <summary>With the tag of an earlier part, a computer goes on where that ended.</summary>
             public bool File(Stream f, string tag)
             {
-                long size = f.Length, from = 0, to = size - 1;
+                long size = f.Length, from = 0;
                 int status = 200;
-                string range = _r.Header("range"), sameAs = _r.Header("if-range");
+                string range = _r.Header("range");
                 _extra = "ETag: " + tag + "\r\n";
-                if ((sameAs.Length == 0 || sameAs == tag) && range.StartsWith("bytes=") && range.IndexOf(',') < 0)
+                // bytes=5-: from there to the end
+                if (_r.Header("if-range") == tag && range.StartsWith("bytes=") && range.EndsWith("-")
+                    && long.TryParse(range.Substring(6, range.Length - 7), NumberStyles.None, CultureInfo.InvariantCulture, out from) && from < size)
                 {
-                    var ends = range.Substring(6).Split('-');
-                    long a, b;
-                    if (ends.Length == 2 && long.TryParse(ends[0], NumberStyles.None, CultureInfo.InvariantCulture, out a) && a < size)
-                    {
-                        from = a;
-                        if (long.TryParse(ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out b) && b >= a && b < size) to = b;
-                        status = 206;
-                        _extra += "Content-Range: bytes " + from + "-" + to + "/" + size + "\r\n";
-                    }
+                    status = 206;
+                    _extra += "Content-Range: bytes " + from + "-" + (size - 1) + "/" + size + "\r\n";
                 }
-                Head(status, "application/octet-stream", to - from + 1);
+                else from = 0;
+                Head(status, "application/octet-stream", size - from);
                 f.Position = from;
                 var buf = new byte[131072];
-                for (long left = to - from + 1; left > 0;)
+                for (long left = size - from; left > 0;)
                 {
                     int n = f.Read(buf, 0, (int)Math.Min(buf.Length, left));
                     if (n <= 0) return false;   // cut short: closing tells the computer

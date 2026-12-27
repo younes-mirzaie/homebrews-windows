@@ -14,7 +14,7 @@
                 <ToggleSwitch x:Name="Switch" Header="Sync with computers" Toggled="Switch_Toggled" />
 
                 <StackPanel x:Name="Details" Visibility="Collapsed">
-                    <TextBlock x:Name="AddressText" Style="{StaticResource Note}" IsTextSelectionEnabled="True" />
+                    <TextBlock x:Name="ProblemText" Style="{StaticResource Note}" />
                     <Button x:Name="Scan" Content="Scan QR code" Margin="0,16,0,0" Click="Scan_Click" />
                     <HyperlinkButton x:Name="GetCompanion" Content="Get Rawzy Companion on PC" Margin="0,4,0,0"
                                      NavigateUri="https://github.com/younes-mirzaie/rawzy-companion/releases/latest" />

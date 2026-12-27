@@ -17,7 +17,6 @@ using System.Threading.Tasks;
 using RawPhotos.Core;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Background;
-using Windows.ApplicationModel.ExtendedExecution;
 using Windows.ApplicationModel.ExtendedExecution.Foreground;
 using Windows.Networking;
 using Windows.Networking.Connectivity;
@@ -54,7 +53,7 @@ namespace RawPhotos
         Timer _sweep;
         int _downloads;
         bool _screenOn, _asking;
-        IDisposable _session;   // lets the app run behind others
+        ExtendedExecutionForegroundSession _session;   // lets the app run behind others
         DateTime _lastUse;      // when the last connection ended
         Func<bool> _closing;    // set while a background task runs
 
@@ -67,15 +66,10 @@ namespace RawPhotos
         public WebHost(PhotoLibrary photos)
         {
             _photos = photos;
-            // links from before syncing was encrypted don't count any more: their keys went over the network
-            _settings.Values.Remove("pairing");
             Pairing = new Pairing(_settings.Values["links"] as string);
-            SavePairing();
-            Pairing.Changed += () => { SavePairing(); Tell(); };
+            Pairing.Changed += () => { _settings.Values["links"] = Pairing.State; Tell(); };
             NetworkInformation.NetworkStatusChanged += s => { Tell(); var unused = AnnounceAsync(); };
         }
-
-        void SavePairing() { _settings.Values["links"] = Pairing.State; }
 
         /// <summary>On the UI thread. Copying may be under way already.</summary>
         public void ShowIn(CoreDispatcher ui) { _ui = ui; KeepScreenOn(); }
@@ -323,21 +317,13 @@ namespace RawPhotos
         }
 
         /// <summary>Null when Windows doesn't let it.</summary>
-        async Task<IDisposable> AskToStayAwakeAsync()
+        async Task<ExtendedExecutionForegroundSession> AskToStayAwakeAsync()
         {
             try
             {
                 var s = new ExtendedExecutionForegroundSession { Reason = ExtendedExecutionForegroundReason.Unconstrained, Description = "Syncing" };
                 s.Revoked += (o, a) => { Interlocked.CompareExchange(ref _session, null, s); s.Dispose(); };
                 if (await s.RequestExtensionAsync() == ExtendedExecutionForegroundResult.Allowed) return s;
-                s.Dispose();
-            }
-            catch (Exception) { }   // not on this version of Windows: ask for the ordinary kind
-            try
-            {
-                var s = new ExtendedExecutionSession { Reason = ExtendedExecutionReason.Unspecified, Description = "Syncing" };
-                s.Revoked += (o, a) => { Interlocked.CompareExchange(ref _session, null, s); s.Dispose(); };
-                if (await s.RequestExtensionAsync() == ExtendedExecutionResult.Allowed) return s;
                 s.Dispose();
             }
             catch (Exception) { }   // works only while the app is in front, then

@@ -106,7 +106,7 @@ func TestPhone(t *testing.T) {
 	if _, err := syncTo(to, p, photos, nil, func(progress) {}); !phoneLeft(err) {
 		t.Fatal("the break wasn't noticed", err)
 	}
-	if n, err := syncTo(to, p, photos, nil, func(progress) {}); n != 2 || err != nil {
+	if n, err := syncTo(to, p, photos, nil, func(progress) {}); n != (tally{photos: 2}) || err != nil {
 		t.Fatal(n, err)
 	}
 	if n := sent.Load(); n > size*2+size/4 {

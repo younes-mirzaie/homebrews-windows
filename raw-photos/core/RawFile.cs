@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 
 namespace RawPhotos.Core
 {
@@ -222,14 +223,12 @@ namespace RawPhotos.Core
 
             int[] _column;      // for each output pixel of a row: the map's column to its left,
             float[] _share;     // and how far it is to the next one
-            float[] _row;
 
             /// <summary>Gets ready for rows whose pixels are at these shares of the picture's width.</summary>
             public void Prepare(double first, double step, int pixels)
             {
                 _column = new int[pixels];
                 _share = new float[pixels];
-                _row = new float[_cols + 1];
                 for (int i = 0; i < pixels; i++)
                 {
                     double x = _cols == 1 ? 0 : Math.Min(_cols - 1, Math.Max(0, (first + i * step - _startH) / _stepH));
@@ -244,12 +243,13 @@ namespace RawPhotos.Core
                 double y = _rows == 1 ? 0 : Math.Min(_rows - 1, Math.Max(0, (v - _startV) / _stepV));
                 int r = Math.Min((int)y, Math.Max(0, _rows - 2)), at = r * _cols, down = _rows > 1 ? _cols : 0;
                 float part = (float)(y - r);
-                for (int c = 0; c < _cols; c++) _row[c] = _gains[at + c] * (1 - part) + _gains[at + down + c] * part;
-                _row[_cols] = _row[_cols - 1];
+                var row = new float[_cols + 1];
+                for (int c = 0; c < _cols; c++) row[c] = _gains[at + c] * (1 - part) + _gains[at + down + c] * part;
+                row[_cols] = row[_cols - 1];
                 for (int i = 0; i < to.Length; i++)
                 {
                     int c = _column[i];
-                    to[i] *= _row[c] + (_row[c + 1] - _row[c]) * _share[i];
+                    to[i] *= row[c] + (row[c + 1] - row[c]) * _share[i];
                 }
             }
         }
@@ -328,7 +328,6 @@ namespace RawPhotos.Core
             Colors(out gain, out m);
 
             var rgb = new float[ow * oh * 3];
-            var sum = new float[3];
             var count = new int[3];
             for (int i = 0; i < 4; i++) count[channel[i]] += n * n;
             if (count[0] == 0 || count[1] == 0 || count[2] == 0) throw new NotSupportedException("unusual sensor colors");
@@ -338,16 +337,10 @@ namespace RawPhotos.Core
             // brighten what the lens darkened
             var maps = GainMap.Read(d.Get(51009));
             foreach (var map in maps) map.Prepare((x0 - ax + n) / (double)aw, 2.0 * n / aw, ow);
-            var shading = new float[4][];
             var mapsFor = new List<GainMap>[4];
-            for (int i = 0; i < 4; i++)
-            {
-                mapsFor[i] = maps.FindAll(map => map.Covers(y0 - ay + (i >> 1), x0 - ax + (i & 1)));
-                shading[i] = new float[ow];
-                for (int x = 0; x < ow; x++) shading[i][x] = 1;
-            }
-            float[] s0 = shading[0], s1 = shading[1], s2 = shading[2], s3 = shading[3];
-            for (int y = 0, o = 0; y < oh; y++)
+            for (int i = 0; i < 4; i++) mapsFor[i] = maps.FindAll(map => map.Covers(y0 - ay + (i >> 1), x0 - ax + (i & 1)));
+            // on all cores, each with rows of its own for the shading
+            Parallel.For(0, oh, () => new[] { Ones(ow), Ones(ow), Ones(ow), Ones(ow) }, (y, loop, shading) =>
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -355,7 +348,9 @@ namespace RawPhotos.Core
                     for (int x = 0; x < ow; x++) shading[i][x] = 1;
                     foreach (var map in mapsFor[i]) map.Apply((y0 - ay + (y + 0.5) * 2 * n) / ah, shading[i]);
                 }
-                for (int x = 0; x < ow; x++, o += 3)
+                float[] s0 = shading[0], s1 = shading[1], s2 = shading[2], s3 = shading[3];
+                var sum = new float[3];
+                for (int x = 0, o = y * ow * 3; x < ow; x++, o += 3)
                 {
                     float c0 = 0, c1 = 0, c2 = 0, c3 = 0;
                     sum[0] = sum[1] = sum[2] = 0;
@@ -380,8 +375,16 @@ namespace RawPhotos.Core
                     rgb[o + 1] = m[3] * r + m[4] * g + m[5] * b;
                     rgb[o + 2] = m[6] * r + m[7] * g + m[8] * b;
                 }
-            }
+                return shading;
+            }, shading => { });
             return Finish(rgb, ow, oh);
+        }
+
+        static float[] Ones(int count)
+        {
+            var row = new float[count];
+            for (int i = 0; i < count; i++) row[i] = 1;
+            return row;
         }
 
         static float Clip(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -403,13 +406,16 @@ namespace RawPhotos.Core
                 gamma[i] = (byte)(v * 255 + 0.5);
             }
             var px = new byte[w * h * 4];
-            for (int i = 0, o = 0; i < rgb.Length; i += 3, o += 4)
+            Parallel.For(0, h, y =>
             {
-                px[o] = gamma[(int)(Clip(rgb[i + 2] * gain) * 4095)];
-                px[o + 1] = gamma[(int)(Clip(rgb[i + 1] * gain) * 4095)];
-                px[o + 2] = gamma[(int)(Clip(rgb[i] * gain) * 4095)];
-                px[o + 3] = 255;
-            }
+                for (int i = y * w * 3, o = y * w * 4, end = i + w * 3; i < end; i += 3, o += 4)
+                {
+                    px[o] = gamma[(int)(Clip(rgb[i + 2] * gain) * 4095)];
+                    px[o + 1] = gamma[(int)(Clip(rgb[i + 1] * gain) * 4095)];
+                    px[o + 2] = gamma[(int)(Clip(rgb[i] * gain) * 4095)];
+                    px[o + 3] = 255;
+                }
+            });
             return new Picture { Width = w, Height = h, Bgra = px };
         }
 
